@@ -35,6 +35,7 @@ import {
   TicketPercentIcon,
   ArrowLeftRightIcon,
   SparklesIcon,
+  WifiIcon,
   Settings,
 } from "lucide-react"
 import { trpc } from "@/lib/trpc/client"
@@ -73,6 +74,7 @@ const links: {
   { title: "Wallet", href: "/admin/wallet", icon: CreditCardIcon, badge: "wallet" },
   { title: "Coupons", href: "/admin/coupons", icon: TicketPercentIcon },
   { title: "Exchange", href: "/admin/exchange", icon: ArrowLeftRightIcon, badge: "exchange" },
+  { title: "Internet Bills", href: "/admin/internet-bills", icon: WifiIcon },
   { title: "Emails", href: "/admin/emails", icon: MailIcon },
   { title: "AI Agent", href: "/admin/ai-agent", icon: SparklesIcon },
   { title: "Settings", href: "/admin/settings", icon: Settings },
