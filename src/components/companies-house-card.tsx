@@ -4,6 +4,7 @@ import { useState } from "react"
 import { trpc } from "@/lib/trpc/client"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { SectionHeading } from "@/components/section-heading"
 import {
   LandmarkIcon,
   GlobeIcon,
@@ -17,13 +18,19 @@ import {
   ChevronUpIcon,
 } from "lucide-react"
 
-const statusVariant: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+const statusVariant: Record<
+  string,
+  "default" | "secondary" | "destructive" | "outline"
+> = {
   active: "default",
   dissolved: "destructive",
   liquidation: "destructive",
 }
 
-const internalStatusVariant: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+const internalStatusVariant: Record<
+  string,
+  "default" | "secondary" | "destructive" | "outline"
+> = {
   pending: "outline",
   processing: "secondary",
   completed: "default",
@@ -67,7 +74,10 @@ export function CompaniesHouseCard({ orgId }: { orgId: string }) {
             Companies House
           </div>
           {data.status && (
-            <Badge variant={statusVariant[data.status] ?? "secondary"} className="capitalize">
+            <Badge
+              variant={statusVariant[data.status] ?? "secondary"}
+              className="capitalize"
+            >
               {data.statusDetail ?? data.status}
             </Badge>
           )}
@@ -79,15 +89,21 @@ export function CompaniesHouseCard({ orgId }: { orgId: string }) {
             <BuildingIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div>
               <p className="text-xs text-muted-foreground">Company Name</p>
-              <p className="text-sm font-medium">{data.name ?? data.localName}</p>
+              <p className="text-sm font-medium">
+                {data.name ?? data.localName}
+              </p>
             </div>
           </div>
           <div className="flex items-start gap-3">
             <LandmarkIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div>
-              <p className="text-xs text-muted-foreground">Application Status</p>
+              <p className="text-xs text-muted-foreground">
+                Application Status
+              </p>
               <Badge
-                variant={internalStatusVariant[data.internalStatus] ?? "secondary"}
+                variant={
+                  internalStatusVariant[data.internalStatus] ?? "secondary"
+                }
                 className="mt-0.5 capitalize"
               >
                 {data.internalStatus}
@@ -114,21 +130,27 @@ export function CompaniesHouseCard({ orgId }: { orgId: string }) {
             <GlobeIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div>
               <p className="text-xs text-muted-foreground">Type</p>
-              <p className="text-sm font-medium uppercase">{data.type ?? "—"}</p>
+              <p className="text-sm font-medium uppercase">
+                {data.type ?? "—"}
+              </p>
             </div>
           </div>
           <div className="flex items-start gap-3">
             <CalendarIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div>
               <p className="text-xs text-muted-foreground">Incorporated</p>
-              <p className="text-sm font-medium">{fmtDate(data.incorporationDate)}</p>
+              <p className="text-sm font-medium">
+                {fmtDate(data.incorporationDate)}
+              </p>
             </div>
           </div>
           {data.registeredOffice && (
             <div className="flex items-start gap-3">
               <MapPinIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <div>
-                <p className="text-xs text-muted-foreground">Registered Office</p>
+                <p className="text-xs text-muted-foreground">
+                  Registered Office
+                </p>
                 <p className="text-sm font-medium">{data.registeredOffice}</p>
               </div>
             </div>
@@ -138,21 +160,30 @@ export function CompaniesHouseCard({ orgId }: { orgId: string }) {
         {/* Filing deadlines from the register */}
         <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
           <div className="rounded-lg border border-border p-3">
-            <p className="text-xs text-muted-foreground">Confirmation Statement Due</p>
-            <p className="text-sm font-medium">{fmtDate(data.confirmationNextDue)}</p>
+            <p className="text-xs text-muted-foreground">
+              Confirmation Statement Due
+            </p>
+            <p className="text-sm font-medium">
+              {fmtDate(data.confirmationNextDue)}
+            </p>
             {data.confirmationOverdue && (
-              <Badge variant="destructive" className="mt-1">Overdue</Badge>
+              <Badge variant="destructive" className="mt-1">
+                Overdue
+              </Badge>
             )}
           </div>
           <div className="rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">Accounts Due</p>
-            <p className="text-sm font-medium">{fmtDate(data.accountsNextDue)}</p>
+            <p className="text-sm font-medium">
+              {fmtDate(data.accountsNextDue)}
+            </p>
             {data.accountsOverdue && (
-              <Badge variant="destructive" className="mt-1">Overdue</Badge>
+              <Badge variant="destructive" className="mt-1">
+                Overdue
+              </Badge>
             )}
           </div>
         </div>
-
       </CardContent>
     </Card>
   )
@@ -173,8 +204,9 @@ export function OfficersCard({ orgId }: { orgId: string }) {
           <UsersIcon className="size-4 text-sky-500" />
           Officers
           <span className="text-xs font-normal text-muted-foreground">
-            {data.officerCount} officer{data.officerCount === 1 ? "" : "s"} / {data.resignedCount}{" "}
-            resignation{data.resignedCount === 1 ? "" : "s"}
+            {data.officerCount} officer{data.officerCount === 1 ? "" : "s"} /{" "}
+            {data.resignedCount} resignation
+            {data.resignedCount === 1 ? "" : "s"}
           </span>
         </CardTitle>
       </CardHeader>
@@ -186,7 +218,9 @@ export function OfficersCard({ orgId }: { orgId: string }) {
 
               {o.address && (
                 <div>
-                  <p className="text-xs text-muted-foreground">Correspondence address</p>
+                  <p className="text-xs text-muted-foreground">
+                    Correspondence address
+                  </p>
                   <p className="text-sm">{o.address}</p>
                 </div>
               )}
@@ -197,20 +231,28 @@ export function OfficersCard({ orgId }: { orgId: string }) {
                   <div className="flex items-center gap-2">
                     <p className="text-sm capitalize">{humanize(o.role)}</p>
                     {!o.resignedOn && (
-                      <Badge variant="default" className="h-4 px-1 text-[10px]">ACTIVE</Badge>
+                      <Badge variant="default" className="h-4 px-1 text-[10px]">
+                        ACTIVE
+                      </Badge>
                     )}
                   </div>
                 </div>
                 {o.dateOfBirth && (
                   <div>
-                    <p className="text-xs text-muted-foreground">Date of birth</p>
+                    <p className="text-xs text-muted-foreground">
+                      Date of birth
+                    </p>
                     <p className="text-sm">{o.dateOfBirth}</p>
                   </div>
                 )}
                 {o.appointedOn && (
                   <div>
-                    <p className="text-xs text-muted-foreground">Appointed on</p>
-                    <p className="text-sm">{new Date(o.appointedOn).toLocaleDateString()}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Appointed on
+                    </p>
+                    <p className="text-sm">
+                      {new Date(o.appointedOn).toLocaleDateString()}
+                    </p>
                   </div>
                 )}
               </div>
@@ -219,13 +261,17 @@ export function OfficersCard({ orgId }: { orgId: string }) {
                 <div className="grid gap-3 sm:grid-cols-3">
                   {o.nationality && (
                     <div>
-                      <p className="text-xs text-muted-foreground">Nationality</p>
+                      <p className="text-xs text-muted-foreground">
+                        Nationality
+                      </p>
                       <p className="text-sm">{o.nationality}</p>
                     </div>
                   )}
                   {o.countryOfResidence && (
                     <div>
-                      <p className="text-xs text-muted-foreground">Country of residence</p>
+                      <p className="text-xs text-muted-foreground">
+                        Country of residence
+                      </p>
                       <p className="text-sm">{o.countryOfResidence}</p>
                     </div>
                   )}
@@ -235,7 +281,9 @@ export function OfficersCard({ orgId }: { orgId: string }) {
               {o.resignedOn && (
                 <div>
                   <p className="text-xs text-muted-foreground">Resigned on</p>
-                  <p className="text-sm">{new Date(o.resignedOn).toLocaleDateString()}</p>
+                  <p className="text-sm">
+                    {new Date(o.resignedOn).toLocaleDateString()}
+                  </p>
                 </div>
               )}
             </div>
@@ -257,21 +305,27 @@ export function FilingHistoryCard({ orgId }: { orgId: string }) {
 
   if (isLoading || !data || data.filings.length === 0) return null
 
-  const visible = expanded ? data.filings : data.filings.slice(0, FILINGS_PREVIEW)
+  const visible = expanded
+    ? data.filings
+    : data.filings.slice(0, FILINGS_PREVIEW)
   const hiddenCount = data.filings.length - FILINGS_PREVIEW
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <FileTextIcon className="size-4 text-sky-500" />
-          Filing History
+        <CardTitle className="text-base font-semibold">
+          <SectionHeading icon={FileTextIcon} tone="sky">
+            Filing History
+          </SectionHeading>
         </CardTitle>
       </CardHeader>
       <CardContent>
         <div className="divide-y divide-border">
           {visible.map((f, i) => (
-            <div key={i} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+            <div
+              key={i}
+              className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+            >
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   {humanize(f.category)}

@@ -6,24 +6,15 @@ import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
-import { CompanyStatus, PaymentStatus } from "@/generated/prisma/enums"
-import Link from "next/link"
+import { type CompanyStatus, PaymentStatus } from "@/generated/prisma/enums"
 import { trpc } from "@/lib/trpc/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
-  ArrowLeftIcon,
-  Building2Icon,
-  GlobeIcon,
   FileTextIcon,
   HashIcon,
   CalendarIcon,
@@ -54,7 +45,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { CompaniesHouseCard, OfficersCard, FilingHistoryCard } from "@/components/companies-house-card"
+import { FilingHistoryCard } from "@/components/companies-house-card"
+import { CompanyProfileView } from "@/components/company-profile-view"
+import { SectionHeading } from "@/components/section-heading"
 import { CompanyServicesWidget } from "@/components/company-services-widget"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import {
@@ -96,43 +89,26 @@ function DateField({
   )
 }
 
-const statusBadge: Record<string, { label: string; variant: "outline" | "secondary" | "default" | "destructive" }> = {
-  pending: { label: "Pending", variant: "outline" },
-  processing: { label: "Processing", variant: "secondary" },
-  completed: { label: "Completed", variant: "default" },
-  rejected: { label: "Rejected", variant: "destructive" },
-}
-
-function initials(name: string) {
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0]?.toUpperCase() ?? "")
-      .join("") || "?"
-  )
-}
-
-function Stat({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="bg-card px-4 py-3">
-      <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      <div className="mt-1 truncate text-sm font-semibold">{value}</div>
-    </div>
-  )
-}
-
-const docStatusBadge: Record<string, { label: string; variant: "outline" | "secondary" | "default" | "destructive" }> = {
+const docStatusBadge: Record<
+  string,
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
+> = {
   requested: { label: "Requested", variant: "outline" },
   submitted: { label: "Submitted", variant: "secondary" },
   approved: { label: "Approved", variant: "default" },
   rejected: { label: "Rejected", variant: "destructive" },
 }
 
-const invStatusLabel: Record<string, { label: string; variant: "outline" | "secondary" | "default" | "destructive" }> = {
+const invStatusLabel: Record<
+  string,
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
+> = {
   unpaid: { label: "Unpaid", variant: "outline" },
   processing: { label: "Processing", variant: "secondary" },
   paid: { label: "Paid", variant: "default" },
@@ -164,15 +140,22 @@ export default function FormationDetailPage({
   const reviewDoc = trpc.companies.reviewDocument.useMutation({
     onSuccess: (data) => {
       utils.companies.getById.invalidate({ id })
-      toast.success(data.status === "approved" ? "Document approved" : "Document rejected")
+      toast.success(
+        data.status === "approved" ? "Document approved" : "Document rejected",
+      )
     },
   })
-  const [rejecting, setRejecting] = useState<{ docId: string; docName: string } | null>(null)
+  const [rejecting, setRejecting] = useState<{
+    docId: string
+    docName: string
+  } | null>(null)
   const [rejectReason, setRejectReason] = useState("")
   const [requestModal, setRequestModal] = useState(false)
   const [requestDocName, setRequestDocName] = useState("")
 
-  const [adminStatus, setAdminStatus] = useState(org?.status ?? ("pending" as string))
+  const [adminStatus, setAdminStatus] = useState(
+    org?.status ?? ("pending" as string),
+  )
   const [saving, setSaving] = useState(false)
 
   const adminSchema = z.object({
@@ -228,7 +211,9 @@ export default function FormationDetailPage({
     setSaving(true)
     const promises: Promise<unknown>[] = []
     if (adminStatus !== org.status) {
-      promises.push(updateStatus.mutateAsync({ id, status: adminStatus as CompanyStatus }))
+      promises.push(
+        updateStatus.mutateAsync({ id, status: adminStatus as CompanyStatus }),
+      )
     }
     promises.push(
       adminUpdate.mutateAsync({
@@ -314,7 +299,9 @@ export default function FormationDetailPage({
       toast.success("Invoice rejected")
     },
   })
-  const [invDeleteTarget, setInvDeleteTarget] = useState<{ id: string } | null>(null)
+  const [invDeleteTarget, setInvDeleteTarget] = useState<{ id: string } | null>(
+    null,
+  )
   const deleteInvoice = trpc.invoices.delete.useMutation({
     onSuccess: () => {
       utils.companies.getById.invalidate({ id })
@@ -332,7 +319,8 @@ export default function FormationDetailPage({
         mailFiles.forEach((f) => fd.append("mail", f))
         const res = await fetch("/api/upload", { method: "POST", body: fd })
         if (!res.ok) throw new Error("Upload failed")
-        const data: { files: { name: string; url: string }[] } = await res.json()
+        const data: { files: { name: string; url: string }[] } =
+          await res.json()
         attachments = data.files.map((f) => f.url)
       }
       await createMail.mutateAsync({
@@ -366,61 +354,17 @@ export default function FormationDetailPage({
   }
 
   const owner = org.members.find((m) => m.role === "owner")?.user
-  const sb = statusBadge[org.status] ?? statusBadge.pending
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-gradient-to-br from-sky-500/[0.07] via-transparent to-transparent p-5">
-        <Button variant="outline" size="icon" asChild className="size-9 shrink-0">
-          <Link href="/admin/formations">
-            <ArrowLeftIcon className="size-4" />
-          </Link>
-        </Button>
-        <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-sky-500/10 text-lg font-bold text-sky-600 ring-1 ring-inset ring-sky-500/20 dark:text-sky-400">
-          {initials(org.name)}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-2xl font-bold tracking-tight text-foreground">
-              {org.name}
-            </h1>
-            <Badge variant={sb.variant}>{sb.label}</Badge>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <GlobeIcon className="size-3.5" />
-              {org.country === "uk" ? "United Kingdom" : "United States"}
-            </span>
-            {org.companyId && (
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs">
-                <HashIcon className="size-3.5" />
-                {org.companyId}
-              </span>
-            )}
-            {owner && (
-              <span className="inline-flex items-center gap-1.5">
-                <UserIcon className="size-3.5" />
-                {owner.name ?? owner.email}
-              </span>
-            )}
-          </div>
-        </div>
-        <Button
-          variant="outline"
-          className="text-red-500 hover:text-red-500"
-          onClick={() => setDeleteOpen(true)}
-        >
-          <Trash2Icon className="size-4" />
-          Delete
-        </Button>
-      </div>
-
       <DeleteConfirmDialog
         open={!!invDeleteTarget}
         onOpenChange={(o) => !o && setInvDeleteTarget(null)}
         title="Delete invoice"
         description="Delete this invoice? It will be hidden and excluded from revenue. This cannot be undone."
-        onConfirm={() => invDeleteTarget && deleteInvoice.mutate({ id: invDeleteTarget.id })}
+        onConfirm={() =>
+          invDeleteTarget && deleteInvoice.mutate({ id: invDeleteTarget.id })
+        }
         loading={deleteInvoice.isPending}
       />
 
@@ -433,228 +377,213 @@ export default function FormationDetailPage({
         loading={deleteFormation.isPending}
       />
 
+      {/* Company viewing dashboard */}
+      <CompanyProfileView
+        backHref="/admin/formations"
+        ownerName={owner?.name ?? owner?.email ?? null}
+        actions={
+          <Button
+            variant="outline"
+            className="bg-card text-red-500 hover:text-red-500"
+            onClick={() => setDeleteOpen(true)}
+          >
+            <Trash2Icon className="size-4" />
+            Delete
+          </Button>
+        }
+        company={{
+          id,
+          name: org.name,
+          logo: org.logo,
+          companyId: org.companyId,
+          type: org.type,
+          status: org.status,
+          country: org.country,
+          registeredAddress: org.registeredAddress,
+          authCode: org.authCode,
+          confirmationStatementDue: org.confirmationStatementDue,
+          accountsFilingDue: org.accountsFilingDue,
+          createdAt: org.createdAt,
+          state: org.state,
+          ein: org.ein,
+          sicCode: org.sicCode,
+          sicDescription: org.sicDescription,
+          website: org.website,
+          directors: org.directors,
+        }}
+      />
+
       <div className="grid items-start gap-6 lg:grid-cols-3">
-      {/* Main column — company info */}
-      <div className="space-y-6 lg:col-span-2">
-      <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Building2Icon className="size-4 text-sky-500" />
-              Company Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
-              <Stat
-                label="Country"
-                value={
-                  <span className="capitalize">
-                    {org.country === "uk"
-                      ? "United Kingdom"
-                      : org.country === "us"
-                        ? "United States"
-                        : (org.country ?? "—")}
-                  </span>
-                }
-              />
-              {org.state && <Stat label="State" value={org.state} />}
-              {org.ein && <Stat label="EIN" value={org.ein} />}
-              {org.sicCode && <Stat label="SIC Code" value={org.sicCode} />}
-              <Stat
-                label="Created"
-                value={new Date(org.createdAt).toLocaleDateString()}
-              />
-            </div>
+        {/* Main column — filing history */}
+        <div className="space-y-6 lg:col-span-2">
+          <FilingHistoryCard orgId={id} />
+        </div>
 
-            {org.registeredAddress && (
-              <div className="rounded-xl border border-border p-3">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Registered Address
-                </p>
-                <p className="mt-0.5 whitespace-pre-line text-sm font-medium">
-                  {org.registeredAddress}
-                </p>
-              </div>
-            )}
-
-            {org.sicDescription && (
-              <div className="rounded-xl border border-border p-3">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Business Activity
-                </p>
-                <p className="mt-0.5 text-sm font-medium">{org.sicDescription}</p>
-              </div>
-            )}
-
-            {org.website && (
-              <div className="rounded-xl border border-border p-3">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Website
-                </p>
-                <a
-                  href={org.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-0.5 block break-all text-sm font-medium text-sky-600 hover:underline dark:text-sky-400"
-                >
-                  {org.website}
-                </a>
-              </div>
-            )}
-
-            {owner && (
-              <div className="flex items-center gap-3 rounded-xl border border-border p-3">
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-sky-500 text-sm font-semibold text-white">
-                  {initials(owner.name ?? owner.email ?? "?")}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">
-                    {owner.name ?? "—"}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {owner.email}
-                  </p>
-                </div>
-                <span className="ml-auto shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Owner
-                </span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-      <CompaniesHouseCard orgId={id} />
-      <OfficersCard orgId={id} />
-      <FilingHistoryCard orgId={id} />
-      </div>
-
-      {/* Admin sidebar — settings + RDP access */}
-      <div className="space-y-6 lg:sticky lg:top-6">
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <SettingsIcon className="size-4 text-sky-500" />
-            Admin Settings
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={onAdminSave} className="space-y-4">
-            <div className="flex items-start gap-3">
-              <FileTextIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
-              <div className="flex-1">
-                <p className="text-xs text-muted-foreground">Status</p>
-                <MultiSelect
-                  single
-                  values={[adminStatus]}
-                  onValuesChange={(vals) => setAdminStatus(vals[0] ?? "pending")}
-                >
-                  <MultiSelectTrigger className="mt-1 h-8 w-44">
-                    <MultiSelectValue />
-                  </MultiSelectTrigger>
-                  <MultiSelectContent>
-                    <MultiSelectItem value="pending">Pending</MultiSelectItem>
-                    <MultiSelectItem value="processing">Processing</MultiSelectItem>
-                    <MultiSelectItem value="completed">Completed</MultiSelectItem>
-                    <MultiSelectItem value="rejected">Rejected</MultiSelectItem>
-                  </MultiSelectContent>
-                </MultiSelect>
-              </div>
-            </div>
-
-            {org.country === "uk" && (
-              <>
+        {/* Admin sidebar — settings + RDP access */}
+        <div className="space-y-6 lg:sticky lg:top-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-semibold">
+                <SectionHeading icon={SettingsIcon} tone="violet">
+                  Admin Settings
+                </SectionHeading>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={onAdminSave} className="space-y-4">
                 <div className="flex items-start gap-3">
-                  <HashIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                  <FileTextIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
                   <div className="flex-1">
-                    <p className="text-xs text-muted-foreground">Company ID (Companies House)</p>
-                    <Controller
-                      control={adminControl}
-                      name="companyId"
-                      render={({ field, fieldState }) => (
-                        <div className="space-y-1">
-                          <Input className="mt-1 h-8 text-sm" placeholder="e.g. 12345678" {...field} />
-                          {fieldState.error && (
-                            <p className="text-xs text-red-500">{fieldState.error.message}</p>
-                          )}
-                        </div>
-                      )}
-                    />
+                    <p className="text-xs text-muted-foreground">Status</p>
+                    <MultiSelect
+                      single
+                      values={[adminStatus]}
+                      onValuesChange={(vals) =>
+                        setAdminStatus(vals[0] ?? "pending")
+                      }
+                    >
+                      <MultiSelectTrigger className="mt-1 h-8 w-44">
+                        <MultiSelectValue />
+                      </MultiSelectTrigger>
+                      <MultiSelectContent>
+                        <MultiSelectItem value="pending">
+                          Pending
+                        </MultiSelectItem>
+                        <MultiSelectItem value="processing">
+                          Processing
+                        </MultiSelectItem>
+                        <MultiSelectItem value="completed">
+                          Completed
+                        </MultiSelectItem>
+                        <MultiSelectItem value="rejected">
+                          Rejected
+                        </MultiSelectItem>
+                      </MultiSelectContent>
+                    </MultiSelect>
                   </div>
                 </div>
-                <div className="flex items-start gap-3">
-                  <HashIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
-                  <div className="flex-1">
-                    <p className="text-xs text-muted-foreground">Auth Code</p>
-                    <Controller
-                      control={adminControl}
-                      name="authCode"
-                      render={({ field, fieldState }) => (
-                        <div className="space-y-1">
-                          <Input className="mt-1 h-8 text-sm" placeholder="Enter auth code" {...field} />
-                          {fieldState.error && (
-                            <p className="text-xs text-red-500">{fieldState.error.message}</p>
+
+                {org.country === "uk" && (
+                  <>
+                    <div className="flex items-start gap-3">
+                      <HashIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                      <div className="flex-1">
+                        <p className="text-xs text-muted-foreground">
+                          Company ID (Companies House)
+                        </p>
+                        <Controller
+                          control={adminControl}
+                          name="companyId"
+                          render={({ field, fieldState }) => (
+                            <div className="space-y-1">
+                              <Input
+                                className="mt-1 h-8 text-sm"
+                                placeholder="e.g. 12345678"
+                                {...field}
+                              />
+                              {fieldState.error && (
+                                <p className="text-xs text-red-500">
+                                  {fieldState.error.message}
+                                </p>
+                              )}
+                            </div>
                           )}
-                        </div>
-                      )}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <HashIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                      <div className="flex-1">
+                        <p className="text-xs text-muted-foreground">
+                          Auth Code
+                        </p>
+                        <Controller
+                          control={adminControl}
+                          name="authCode"
+                          render={({ field, fieldState }) => (
+                            <div className="space-y-1">
+                              <Input
+                                className="mt-1 h-8 text-sm"
+                                placeholder="Enter auth code"
+                                {...field}
+                              />
+                              {fieldState.error && (
+                                <p className="text-xs text-red-500">
+                                  {fieldState.error.message}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        />
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Filing deadlines are pulled automatically from Companies
+                      House.
+                    </p>
+                  </>
+                )}
+
+                {org.country === "us" && (
+                  <>
+                    <DateField
+                      control={adminControl}
+                      name="stateFilingDue"
+                      label="State Filing Due"
                     />
-                  </div>
+                    <DateField
+                      control={adminControl}
+                      name="federalFilingDue"
+                      label="Federal Filing Due"
+                    />
+                    <DateField
+                      control={adminControl}
+                      name="stateTaxDue"
+                      label="State Tax Due"
+                    />
+                  </>
+                )}
+
+                <div className="flex justify-end pt-2">
+                  <Button type="submit" disabled={saving}>
+                    {saving ? "Saving…" : "Save"}
+                  </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Filing deadlines are pulled automatically from Companies House.
-                </p>
-              </>
-            )}
+              </form>
+            </CardContent>
+          </Card>
 
-            {org.country === "us" && (
-              <>
-                <DateField control={adminControl} name="stateFilingDue" label="State Filing Due" />
-                <DateField control={adminControl} name="federalFilingDue" label="Federal Filing Due" />
-                <DateField control={adminControl} name="stateTaxDue" label="State Tax Due" />
-              </>
-            )}
-
-            <div className="flex justify-end pt-2">
-              <Button type="submit" disabled={saving}>
-                {saving ? "Saving…" : "Save"}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {org.serviceOrders.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <MonitorIcon className="size-4 text-sky-500" />
-              RDP Access
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {org.serviceOrders.map((o) => (
-              <RdpEditor
-                key={o.id}
-                order={o}
-                onSaved={() => utils.companies.getById.invalidate({ id })}
-              />
-            ))}
-          </CardContent>
-        </Card>
-      )}
+          {org.serviceOrders.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base font-semibold">
+                  <SectionHeading icon={MonitorIcon} tone="sky">
+                    RDP Access
+                  </SectionHeading>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {org.serviceOrders.map((o) => (
+                  <RdpEditor
+                    key={o.id}
+                    order={o}
+                    onSaved={() => utils.companies.getById.invalidate({ id })}
+                  />
+                ))}
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
-      </div>
-
-      {/* Active services */}
-      <CompanyServicesWidget orgId={id} />
 
       {/* Directors */}
       {org.directors.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <UserIcon className="size-4 text-sky-500" />
-              Directors
+            <CardTitle className="text-base font-semibold">
+              <SectionHeading icon={UserIcon} tone="violet">
+                Directors
+              </SectionHeading>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -721,273 +650,329 @@ export default function FormationDetailPage({
         />
       )}
 
-      {/* Documents */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between text-base">
-            <div className="flex items-center gap-2">
-              <FileTextIcon className="size-4 text-sky-500" />
-              Documents
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setRequestModal(true)}
-            >
-              + Request
-            </Button>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {org.documents.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No documents.</p>
-          ) : (
-            <div className="rounded-lg border border-border">
-              <Table>
-                <TableHeader className="bg-muted/50">
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {org.documents.map((doc) => {
-                    const ds = docStatusBadge[doc.status] ?? docStatusBadge.requested
-                    return (
-                      <TableRow key={doc.id}>
-                        <TableCell>
-                          <p className="font-medium">{doc.name}</p>
-                          {doc.rejectReason && (
-                            <p className="mt-0.5 text-xs text-red-500">{doc.rejectReason}</p>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={ds.variant}>{ds.label}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            {doc.value && (
-                              <Button variant="outline" size="icon" className="size-8" asChild>
-                                <a href={doc.value} target="_blank" rel="noopener noreferrer">
+      {/* Active services · Documents · Invoices · Mail — one row */}
+      <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <CompanyServicesWidget orgId={id} />
+
+        {/* Documents */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between text-base font-semibold">
+              <SectionHeading icon={FileTextIcon} tone="sky">
+                Documents
+              </SectionHeading>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setRequestModal(true)}
+              >
+                + Request
+              </Button>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {org.documents.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No documents.</p>
+            ) : (
+              <div className="rounded-lg border border-border">
+                <Table>
+                  <TableHeader className="bg-muted/50">
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {org.documents.map((doc) => {
+                      const ds =
+                        docStatusBadge[doc.status] ?? docStatusBadge.requested
+                      return (
+                        <TableRow key={doc.id}>
+                          <TableCell>
+                            <p className="font-medium">{doc.name}</p>
+                            {doc.rejectReason && (
+                              <p className="mt-0.5 text-xs text-red-500">
+                                {doc.rejectReason}
+                              </p>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={ds.variant}>{ds.label}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              {doc.value && (
+                                <Button
+                                  variant="outline"
+                                  size="icon"
+                                  className="size-8"
+                                  asChild
+                                >
+                                  <a
+                                    href={doc.value}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    <DownloadIcon className="size-4" />
+                                  </a>
+                                </Button>
+                              )}
+                              {doc.status !== "requested" && (
+                                <>
+                                  {doc.status !== "approved" && (
+                                    <Button
+                                      variant="default"
+                                      size="icon"
+                                      className="size-8"
+                                      onClick={() =>
+                                        reviewDoc.mutate({
+                                          documentId: doc.id,
+                                          status: "approved",
+                                        })
+                                      }
+                                      disabled={reviewDoc.isPending}
+                                    >
+                                      <CheckIcon className="size-4" />
+                                    </Button>
+                                  )}
+                                  {doc.status !== "rejected" && (
+                                    <Button
+                                      variant="outline"
+                                      size="icon"
+                                      className="size-8 text-red-500"
+                                      onClick={() =>
+                                        setRejecting({
+                                          docId: doc.id,
+                                          docName: doc.name,
+                                        })
+                                      }
+                                    >
+                                      <XIcon className="size-4" />
+                                    </Button>
+                                  )}
+                                </>
+                              )}
+                              {doc.status === "requested" && !doc.value && (
+                                <span className="text-xs text-muted-foreground">
+                                  Awaiting upload
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Invoices */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between text-base font-semibold">
+              <SectionHeading icon={ReceiptIcon} tone="emerald">
+                Invoices
+              </SectionHeading>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setInvoiceModal(true)}
+              >
+                + Add Invoice
+              </Button>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {org.invoices.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No invoices.</p>
+            ) : (
+              <div className="rounded-lg border border-border">
+                <Table>
+                  <TableHeader className="bg-muted/50">
+                    <TableRow>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Method</TableHead>
+                      <TableHead>Transaction</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="w-40 text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {org.invoices.map((inv) => {
+                      const is =
+                        invStatusLabel[inv.status] ?? invStatusLabel.unpaid
+                      return (
+                        <TableRow key={inv.id}>
+                          <TableCell>
+                            <p className="font-medium">${inv.amount}</p>
+                            {inv.description && (
+                              <p className="mt-0.5 max-w-xs text-xs text-muted-foreground">
+                                {inv.description}
+                              </p>
+                            )}
+                          </TableCell>
+                          <TableCell className="capitalize">
+                            {inv.paymentMethod ?? "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {inv.transactionId ?? "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={is.variant}>{is.label}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              {inv.status === PaymentStatus.processing && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="default"
+                                    onClick={() =>
+                                      approveInvoice.mutate({ id: inv.id })
+                                    }
+                                    disabled={approveInvoice.isPending}
+                                  >
+                                    Approve
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                      setInvRejecting({ id: inv.id })
+                                    }
+                                  >
+                                    Reject
+                                  </Button>
+                                </>
+                              )}
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                className="size-8"
+                                asChild
+                              >
+                                <a
+                                  href={`/companies/${id}/invoices/${inv.id}/pdf`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Download invoice"
+                                >
                                   <DownloadIcon className="size-4" />
                                 </a>
                               </Button>
-                            )}
-                            {doc.status !== "requested" && (
-                              <>
-                                {doc.status !== "approved" && (
-                                  <Button
-                                    variant="default"
-                                    size="icon"
-                                    className="size-8"
-                                    onClick={() => reviewDoc.mutate({ documentId: doc.id, status: "approved" })}
-                                    disabled={reviewDoc.isPending}
-                                  >
-                                    <CheckIcon className="size-4" />
-                                  </Button>
-                                )}
-                                {doc.status !== "rejected" && (
-                                  <Button
-                                    variant="outline"
-                                    size="icon"
-                                    className="size-8 text-red-500"
-                                    onClick={() => setRejecting({ docId: doc.id, docName: doc.name })}
-                                  >
-                                    <XIcon className="size-4" />
-                                  </Button>
-                                )}
-                              </>
-                            )}
-                            {doc.status === "requested" && !doc.value && (
-                              <span className="text-xs text-muted-foreground">Awaiting upload</span>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                className="size-8 text-red-500"
+                                title="Delete invoice"
+                                onClick={() =>
+                                  setInvDeleteTarget({ id: inv.id })
+                                }
+                              >
+                                <Trash2Icon className="size-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
-      {/* Invoices */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between text-base">
-            <div className="flex items-center gap-2">
-              <ReceiptIcon className="size-4 text-sky-500" />
-              Invoices
-            </div>
-            <Button size="sm" variant="outline" onClick={() => setInvoiceModal(true)}>
-              + Add Invoice
-            </Button>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {org.invoices.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No invoices.</p>
-          ) : (
-            <div className="rounded-lg border border-border">
-              <Table>
-                <TableHeader className="bg-muted/50">
-                  <TableRow>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Method</TableHead>
-                    <TableHead>Transaction</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="w-40 text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {org.invoices.map((inv) => {
-                    const is = invStatusLabel[inv.status] ?? invStatusLabel.unpaid
-                    return (
-                      <TableRow key={inv.id}>
+        {/* Mails */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between text-base font-semibold">
+              <SectionHeading icon={MailIcon} tone="amber">
+                Mail
+              </SectionHeading>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setMailModal(true)}
+              >
+                + Add Mail
+              </Button>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!mails || mails.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No mail.</p>
+            ) : (
+              <div className="rounded-lg border border-border">
+                <Table>
+                  <TableHeader className="bg-muted/50">
+                    <TableRow>
+                      <TableHead>Subject</TableHead>
+                      <TableHead>From</TableHead>
+                      <TableHead>Attachments</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead className="w-16 text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {mails.map((m) => (
+                      <TableRow key={m.id}>
                         <TableCell>
-                          <p className="font-medium">${inv.amount}</p>
-                          {inv.description && (
-                            <p className="mt-0.5 max-w-xs text-xs text-muted-foreground">{inv.description}</p>
+                          <p className="font-medium">{m.subject}</p>
+                          <p className="mt-0.5 max-w-md whitespace-pre-wrap text-xs text-muted-foreground">
+                            {m.body}
+                          </p>
+                        </TableCell>
+                        <TableCell>{m.from}</TableCell>
+                        <TableCell>
+                          {m.attachments.length === 0 ? (
+                            <span className="text-xs text-muted-foreground">
+                              —
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {m.attachments.map((url, i) => (
+                                <a
+                                  key={url}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+                                >
+                                  <PaperclipIcon className="size-3" />
+                                  {i + 1}
+                                </a>
+                              ))}
+                            </div>
                           )}
                         </TableCell>
-                        <TableCell className="capitalize">{inv.paymentMethod ?? "—"}</TableCell>
-                        <TableCell className="font-mono text-xs">{inv.transactionId ?? "—"}</TableCell>
-                        <TableCell>
-                          <Badge variant={is.variant}>{is.label}</Badge>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {new Date(m.createdAt).toLocaleDateString()}
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {inv.status === PaymentStatus.processing && (
-                              <>
-                                <Button
-                                  size="sm"
-                                  variant="default"
-                                  onClick={() => approveInvoice.mutate({ id: inv.id })}
-                                  disabled={approveInvoice.isPending}
-                                >
-                                  Approve
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => setInvRejecting({ id: inv.id })}
-                                >
-                                  Reject
-                                </Button>
-                              </>
-                            )}
-                            <Button variant="outline" size="icon" className="size-8" asChild>
-                              <a
-                                href={`/companies/${id}/invoices/${inv.id}/pdf`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Download invoice"
-                              >
-                                <DownloadIcon className="size-4" />
-                              </a>
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              className="size-8 text-red-500"
-                              title="Delete invoice"
-                              onClick={() => setInvDeleteTarget({ id: inv.id })}
-                            >
-                              <Trash2Icon className="size-4" />
-                            </Button>
-                          </div>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="size-8 text-red-500"
+                            onClick={() => deleteMail.mutate({ id: m.id })}
+                            disabled={deleteMail.isPending}
+                          >
+                            <Trash2Icon className="size-4" />
+                          </Button>
                         </TableCell>
                       </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Mails */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between text-base">
-            <div className="flex items-center gap-2">
-              <MailIcon className="size-4 text-sky-500" />
-              Mail
-            </div>
-            <Button size="sm" variant="outline" onClick={() => setMailModal(true)}>
-              + Add Mail
-            </Button>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!mails || mails.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No mail.</p>
-          ) : (
-            <div className="rounded-lg border border-border">
-              <Table>
-                <TableHeader className="bg-muted/50">
-                  <TableRow>
-                    <TableHead>Subject</TableHead>
-                    <TableHead>From</TableHead>
-                    <TableHead>Attachments</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead className="w-16 text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {mails.map((m) => (
-                    <TableRow key={m.id}>
-                      <TableCell>
-                        <p className="font-medium">{m.subject}</p>
-                        <p className="mt-0.5 max-w-md whitespace-pre-wrap text-xs text-muted-foreground">{m.body}</p>
-                      </TableCell>
-                      <TableCell>{m.from}</TableCell>
-                      <TableCell>
-                        {m.attachments.length === 0 ? (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1">
-                            {m.attachments.map((url, i) => (
-                              <a
-                                key={url}
-                                href={url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-                              >
-                                <PaperclipIcon className="size-3" />
-                                {i + 1}
-                              </a>
-                            ))}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {new Date(m.createdAt).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="size-8 text-red-500"
-                          onClick={() => deleteMail.mutate({ id: m.id })}
-                          disabled={deleteMail.isPending}
-                        >
-                          <Trash2Icon className="size-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Add mail modal */}
       {mailModal && (
@@ -1041,7 +1026,9 @@ export default function FormationDetailPage({
                   onClick={() => mailFileRef.current?.click()}
                 >
                   <PaperclipIcon className="size-3" />
-                  {mailFiles.length > 0 ? `${mailFiles.length} file(s) selected` : "Attach files"}
+                  {mailFiles.length > 0
+                    ? `${mailFiles.length} file(s) selected`
+                    : "Attach files"}
                 </Button>
               </div>
             </div>
@@ -1060,7 +1047,13 @@ export default function FormationDetailPage({
               </Button>
               <Button
                 onClick={handleAddMail}
-                disabled={!mailFrom || !mailSubject || !mailBody || mailUploading || createMail.isPending}
+                disabled={
+                  !mailFrom ||
+                  !mailSubject ||
+                  !mailBody ||
+                  mailUploading ||
+                  createMail.isPending
+                }
               >
                 {mailUploading || createMail.isPending ? "Adding…" : "Add Mail"}
               </Button>
@@ -1100,12 +1093,29 @@ export default function FormationDetailPage({
               </div>
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setInvoiceModal(false); setInvoiceAmount(""); setInvoiceDescription("") }}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setInvoiceModal(false)
+                  setInvoiceAmount("")
+                  setInvoiceDescription("")
+                }}
+              >
                 Cancel
               </Button>
               <Button
-                onClick={() => createInvoice.mutate({ organizationId: id, amount: parseFloat(invoiceAmount), description: invoiceDescription })}
-                disabled={!invoiceAmount || parseFloat(invoiceAmount) <= 0 || createInvoice.isPending}
+                onClick={() =>
+                  createInvoice.mutate({
+                    organizationId: id,
+                    amount: parseFloat(invoiceAmount),
+                    description: invoiceDescription,
+                  })
+                }
+                disabled={
+                  !invoiceAmount ||
+                  parseFloat(invoiceAmount) <= 0 ||
+                  createInvoice.isPending
+                }
               >
                 {createInvoice.isPending ? "Creating…" : "Create Invoice"}
               </Button>
@@ -1130,12 +1140,23 @@ export default function FormationDetailPage({
               onChange={(e) => setInvRejectReason(e.target.value)}
             />
             <div className="mt-4 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setInvRejecting(null); setInvRejectReason("") }}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setInvRejecting(null)
+                  setInvRejectReason("")
+                }}
+              >
                 Cancel
               </Button>
               <Button
                 variant="destructive"
-                onClick={() => rejectInvoice.mutate({ id: invRejecting.id, reason: invRejectReason })}
+                onClick={() =>
+                  rejectInvoice.mutate({
+                    id: invRejecting.id,
+                    reason: invRejectReason,
+                  })
+                }
                 disabled={!invRejectReason || rejectInvoice.isPending}
               >
                 {rejectInvoice.isPending ? "Rejecting…" : "Reject"}
@@ -1160,11 +1181,22 @@ export default function FormationDetailPage({
               onChange={(e) => setRequestDocName(e.target.value)}
             />
             <div className="mt-4 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setRequestModal(false); setRequestDocName("") }}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setRequestModal(false)
+                  setRequestDocName("")
+                }}
+              >
                 Cancel
               </Button>
               <Button
-                onClick={() => requestDoc.mutate({ organizationId: id, name: requestDocName })}
+                onClick={() =>
+                  requestDoc.mutate({
+                    organizationId: id,
+                    name: requestDocName,
+                  })
+                }
                 disabled={!requestDocName || requestDoc.isPending}
               >
                 {requestDoc.isPending ? "Requesting…" : "Request"}
@@ -1189,13 +1221,23 @@ export default function FormationDetailPage({
               onChange={(e) => setRejectReason(e.target.value)}
             />
             <div className="mt-4 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setRejecting(null); setRejectReason("") }}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setRejecting(null)
+                  setRejectReason("")
+                }}
+              >
                 Cancel
               </Button>
               <Button
                 variant="destructive"
                 onClick={() => {
-                  reviewDoc.mutate({ documentId: rejecting.docId, status: "rejected", reason: rejectReason })
+                  reviewDoc.mutate({
+                    documentId: rejecting.docId,
+                    status: "rejected",
+                    reason: rejectReason,
+                  })
                   setRejecting(null)
                   setRejectReason("")
                 }}
@@ -1238,10 +1280,14 @@ function RdpEditor({
 
   return (
     <div className="space-y-3 rounded-lg border border-border p-4">
-      <p className="text-sm font-semibold">{order.service?.title ?? "Service"}</p>
+      <p className="text-sm font-semibold">
+        {order.service?.title ?? "Service"}
+      </p>
       <div className="space-y-2">
         <div>
-          <p className="mb-1 text-xs text-muted-foreground">Host / IP address</p>
+          <p className="mb-1 text-xs text-muted-foreground">
+            Host / IP address
+          </p>
           <Input
             className="h-8 text-sm"
             placeholder="e.g. 203.0.113.10"
