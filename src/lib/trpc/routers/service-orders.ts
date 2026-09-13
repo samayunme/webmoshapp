@@ -3,9 +3,43 @@ import { adminProcedure, assertOrgMember, protectedProcedure, router } from "../
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
-import { CompanyStatus, PaymentStatus, ServiceOrderStatus } from "@/generated/prisma/enums"
+import {
+  CompanyStatus,
+  PaymentStatus,
+  ServiceOrderStatus,
+  WalletTxStatus,
+  WalletTxType,
+} from "@/generated/prisma/enums"
 import { emailAdminNewOrder, emailUserNewInvoice, emailUserOrderStatus } from "@/lib/notify"
 import { createAdminNotification } from "@/lib/notifications"
+import { round2 } from "@/lib/invoice-pay"
+
+/**
+ * Who a refund for `invoiceId` should be credited to. Prefer whoever actually
+ * paid it (a wallet/external payment recorded against the invoice); otherwise
+ * fall back to the organization's owner. Returns null if neither can be found.
+ */
+async function resolveRefundRecipient(
+  invoiceId: string,
+  organizationId: string,
+) {
+  const payment = await prisma.walletTransaction.findFirst({
+    where: {
+      invoiceId,
+      type: { in: [WalletTxType.invoice_payment, WalletTxType.external_payment] },
+      status: WalletTxStatus.approved,
+    },
+    orderBy: { createdAt: "desc" },
+    select: { userId: true },
+  })
+  if (payment) return payment.userId
+
+  const owner = await prisma.member.findFirst({
+    where: { organizationId, role: "owner" },
+    select: { userId: true },
+  })
+  return owner?.userId ?? null
+}
 
 function slugify(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
@@ -553,10 +587,18 @@ export const serviceOrdersRouter = router({
       return updated
     }),
 
-  /** Admin: delete an order (optionally the linked invoice too). */
+  /**
+   * Admin: delete an order (optionally the linked invoice too).
+   *
+   * If the linked invoice has money paid against it and no other order still
+   * points to it, that paid amount is automatically refunded to the client's
+   * wallet and the invoice is voided (soft-deleted) — money can't be returned
+   * while a "paid" record lingers. Unpaid invoices are only removed when the
+   * admin ticks `deleteInvoice`.
+   */
   remove: adminProcedure
     .input(z.object({ id: z.string(), deleteInvoice: z.boolean().optional() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const order = await prisma.serviceOrder.findUnique({
         where: { id: input.id },
       })
@@ -565,20 +607,76 @@ export const serviceOrdersRouter = router({
       // Tasks referencing this order have onDelete: SetNull, so they survive.
       await prisma.serviceOrder.delete({ where: { id: input.id } })
 
-      if (input.deleteInvoice && order.invoiceId) {
-        // Only soft-delete the invoice if no other order still points to it.
+      let refund: { amount: number; userId: string } | null = null
+
+      if (order.invoiceId) {
+        // Only touch the invoice if no other order still points to it.
         const shareCount = await prisma.serviceOrder.count({
           where: { invoiceId: order.invoiceId },
         })
         if (shareCount === 0) {
-          await prisma.invoice.update({
+          const invoice = await prisma.invoice.findUnique({
             where: { id: order.invoiceId },
-            data: { deletedAt: new Date() },
+            select: {
+              id: true,
+              number: true,
+              amountPaid: true,
+              organizationId: true,
+              deletedAt: true,
+            },
           })
+          const paid = invoice ? round2(invoice.amountPaid) : 0
+
+          if (invoice && !invoice.deletedAt && paid > 0) {
+            // Refund the paid amount to the payer's wallet and void the invoice.
+            const userId = await resolveRefundRecipient(
+              invoice.id,
+              invoice.organizationId,
+            )
+            if (userId) {
+              await prisma.$transaction([
+                prisma.walletTransaction.create({
+                  data: {
+                    userId,
+                    type: WalletTxType.topup,
+                    status: WalletTxStatus.approved,
+                    amount: paid,
+                    method: "refund",
+                    invoiceId: invoice.id,
+                    note: "Refund for deleted order",
+                    adminNote: `Auto-refund: order deleted (invoice #${invoice.number})`,
+                    decidedAt: new Date(),
+                    decidedById: ctx.user.id,
+                  },
+                }),
+                prisma.invoice.update({
+                  where: { id: invoice.id },
+                  data: {
+                    deletedAt: new Date(),
+                    amountPaid: 0,
+                    status: PaymentStatus.unpaid,
+                  },
+                }),
+              ])
+              refund = { amount: paid, userId }
+
+              await createAdminNotification({
+                kind: "wallet.topup_submitted",
+                title: `Refund issued: $${paid.toFixed(2)}`,
+                body: `An order was deleted; $${paid.toFixed(2)} from invoice #${invoice.number} was refunded to the client's wallet.`,
+                link: "/admin/wallet",
+              }).catch(() => {})
+            }
+          } else if (input.deleteInvoice && invoice && !invoice.deletedAt) {
+            await prisma.invoice.update({
+              where: { id: invoice.id },
+              data: { deletedAt: new Date() },
+            })
+          }
         }
       }
 
-      return { ok: true }
+      return { ok: true, refund }
     }),
 
   /**

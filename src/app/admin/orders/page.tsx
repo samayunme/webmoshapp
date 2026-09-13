@@ -78,9 +78,16 @@ export default function AdminOrdersPage() {
   const [quoteDescription, setQuoteDescription] = useState("")
 
   const remove = trpc.serviceOrders.remove.useMutation({
-    onSuccess: () => {
+    onSuccess: (res) => {
       utils.serviceOrders.listAll.invalidate()
-      toast.success("Order deleted")
+      if (res?.refund) {
+        utils.wallet.clientBalances.invalidate?.()
+        toast.success(
+          `Order deleted — $${res.refund.amount.toFixed(2)} refunded to the client's wallet`,
+        )
+      } else {
+        toast.success("Order deleted")
+      }
       setDeleteOrder(null)
       setAlsoDeleteInvoice(false)
     },
@@ -582,24 +589,38 @@ export default function AdminOrdersPage() {
               unlinked.
             </DialogDescription>
           </DialogHeader>
-          {deleteOrder?.invoice && (
-            <label className="flex items-start gap-2.5 rounded-lg border border-border p-3 text-sm">
-              <Checkbox
-                checked={alsoDeleteInvoice}
-                onCheckedChange={(v) => setAlsoDeleteInvoice(v === true)}
-                className="mt-0.5"
-              />
-              <span>
-                Also delete invoice{" "}
+          {deleteOrder?.invoice &&
+            (deleteOrder.invoice.status === "paid" ||
+            deleteOrder.invoice.status === "partially_paid" ? (
+              <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm">
+                Invoice{" "}
                 <span className="font-mono">
                   {formatInvoiceNumber(deleteOrder.invoice.number)}
                 </span>{" "}
-                <span className="text-muted-foreground">
-                  (${deleteOrder.invoice.amount})
+                has been paid. The amount paid will be{" "}
+                <span className="font-medium text-foreground">
+                  refunded to the client&apos;s wallet
+                </span>{" "}
+                and the invoice voided.
+              </div>
+            ) : (
+              <label className="flex items-start gap-2.5 rounded-lg border border-border p-3 text-sm">
+                <Checkbox
+                  checked={alsoDeleteInvoice}
+                  onCheckedChange={(v) => setAlsoDeleteInvoice(v === true)}
+                  className="mt-0.5"
+                />
+                <span>
+                  Also delete invoice{" "}
+                  <span className="font-mono">
+                    {formatInvoiceNumber(deleteOrder.invoice.number)}
+                  </span>{" "}
+                  <span className="text-muted-foreground">
+                    (${deleteOrder.invoice.amount})
+                  </span>
                 </span>
-              </span>
-            </label>
-          )}
+              </label>
+            ))}
           <DialogFooter>
             <Button
               variant="outline"

@@ -409,6 +409,19 @@ export const walletRouter = router({
       }),
     ),
 
+  /** One client's profile + computed wallet balance, for the detail page. */
+  clientDetail: adminProcedure
+    .input(z.object({ userId: z.string() }))
+    .query(async ({ input }) => {
+      const user = await prisma.user.findUnique({
+        where: { id: input.userId },
+        select: { id: true, name: true, email: true, image: true },
+      })
+      if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." })
+      const balance = await computeWalletBalance(input.userId)
+      return { user, balance }
+    }),
+
   /**
    * Count of wallet transactions awaiting admin action (pending top-ups to
    * verify + pending payout requests). Drives the sidebar badge.

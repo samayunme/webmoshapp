@@ -1,5 +1,10 @@
 import { z } from "zod"
-import { adminProcedure, assertOrgMember, protectedProcedure, router } from "../server"
+import {
+  adminProcedure,
+  assertOrgMember,
+  protectedProcedure,
+  router,
+} from "../server"
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
@@ -18,7 +23,10 @@ import {
   emailUserCompanyCompleted,
 } from "@/lib/notify"
 import { createAdminNotification } from "@/lib/notifications"
-import { getCompaniesHouseProfile, getCompaniesHouseDates } from "@/lib/companies-house"
+import {
+  getCompaniesHouseProfile,
+  getCompaniesHouseDates,
+} from "@/lib/companies-house"
 import { purchaseServiceCore, wordpressInputSchema } from "./service-orders"
 
 const directorInput = z.object({
@@ -391,10 +399,15 @@ export const companiesRouter = router({
       })
 
       // Calculate invoice amount from package + services
-      const formationPkg = await prisma.package.findUnique({ where: { id: packageId } })
-      const selectedSvcs = bundledServiceIds.length > 0
-        ? await prisma.service.findMany({ where: { id: { in: bundledServiceIds } } })
-        : []
+      const formationPkg = await prisma.package.findUnique({
+        where: { id: packageId },
+      })
+      const selectedSvcs =
+        bundledServiceIds.length > 0
+          ? await prisma.service.findMany({
+              where: { id: { in: bundledServiceIds } },
+            })
+          : []
       const pkgPrice = formationPkg?.price ?? 0
       const svcTotal = selectedSvcs.reduce((sum, s) => sum + s.price, 0)
       const amount = pkgPrice + svcTotal
@@ -643,7 +656,13 @@ export const companiesRouter = router({
   }),
 
   submitDocument: protectedProcedure
-    .input(z.object({ organizationId: z.string(), documentId: z.string(), fileUrl: z.string().min(1) }))
+    .input(
+      z.object({
+        organizationId: z.string(),
+        documentId: z.string(),
+        fileUrl: z.string().min(1),
+      }),
+    )
     .mutation(async ({ input, ctx }) => {
       await assertOrgMember(ctx.user.id, input.organizationId)
 
@@ -655,14 +674,25 @@ export const companiesRouter = router({
       const updated = await prisma.document.update({
         where: { id: input.documentId },
         data: { value: input.fileUrl, status: DocumentStatus.submitted },
-        select: { id: true, name: true, value: true, status: true, createdAt: true, rejectReason: true },
+        select: {
+          id: true,
+          name: true,
+          value: true,
+          status: true,
+          createdAt: true,
+          rejectReason: true,
+        },
       })
 
       const org = await prisma.organization.findUnique({
         where: { id: input.organizationId },
         select: { name: true },
       })
-      await emailAdminDocumentResubmitted(input.organizationId, updated.name, org?.name ?? "a company").catch(() => {})
+      await emailAdminDocumentResubmitted(
+        input.organizationId,
+        updated.name,
+        org?.name ?? "a company",
+      ).catch(() => {})
       await createAdminNotification({
         kind: "document.submitted",
         title: `Document uploaded: ${updated.name}`,
@@ -703,7 +733,10 @@ export const companiesRouter = router({
       }),
     ])
     const orgMap = new Map(orgs.map((o) => [o.id, o]))
-    return docs.map((d) => ({ ...d, organization: orgMap.get(d.organizationId) ?? null }))
+    return docs.map((d) => ({
+      ...d,
+      organization: orgMap.get(d.organizationId) ?? null,
+    }))
   }),
 
   pendingDocCountForUser: protectedProcedure.query(async ({ ctx }) => {
@@ -804,7 +837,13 @@ export const companiesRouter = router({
     .query(async ({ input, ctx }) => {
       const org = await prisma.organization.findFirst({
         where: { id: input.orgId, deletedAt: null },
-        select: { companyId: true, authCode: true, country: true, status: true, name: true },
+        select: {
+          companyId: true,
+          authCode: true,
+          country: true,
+          status: true,
+          name: true,
+        },
       })
       if (!org || org.country !== "uk" || !org.companyId) return null
 
@@ -843,12 +882,22 @@ export const companiesRouter = router({
       recentFormations,
     ] = await Promise.all([
       prisma.organization.count({ where: { deletedAt: null } }),
-      prisma.organization.count({ where: { deletedAt: null, status: CompanyStatus.pending } }),
-      prisma.organization.count({ where: { deletedAt: null, status: CompanyStatus.processing } }),
-      prisma.organization.count({ where: { deletedAt: null, status: CompanyStatus.completed } }),
+      prisma.organization.count({
+        where: { deletedAt: null, status: CompanyStatus.pending },
+      }),
+      prisma.organization.count({
+        where: { deletedAt: null, status: CompanyStatus.processing },
+      }),
+      prisma.organization.count({
+        where: { deletedAt: null, status: CompanyStatus.completed },
+      }),
       prisma.document.count({ where: { status: DocumentStatus.submitted } }),
-      prisma.invoice.count({ where: { status: PaymentStatus.processing, deletedAt: null } }),
-      prisma.invoice.count({ where: { status: PaymentStatus.unpaid, deletedAt: null } }),
+      prisma.invoice.count({
+        where: { status: PaymentStatus.processing, deletedAt: null },
+      }),
+      prisma.invoice.count({
+        where: { status: PaymentStatus.unpaid, deletedAt: null },
+      }),
       prisma.serviceOrder.count({ where: { status: "pending" } }),
       prisma.user.count(),
       prisma.invoice.findMany({
@@ -883,6 +932,62 @@ export const companiesRouter = router({
       totalUsers,
       revenue,
       recentFormations,
+    }
+  }),
+
+  /**
+   * Time-series + breakdown data for the dashboard charts: monthly revenue for
+   * the last 6 months (from paid invoices) and current counts of orders and
+   * formations by status.
+   */
+  getChartData: adminProcedure.query(async () => {
+    const now = new Date()
+    const months = Array.from({ length: 6 }, (_, idx) => {
+      const i = 5 - idx
+      const start = new Date(now.getFullYear(), now.getMonth() - i, 1)
+      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1)
+      return {
+        label: start.toLocaleDateString("en-US", { month: "short" }),
+        start,
+        end,
+      }
+    })
+    const earliest = months[0].start
+
+    const [paidInvoices, orders, formations] = await Promise.all([
+      prisma.invoice.findMany({
+        where: {
+          status: PaymentStatus.paid,
+          deletedAt: null,
+          createdAt: { gte: earliest },
+        },
+        select: { amount: true, createdAt: true },
+      }),
+      prisma.serviceOrder.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.organization.groupBy({
+        by: ["status"],
+        where: { deletedAt: null },
+        _count: { _all: true },
+      }),
+    ])
+
+    const revenueTrend = months.map((m) => ({
+      month: m.label,
+      revenue: paidInvoices
+        .filter((inv) => inv.createdAt >= m.start && inv.createdAt < m.end)
+        .reduce((sum, inv) => sum + inv.amount, 0),
+    }))
+
+    return {
+      revenueTrend,
+      ordersByStatus: orders.map((o) => ({
+        status: o.status as string,
+        count: o._count._all,
+      })),
+      formationsByStatus: formations.map((f) => ({
+        status: f.status as string,
+        count: f._count._all,
+      })),
     }
   }),
 
@@ -956,7 +1061,13 @@ export const companiesRouter = router({
       const updated = await prisma.document.update({
         where: { id: input.documentId },
         data,
-        select: { id: true, name: true, status: true, rejectReason: true, organizationId: true },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          rejectReason: true,
+          organizationId: true,
+        },
       })
       await emailUserDocumentReviewed(
         updated.organizationId,
@@ -1020,7 +1131,11 @@ export const companiesRouter = router({
         organizationId: z.string(),
         firstName: z.string().min(1, "Name is required"),
         lastName: z.string().optional(),
-        email: z.string().email("Enter a valid email").or(z.literal("")).optional(),
+        email: z
+          .string()
+          .email("Enter a valid email")
+          .or(z.literal(""))
+          .optional(),
         phone: z.string().optional(),
         dateOfBirth: z.string().optional(),
         address: z.string().optional(),
@@ -1076,7 +1191,9 @@ export const companiesRouter = router({
           status: DocumentStatus.requested,
         },
       })
-      await emailUserDocumentRequested(input.organizationId, input.name).catch(() => {})
+      await emailUserDocumentRequested(input.organizationId, input.name).catch(
+        () => {},
+      )
       return doc
     }),
 

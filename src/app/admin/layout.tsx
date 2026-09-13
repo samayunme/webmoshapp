@@ -29,6 +29,7 @@ const breadcrumbTitles: Record<string, string> = {
   "/admin/emails": "Emails",
   "/admin/ai-agent": "AI Agent",
   "/admin/wallet": "Wallet",
+  "/admin/payments": "Payments",
   "/admin/discussions": "Discussions",
   "/admin/settings": "Settings",
 }
@@ -99,7 +100,9 @@ export default function AdminLayout({
             <NotificationBell />
           </div>
         </header>
-        <main className="flex flex-1 flex-col p-6">{children}</main>
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip p-6">
+          {children}
+        </main>
       </SidebarInset>
       <Toaster />
     </SidebarProvider>

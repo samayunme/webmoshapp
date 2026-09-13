@@ -131,6 +131,15 @@ export default function AdminOrderDetailPage({
                 </span>
               )}
             </div>
+            {order.owner && (
+              <p className="mt-1 truncate text-sm text-muted-foreground">
+                Ordered by{" "}
+                <span className="font-medium text-foreground">
+                  {order.owner.name}
+                </span>
+                {order.owner.email ? ` · ${order.owner.email}` : ""}
+              </p>
+            )}
           </div>
           {order.service?.price != null && (
             <p className="shrink-0 text-2xl font-bold tabular-nums text-foreground">
@@ -271,7 +280,7 @@ export default function AdminOrderDetailPage({
       {/* Invoice link */}
       {order.invoice && (
         <Button asChild variant="outline" className="w-full">
-          <Link href="/admin/invoices">
+          <Link href={`/admin/invoices/${order.invoice.id}`}>
             <ReceiptIcon className="mr-1.5 size-4" />
             Invoice {formatInvoiceNumber(order.invoice.number)} · $
             {order.invoice.amount}

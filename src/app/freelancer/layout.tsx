@@ -90,7 +90,9 @@ export default function FreelancerLayout({
             </Breadcrumb>
           </div>
         </header>
-        <main className="flex flex-1 flex-col p-6">{children}</main>
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip p-6">
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   )

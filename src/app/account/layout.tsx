@@ -34,7 +34,11 @@ function getBreadcrumb(pathname: string) {
   return "My Account"
 }
 
-export default function AccountLayout({ children }: { children: React.ReactNode }) {
+export default function AccountLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
   const router = useRouter()
   const pathname = usePathname()
   const { data: session, isPending: authPending } = authClient.useSession()
@@ -105,7 +109,9 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
             </Breadcrumb>
           </div>
         </header>
-        <main className="flex flex-1 flex-col p-6">{children}</main>
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip p-6">
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   )

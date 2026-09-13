@@ -41,7 +41,8 @@ export default function CompaniesLayout({
   const router = useRouter()
   const pathname = usePathname()
   const params = useParams()
-  const companyId = typeof params?.companyId === "string" ? params.companyId : undefined
+  const companyId =
+    typeof params?.companyId === "string" ? params.companyId : undefined
   const { data: session, isPending: authPending } = authClient.useSession()
   const isAdmin = session?.user?.role === "admin"
   const { data: companies, isLoading: companiesLoading } =
@@ -152,7 +153,9 @@ export default function CompaniesLayout({
             </Breadcrumb>
           </div>
         </header>
-        <main className="flex flex-1 flex-col p-6">{children}</main>
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip p-6">
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   )

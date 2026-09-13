@@ -1,6 +1,7 @@
 "use client"
 
 import { Fragment, useMemo, useState } from "react"
+import Link from "next/link"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
 import type { inferRouterOutputs } from "@trpc/server"
@@ -42,56 +43,25 @@ import {
 } from "@/components/ui/select"
 import {
   WalletIcon,
-  ArrowDownLeftIcon,
-  ArrowUpRightIcon,
   ReceiptIcon,
   CheckIcon,
   XIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  PlusIcon,
-  MinusIcon,
   UsersIcon,
   SlidersHorizontalIcon,
 } from "lucide-react"
+import {
+  statusBadge,
+  typeMeta,
+  txLabel,
+  bankLabels,
+  AdjustBalanceDialog,
+} from "@/components/admin-wallet-shared"
 
 type WalletTx = inferRouterOutputs<AppRouter>["wallet"]["listAll"][number]
 type ClientBalance =
   inferRouterOutputs<AppRouter>["wallet"]["clientBalances"][number]
-
-const statusBadge: Record<string, string> = {
-  pending: "bg-amber-500/15 text-amber-500",
-  approved: "bg-emerald-500/15 text-emerald-500",
-  rejected: "bg-red-500/15 text-red-500",
-}
-
-const typeMeta: Record<
-  string,
-  { label: string; icon: React.ComponentType<{ className?: string }> }
-> = {
-  topup: { label: "Top-up", icon: ArrowDownLeftIcon },
-  payout: { label: "Payout", icon: ArrowUpRightIcon },
-  invoice_payment: { label: "Invoice payment (wallet)", icon: ReceiptIcon },
-  external_payment: { label: "Invoice payment (Bangla QR)", icon: ReceiptIcon },
-}
-
-/** Label a transaction, distinguishing admin manual adjustments. */
-function txLabel(tx: { type: string; method: string | null }) {
-  if (tx.method === "admin") {
-    return tx.type === "topup" ? "Adjustment (added)" : "Adjustment (removed)"
-  }
-  return typeMeta[tx.type]?.label ?? tx.type
-}
-
-const bankLabels: Record<string, string> = {
-  accountName: "Account holder",
-  accountNumber: "Account number",
-  bankName: "Bank",
-  branch: "Branch",
-  routingNumber: "Routing number",
-  swift: "SWIFT",
-  iban: "IBAN",
-}
 
 export default function AdminWalletPage() {
   const [view, setView] = useState<"balances" | "transactions">("balances")
@@ -108,6 +78,7 @@ export default function AdminWalletPage() {
         </div>
         <div className="inline-flex rounded-lg border border-border p-0.5">
           <button
+            type="button"
             onClick={() => setView("balances")}
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               view === "balances"
@@ -119,6 +90,7 @@ export default function AdminWalletPage() {
             Client balances
           </button>
           <button
+            type="button"
             onClick={() => setView("transactions")}
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               view === "transactions"
@@ -141,7 +113,6 @@ export default function AdminWalletPage() {
 
 function BalancesView() {
   const { data: clients, isLoading } = trpc.wallet.clientBalances.useQuery()
-  const [detailFor, setDetailFor] = useState<ClientBalance | null>(null)
   const [adjustFor, setAdjustFor] = useState<ClientBalance | null>(null)
   const [search, setSearch] = useState("")
 
@@ -235,16 +206,16 @@ function BalancesView() {
                       ${c.spent.toFixed(2)}
                     </TableCell>
                     <TableCell className="hidden text-right text-sm text-muted-foreground lg:table-cell">
-                      {c.pendingTopup > 0 ? `$${c.pendingTopup.toFixed(2)}` : "—"}
+                      {c.pendingTopup > 0
+                        ? `$${c.pendingTopup.toFixed(2)}`
+                        : "—"}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDetailFor(c)}
-                        >
-                          Details
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link href={`/admin/wallet/${c.userId}`}>
+                            Details
+                          </Link>
                         </Button>
                         <Button
                           variant="outline"
@@ -264,252 +235,11 @@ function BalancesView() {
         </CardContent>
       </Card>
 
-      <ClientTransactionsDialog
-        client={detailFor}
-        onClose={() => setDetailFor(null)}
-      />
       <AdjustBalanceDialog
         client={adjustFor}
         onClose={() => setAdjustFor(null)}
       />
     </>
-  )
-}
-
-function ClientTransactionsDialog({
-  client,
-  onClose,
-}: {
-  client: ClientBalance | null
-  onClose: () => void
-}) {
-  const { data: txs, isLoading } = trpc.wallet.listAll.useQuery(
-    { userId: client?.userId ?? "" },
-    { enabled: !!client },
-  )
-
-  return (
-    <Dialog open={!!client} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
-        {client && (
-          <>
-            <DialogHeader>
-              <DialogTitle>{client.name}</DialogTitle>
-              <DialogDescription>
-                {client.email} · Available balance{" "}
-                <span className="font-semibold text-foreground">
-                  ${client.available.toFixed(2)}
-                </span>
-              </DialogDescription>
-            </DialogHeader>
-
-            {isLoading ? (
-              <div className="flex justify-center py-10">
-                <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
-              </div>
-            ) : !txs?.length ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                No transactions.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {txs.map((tx) => {
-                  const isCredit =
-                    tx.type === "topup" && tx.status === "approved"
-                  return (
-                    <div
-                      key={tx.id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">{txLabel(tx)}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {tx.type === "invoice_payment" && tx.invoice
-                            ? `Invoice #${tx.invoice.number}`
-                            : (tx.method ?? "—")}
-                          {tx.transactionId ? ` · ${tx.transactionId}` : ""}
-                          {" · "}
-                          {new Date(tx.createdAt).toLocaleDateString()}
-                        </p>
-                        {tx.adminNote && (
-                          <p className="truncate text-xs text-muted-foreground">
-                            Note: {tx.adminNote}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span
-                          className={`text-sm font-semibold ${
-                            tx.type === "topup"
-                              ? "text-emerald-600"
-                              : "text-foreground"
-                          }`}
-                        >
-                          {isCredit || tx.type === "topup" ? "+" : "−"}$
-                          {tx.amount.toFixed(2)}
-                        </span>
-                        <Badge
-                          className={`${statusBadge[tx.status]} hover:${statusBadge[tx.status]} capitalize`}
-                        >
-                          {tx.status}
-                        </Badge>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function AdjustBalanceDialog({
-  client,
-  onClose,
-}: {
-  client: ClientBalance | null
-  onClose: () => void
-}) {
-  const utils = trpc.useUtils()
-  const [direction, setDirection] = useState<"add" | "remove">("add")
-  const [amount, setAmount] = useState("")
-  const [note, setNote] = useState("")
-
-  const reset = () => {
-    setDirection("add")
-    setAmount("")
-    setNote("")
-  }
-
-  const adjust = trpc.wallet.adjustBalance.useMutation({
-    onSuccess: () => {
-      utils.wallet.clientBalances.invalidate()
-      utils.wallet.listAll.invalidate()
-      toast.success("Balance updated")
-      reset()
-      onClose()
-    },
-    onError: (e) => toast.error(e.message),
-  })
-
-  const submit = () => {
-    if (!client) return
-    const amt = parseFloat(amount)
-    if (!amt || amt <= 0) {
-      toast.error("Enter an amount greater than 0.")
-      return
-    }
-    if (direction === "remove" && amt > client.available) {
-      toast.error(
-        `Can't remove more than the available balance ($${client.available.toFixed(2)}).`,
-      )
-      return
-    }
-    adjust.mutate({
-      userId: client.userId,
-      direction,
-      amount: amt,
-      note: note.trim() || undefined,
-    })
-  }
-
-  return (
-    <Dialog
-      open={!!client}
-      onOpenChange={(o) => {
-        if (!o) {
-          reset()
-          onClose()
-        }
-      }}
-    >
-      <DialogContent className="sm:max-w-md">
-        {client && (
-          <>
-            <DialogHeader>
-              <DialogTitle>Adjust balance</DialogTitle>
-              <DialogDescription>
-                {client.name} · current available{" "}
-                <span className="font-semibold text-foreground">
-                  ${client.available.toFixed(2)}
-                </span>
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDirection("add")}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg border p-2.5 text-sm font-medium transition-colors ${
-                    direction === "add"
-                      ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-600"
-                      : "border-border text-muted-foreground hover:bg-muted/40"
-                  }`}
-                >
-                  <PlusIcon className="size-4" />
-                  Add funds
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDirection("remove")}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg border p-2.5 text-sm font-medium transition-colors ${
-                    direction === "remove"
-                      ? "border-red-500/50 bg-red-500/10 text-red-600"
-                      : "border-border text-muted-foreground hover:bg-muted/40"
-                  }`}
-                >
-                  <MinusIcon className="size-4" />
-                  Remove funds
-                </button>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="adjust-amount">Amount (USD)</Label>
-                <Input
-                  id="adjust-amount"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="e.g. 50.00"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="adjust-note">Reason / note (optional)</Label>
-                <Textarea
-                  id="adjust-note"
-                  rows={2}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Visible to the client on their transaction"
-                />
-              </div>
-            </div>
-
-            <DialogFooter>
-              <Button
-                variant={direction === "add" ? "default" : "destructive"}
-                className="w-full"
-                disabled={adjust.isPending}
-                onClick={submit}
-              >
-                {adjust.isPending
-                  ? "Working…"
-                  : direction === "add"
-                    ? "Add to balance"
-                    : "Remove from balance"}
-              </Button>
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
   )
 }
 
@@ -599,7 +329,9 @@ function TransactionsView() {
             <SelectItem value="topup">Top-ups</SelectItem>
             <SelectItem value="payout">Payouts</SelectItem>
             <SelectItem value="invoice_payment">Invoice (wallet)</SelectItem>
-            <SelectItem value="external_payment">Invoice (Bangla QR)</SelectItem>
+            <SelectItem value="external_payment">
+              Invoice (Bangla QR)
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -645,7 +377,9 @@ function TransactionsView() {
                   <TableHead>Client</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Amount</TableHead>
-                  <TableHead className="hidden md:table-cell">Reference</TableHead>
+                  <TableHead className="hidden md:table-cell">
+                    Reference
+                  </TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="hidden lg:table-cell">Date</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -679,9 +413,18 @@ function TransactionsView() {
                         </TableCell>
                         <TableCell className="hidden max-w-48 md:table-cell">
                           <p className="truncate text-sm text-muted-foreground">
-                            {tx.type === "invoice_payment" && tx.invoice
-                              ? `Invoice #${tx.invoice.number}`
-                              : (tx.method ?? "—")}
+                            {(tx.type === "invoice_payment" ||
+                              tx.type === "external_payment") &&
+                            tx.invoice ? (
+                              <Link
+                                href={`/admin/invoices/${tx.invoice.id}`}
+                                className="font-medium text-sky-600 hover:underline dark:text-sky-400"
+                              >
+                                Invoice #{tx.invoice.number}
+                              </Link>
+                            ) : (
+                              (tx.method ?? "—")
+                            )}
                             {tx.transactionId ? ` · ${tx.transactionId}` : ""}
                           </p>
                         </TableCell>
