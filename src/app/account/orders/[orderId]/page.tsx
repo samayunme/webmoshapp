@@ -24,7 +24,13 @@ const TONES: Record<string, string> = {
   muted: "bg-muted text-muted-foreground",
 }
 
-function StatusPill({ tone, label }: { tone: keyof typeof TONES; label: string }) {
+function StatusPill({
+  tone,
+  label,
+}: {
+  tone: keyof typeof TONES
+  label: string
+}) {
   return (
     <span
       className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${TONES[tone]}`}
@@ -71,14 +77,22 @@ function Detail({
       <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
         {label}
       </dt>
-      <dd className={`mt-0.5 break-words text-sm ${mono ? "font-mono text-xs" : ""}`}>
+      <dd
+        className={`mt-0.5 break-words text-sm ${mono ? "font-mono text-xs" : ""}`}
+      >
         {value}
       </dd>
     </div>
   )
 }
 
-function CredBlock({ label, section }: { label: string; section?: CredSection }) {
+function CredBlock({
+  label,
+  section,
+}: {
+  label: string
+  section?: CredSection
+}) {
   if (!hasCred(section)) return null
   return (
     <div className="rounded-lg border border-border p-3">
@@ -131,7 +145,7 @@ export default function AccountOrderDetailPage({
   const inv = order.invoice
   const svc = order.service
   const os = orderMeta[order.status] ?? orderMeta.pending
-  const st = inv ? invMeta[inv.status] ?? invMeta.unpaid : undefined
+  const st = inv ? (invMeta[inv.status] ?? invMeta.unpaid) : undefined
   const isWordpress = svc?.type === "wordpress"
   const payable = inv?.status === "unpaid" || inv?.status === "partially_paid"
 
@@ -156,13 +170,20 @@ export default function AccountOrderDetailPage({
     <div className="mx-auto w-full max-w-3xl space-y-5">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" asChild className="size-9 shrink-0">
+        <Button
+          variant="outline"
+          size="icon"
+          asChild
+          className="size-9 shrink-0"
+        >
           <Link href="/account/orders">
             <ArrowLeftIcon className="size-4" />
           </Link>
         </Button>
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold tracking-tight text-foreground">Order</h1>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
+            Order #{order.orderNo}
+          </h1>
           <p className="truncate font-mono text-xs text-muted-foreground">
             {order.id}
           </p>
@@ -339,7 +360,12 @@ export default function AccountOrderDetailPage({
                 This order is paid in full.
               </div>
             ) : (
-              <Button asChild variant="outline" size="lg" className="mt-5 w-full">
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="mt-5 w-full"
+              >
                 <Link href={`/account/invoices/${inv.id}`}>View invoice</Link>
               </Button>
             )}
@@ -350,8 +376,8 @@ export default function AccountOrderDetailPage({
             <div>
               <p className="text-sm font-medium">Awaiting quote</p>
               <p className="text-sm text-muted-foreground">
-                Our team is reviewing your design. You&apos;ll receive an invoice
-                by email once we&apos;ve prepared your custom quote.
+                Our team is reviewing your design. You&apos;ll receive an
+                invoice by email once we&apos;ve prepared your custom quote.
               </p>
             </div>
           </div>

@@ -41,8 +41,7 @@ const STATUS_PILL: Record<string, { label: string; cls: string }> = {
   },
 }
 
-const money = (n: number | null | undefined) =>
-  n != null ? `$${n}` : "—"
+const money = (n: number | null | undefined) => (n != null ? `$${n}` : "—")
 
 export default function AccountOrdersPage() {
   const utils = trpc.useUtils()
@@ -142,9 +141,7 @@ export default function AccountOrdersPage() {
               const canCancel =
                 (order.status === "pending" ||
                   order.status === "awaiting_quote") &&
-                (!inv ||
-                  inv.status === "unpaid" ||
-                  inv.status === "rejected")
+                (!inv || inv.status === "unpaid" || inv.status === "rejected")
               return (
                 <div
                   key={order.id}
@@ -177,6 +174,10 @@ export default function AccountOrdersPage() {
                         )}
                       </div>
                       <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                        <span className="shrink-0 font-mono">
+                          #{order.orderNo}
+                        </span>
+                        <span className="text-border">•</span>
                         <span className="truncate uppercase tracking-wide">
                           {order.organization?.name ?? "—"}
                         </span>
@@ -257,15 +258,12 @@ export default function AccountOrdersPage() {
               <span className="font-medium text-foreground">
                 {cancelTarget?.title}
               </span>
-              ? This removes the order and its unpaid invoice. This can&apos;t be
-              undone.
+              ? This removes the order and its unpaid invoice. This can&apos;t
+              be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setCancelTarget(null)}
-            >
+            <Button variant="outline" onClick={() => setCancelTarget(null)}>
               Keep order
             </Button>
             <Button

@@ -51,7 +51,10 @@ const countryLabel = (c: string | null) =>
 
 const statusBadge: Record<
   string,
-  { label: string; variant: "outline" | "secondary" | "default" | "destructive" }
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
 > = {
   pending: { label: "Pending", variant: "outline" },
   processing: { label: "Processing", variant: "secondary" },
@@ -97,13 +100,20 @@ export default function AdminOrderDetailPage({
     <div className="mx-auto w-full max-w-3xl space-y-5">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" asChild className="size-9 shrink-0">
+        <Button
+          variant="outline"
+          size="icon"
+          asChild
+          className="size-9 shrink-0"
+        >
           <Link href="/admin/orders">
             <ArrowLeftIcon className="size-4" />
           </Link>
         </Button>
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold tracking-tight text-foreground">Order</h1>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
+            Order #{order.orderNo}
+          </h1>
           <p className="truncate font-mono text-xs text-muted-foreground">
             {order.id}
           </p>

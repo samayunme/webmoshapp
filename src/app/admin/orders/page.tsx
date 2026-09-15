@@ -42,7 +42,8 @@ import {
 } from "lucide-react"
 import { formatInvoiceNumber } from "@/lib/invoice-number"
 
-type OrderRow = inferRouterOutputs<AppRouter>["serviceOrders"]["listAll"][number]
+type OrderRow =
+  inferRouterOutputs<AppRouter>["serviceOrders"]["listAll"][number]
 
 type CredentialSection = {
   url?: string
@@ -182,7 +183,9 @@ export default function AdminOrdersPage() {
   const statusCount = (key: string) =>
     key === "all" ? base.length : base.filter((o) => o.status === key).length
   const filtered =
-    statusFilter === "all" ? base : base.filter((o) => o.status === statusFilter)
+    statusFilter === "all"
+      ? base
+      : base.filter((o) => o.status === statusFilter)
 
   const presentStatuses = ORDER_STATUS_META.filter((s) =>
     list.some((o) => o.status === s.key),
@@ -312,7 +315,9 @@ export default function AdminOrdersPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">From date</Label>
+                <Label className="text-xs text-muted-foreground">
+                  From date
+                </Label>
                 <Input
                   type="date"
                   value={dateFrom}
@@ -356,156 +361,160 @@ export default function AdminOrdersPage() {
               No orders match your filters.
             </div>
           ) : (
-          <div className="space-y-3">
-            {filtered.map((order) => {
-              const isWordpress = order.service?.type === "wordpress"
-              const expanded = expandedId === order.id
-              return (
-                <div
-                  key={order.id}
-                  className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all hover:border-sky-500/30 hover:shadow-md"
-                >
-                  <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:gap-5">
-                    {/* Service + company (toggles expand) */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedId(expanded ? null : order.id)
-                      }
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                      title={expanded ? "Collapse" : "Expand order"}
-                    >
-                      <ChevronRightIcon
-                        className={`size-4 shrink-0 text-muted-foreground transition-transform ${
-                          expanded ? "rotate-90" : ""
-                        }`}
-                      />
-                      <div
-                        className={`flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${
-                          isWordpress
-                            ? "bg-sky-500/10 text-sky-500 ring-sky-500/20"
-                            : "bg-muted text-muted-foreground ring-border"
-                        }`}
-                      >
-                        {isWordpress ? (
-                          <GlobeIcon className="size-5" />
-                        ) : (
-                          <PackageIcon className="size-5" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate font-semibold text-foreground">
-                            {order.service?.title ?? "—"}
-                          </span>
-                          {isWordpress && (
-                            <span className="inline-flex shrink-0 items-center rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-500 ring-1 ring-inset ring-sky-500/25">
-                              WP
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 truncate text-xs uppercase tracking-wide text-muted-foreground">
-                          {order.organization?.name ?? "—"}
-                        </p>
-                      </div>
-                    </button>
-
-                    {/* Status + amount + invoice */}
-                    <div className="flex items-center justify-between gap-4 lg:justify-end lg:gap-5">
-                      <Select
-                        value={order.status}
-                        onValueChange={(v) =>
-                          updateStatus.mutate({
-                            id: order.id,
-                            status: v as ServiceOrderStatus,
-                          })
+            <div className="space-y-3">
+              {filtered.map((order) => {
+                const isWordpress = order.service?.type === "wordpress"
+                const expanded = expandedId === order.id
+                return (
+                  <div
+                    key={order.id}
+                    className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all hover:border-sky-500/30 hover:shadow-md"
+                  >
+                    <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:gap-5">
+                      {/* Service + company (toggles expand) */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedId(expanded ? null : order.id)
                         }
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                        title={expanded ? "Collapse" : "Expand order"}
                       >
-                        <SelectTrigger
-                          className={`h-8 w-[150px] font-medium ${
-                            STATUS_TRIGGER_CLS[order.status] ?? ""
+                        <ChevronRightIcon
+                          className={`size-4 shrink-0 text-muted-foreground transition-transform ${
+                            expanded ? "rotate-90" : ""
+                          }`}
+                        />
+                        <div
+                          className={`flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${
+                            isWordpress
+                              ? "bg-sky-500/10 text-sky-500 ring-sky-500/20"
+                              : "bg-muted text-muted-foreground ring-border"
                           }`}
                         >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {STATUS_OPTIONS.map((s) => (
-                            <SelectItem key={s.value} value={s.value}>
-                              {s.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <div className="text-right">
-                        <div className="text-base font-bold tabular-nums text-foreground">
-                          {order.invoice?.amount != null
-                            ? `$${order.invoice.amount}`
-                            : "—"}
+                          {isWordpress ? (
+                            <GlobeIcon className="size-5" />
+                          ) : (
+                            <PackageIcon className="size-5" />
+                          )}
                         </div>
-                        {order.invoice?.number != null && (
-                          <a
-                            href="/admin/invoices"
-                            className="font-mono text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate font-semibold text-foreground">
+                              {order.service?.title ?? "—"}
+                            </span>
+                            {isWordpress && (
+                              <span className="inline-flex shrink-0 items-center rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-500 ring-1 ring-inset ring-sky-500/25">
+                                WP
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            <span className="font-mono">#{order.orderNo}</span>{" "}
+                            ·{" "}
+                            <span className="uppercase tracking-wide">
+                              {order.organization?.name ?? "—"}
+                            </span>
+                          </p>
+                        </div>
+                      </button>
+
+                      {/* Status + amount + invoice */}
+                      <div className="flex items-center justify-between gap-4 lg:justify-end lg:gap-5">
+                        <Select
+                          value={order.status}
+                          onValueChange={(v) =>
+                            updateStatus.mutate({
+                              id: order.id,
+                              status: v as ServiceOrderStatus,
+                            })
+                          }
+                        >
+                          <SelectTrigger
+                            className={`h-8 w-[150px] font-medium ${
+                              STATUS_TRIGGER_CLS[order.status] ?? ""
+                            }`}
                           >
-                            {formatInvoiceNumber(order.invoice.number)}
-                          </a>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {STATUS_OPTIONS.map((s) => (
+                              <SelectItem key={s.value} value={s.value}>
+                                {s.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <div className="text-right">
+                          <div className="text-base font-bold tabular-nums text-foreground">
+                            {order.invoice?.amount != null
+                              ? `$${order.invoice.amount}`
+                              : "—"}
+                          </div>
+                          {order.invoice?.number != null && (
+                            <a
+                              href="/admin/invoices"
+                              className="font-mono text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                            >
+                              {formatInvoiceNumber(order.invoice.number)}
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="flex flex-wrap items-center gap-1 lg:shrink-0 lg:justify-end">
+                        <Button size="sm" variant="outline" asChild>
+                          <Link href={`/admin/orders/${order.id}`}>
+                            <EyeIcon className="size-3.5" />
+                            View
+                          </Link>
+                        </Button>
+                        {order.status === ServiceOrderStatus.awaiting_quote && (
+                          <Button
+                            size="sm"
+                            variant="default"
+                            onClick={() => {
+                              setQuoteOrder(order)
+                              setQuoteAmount("")
+                              setQuoteDescription("")
+                            }}
+                          >
+                            Issue quote
+                          </Button>
                         )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setEditOrder(order)}
+                        >
+                          <PencilIcon className="size-3.5" />
+                          Modify
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => {
+                            setDeleteOrder(order)
+                            setAlsoDeleteInvoice(false)
+                          }}
+                        >
+                          <Trash2Icon className="size-3.5" />
+                          Delete
+                        </Button>
                       </div>
                     </div>
 
-                    {/* Actions */}
-                    <div className="flex flex-wrap items-center gap-1 lg:shrink-0 lg:justify-end">
-                      <Button size="sm" variant="outline" asChild>
-                        <Link href={`/admin/orders/${order.id}`}>
-                          <EyeIcon className="size-3.5" />
-                          View
-                        </Link>
-                      </Button>
-                      {order.status === ServiceOrderStatus.awaiting_quote && (
-                        <Button
-                          size="sm"
-                          variant="default"
-                          onClick={() => {
-                            setQuoteOrder(order)
-                            setQuoteAmount("")
-                            setQuoteDescription("")
-                          }}
-                        >
-                          Issue quote
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setEditOrder(order)}
-                      >
-                        <PencilIcon className="size-3.5" />
-                        Modify
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => {
-                          setDeleteOrder(order)
-                          setAlsoDeleteInvoice(false)
-                        }}
-                      >
-                        <Trash2Icon className="size-3.5" />
-                        Delete
-                      </Button>
-                    </div>
+                    {expanded && (
+                      <div className="border-t border-border bg-muted/20 p-5">
+                        <AdminOrderDetails order={order} />
+                      </div>
+                    )}
                   </div>
-
-                  {expanded && (
-                    <div className="border-t border-border bg-muted/20 p-5">
-                      <AdminOrderDetails order={order} />
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>
           )}
         </>
       )}
@@ -653,10 +662,26 @@ export default function AdminOrdersPage() {
 
 // Clickable status filter cards (order + colour).
 const ORDER_STATUS_META: { key: string; label: string; accent: string }[] = [
-  { key: "pending", label: "Pending", accent: "text-amber-600 dark:text-amber-400" },
-  { key: "processing", label: "Processing", accent: "text-sky-600 dark:text-sky-400" },
-  { key: "completed", label: "Completed", accent: "text-emerald-600 dark:text-emerald-400" },
-  { key: "awaiting_quote", label: "Awaiting quote", accent: "text-violet-600 dark:text-violet-400" },
+  {
+    key: "pending",
+    label: "Pending",
+    accent: "text-amber-600 dark:text-amber-400",
+  },
+  {
+    key: "processing",
+    label: "Processing",
+    accent: "text-sky-600 dark:text-sky-400",
+  },
+  {
+    key: "completed",
+    label: "Completed",
+    accent: "text-emerald-600 dark:text-emerald-400",
+  },
+  {
+    key: "awaiting_quote",
+    label: "Awaiting quote",
+    accent: "text-violet-600 dark:text-violet-400",
+  },
 ]
 
 function FilterCard({
@@ -681,7 +706,9 @@ function FilterCard({
       }`}
     >
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-2xl font-bold tabular-nums ${accent}`}>{value}</p>
+      <p className={`mt-1 text-2xl font-bold tabular-nums ${accent}`}>
+        {value}
+      </p>
     </button>
   )
 }
@@ -697,8 +724,7 @@ const STATUS_OPTIONS: { value: ServiceOrderStatus; label: string }[] = [
 const STATUS_TRIGGER_CLS: Record<string, string> = {
   pending:
     "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  processing:
-    "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  processing: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400",
   completed:
     "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
   awaiting_quote:
