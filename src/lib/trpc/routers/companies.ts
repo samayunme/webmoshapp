@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { TRPCError } from "@trpc/server"
 import {
   adminProcedure,
   assertOrgMember,
@@ -1078,6 +1079,45 @@ export const companiesRouter = router({
       return updated
     }),
 
+  /**
+   * Rename a company. Clients may only rename while the company is still
+   * pending and has no official number; admins can rename any time. Once a
+   * company number is set the name is authoritative from the registry.
+   */
+  rename: protectedProcedure
+    .input(z.object({ organizationId: z.string(), name: z.string().min(1) }))
+    .mutation(async ({ input, ctx }) => {
+      const org = await prisma.organization.findUnique({
+        where: { id: input.organizationId },
+        select: { status: true, companyId: true },
+      })
+      if (!org) throw new TRPCError({ code: "NOT_FOUND" })
+
+      const isAdmin = ctx.user.role === "admin"
+      if (!isAdmin) {
+        await assertOrgMember(ctx.user.id, input.organizationId)
+        if (org.status !== CompanyStatus.pending) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message:
+              "The company name can only be changed while the company is pending.",
+          })
+        }
+        if (org.companyId) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              "This company has an official number — its name comes from the registry.",
+          })
+        }
+      }
+
+      return prisma.organization.update({
+        where: { id: input.organizationId },
+        data: { name: input.name.trim() },
+      })
+    }),
+
   updateCompanyDetails: adminProcedure
     .input(
       z.object({
@@ -1094,10 +1134,22 @@ export const companiesRouter = router({
     .mutation(async ({ input }) => {
       const toDate = (v: string | null | undefined) =>
         v === undefined ? undefined : v ? new Date(v) : null
+
+      // When a company number is set, adopt the official name from the registry
+      // so it becomes the source of truth everywhere the name is shown.
+      let officialName: string | undefined
+      if (input.companyId) {
+        const profile = await getCompaniesHouseProfile(input.companyId).catch(
+          () => null,
+        )
+        if (profile?.name) officialName = profile.name
+      }
+
       return prisma.organization.update({
         where: { id: input.id },
         data: {
           ...(input.companyId !== undefined && { companyId: input.companyId }),
+          ...(officialName ? { name: officialName } : {}),
           ...(input.authCode !== undefined && { authCode: input.authCode }),
           ...(input.confirmationStatementDue !== undefined && {
             confirmationStatementDue: toDate(input.confirmationStatementDue),

@@ -1,10 +1,12 @@
 "use client"
 
+import { useState } from "react"
 import type { inferRouterOutputs } from "@trpc/server"
 import Link from "next/link"
 import type { AppRouter } from "@/lib/trpc/routers"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
+import { CompanyRenameDialog } from "@/components/company-rename-dialog"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   GlobeIcon,
@@ -20,6 +22,7 @@ import {
   UserIcon,
   BuildingIcon,
   ArrowLeftIcon,
+  PencilIcon,
 } from "lucide-react"
 
 type CH = NonNullable<
@@ -265,6 +268,7 @@ export function CompanyProfileView({
   backHref,
   ownerName,
   actions,
+  nameEditable,
 }: {
   company: ProfileCompany
   /** Optional back button (admin view). */
@@ -273,11 +277,15 @@ export function CompanyProfileView({
   ownerName?: string | null
   /** Optional buttons rendered next to Download Report (e.g. Delete). */
   actions?: React.ReactNode
+  /** When true, the company name can be edited inline (admin, or pending client). */
+  nameEditable?: boolean
 }) {
   const { data: ch } = trpc.companies.companiesHouse.useQuery(
     { orgId: company.id },
     { enabled: !!company.id },
   )
+
+  const [renameOpen, setRenameOpen] = useState(false)
 
   const chData = (ch ?? null) as CH | null
 
@@ -358,9 +366,21 @@ export function CompanyProfileView({
               </span>
             )}
             <div className="min-w-0">
-              <h1 className="text-2xl font-bold uppercase tracking-tight text-foreground">
-                {company.name}
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-bold uppercase tracking-tight text-foreground">
+                  {company.name}
+                </h1>
+                {nameEditable && (
+                  <button
+                    type="button"
+                    title="Change company name"
+                    onClick={() => setRenameOpen(true)}
+                    className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <PencilIcon className="size-4" />
+                  </button>
+                )}
+              </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <GlobeIcon className="size-4" />
@@ -583,6 +603,17 @@ export function CompanyProfileView({
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {nameEditable && (
+        <CompanyRenameDialog
+          open={renameOpen}
+          onOpenChange={setRenameOpen}
+          orgId={company.id}
+          country={company.country}
+          currentName={company.name}
+          requireSearch={company.status === "pending"}
+        />
       )}
     </div>
   )

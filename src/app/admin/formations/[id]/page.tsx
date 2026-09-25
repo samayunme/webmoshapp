@@ -379,6 +379,7 @@ export default function FormationDetailPage({
 
       {/* Company viewing dashboard */}
       <CompanyProfileView
+        nameEditable
         backHref="/admin/formations"
         ownerName={owner?.name ?? owner?.email ?? null}
         actions={

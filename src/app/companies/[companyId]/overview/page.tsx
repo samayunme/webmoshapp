@@ -232,6 +232,7 @@ export default function OverviewPage() {
         </div>
       ) : (
         <CompanyProfileView
+          nameEditable={org.status === "pending" && !org.companyId}
           company={{
             id: companyId,
             name: org.name,
