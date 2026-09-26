@@ -29,6 +29,21 @@ export const env = createEnv({
     ANTHROPIC_API_KEY: z.string().optional(),
     // Optional model override; the model chosen in Settings takes priority.
     ANTHROPIC_MODEL: z.string().optional(),
+    // --- PDF Tools (admin-only module) ---
+    // Storage backend for PDF Tools files: "r2" (private prefix, presigned
+    // downloads) or "local" (private disk dir, streamed through an auth gate).
+    PDF_TOOLS_STORAGE: z.enum(["r2", "local"]).default("r2"),
+    // Local storage dir (used when PDF_TOOLS_STORAGE=local). Kept OUT of public/.
+    PDF_TOOLS_DIR: z.string().default("/tmp/webmosh-pdf-tools"),
+    // How many jobs run at once. Keep at 1 on the shared VPS.
+    PDF_TOOLS_CONCURRENCY: z.coerce.number().int().positive().default(1),
+    // Per-job wall-clock timeout (seconds).
+    PDF_TOOLS_JOB_TIMEOUT: z.coerce.number().int().positive().default(180),
+    // Upload limits.
+    PDF_TOOLS_MAX_UPLOAD_MB: z.coerce.number().int().positive().default(100),
+    PDF_TOOLS_MAX_PAGES: z.coerce.number().int().positive().default(500),
+    // How long generated/uploaded files live before cleanup (minutes).
+    PDF_TOOLS_TTL_MINUTES: z.coerce.number().int().positive().default(120),
   },
   client: {},
   runtimeEnv: {
@@ -49,6 +64,13 @@ export const env = createEnv({
     SETTINGS_ENCRYPTION_KEY: process.env.SETTINGS_ENCRYPTION_KEY,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     ANTHROPIC_MODEL: process.env.ANTHROPIC_MODEL,
+    PDF_TOOLS_STORAGE: process.env.PDF_TOOLS_STORAGE,
+    PDF_TOOLS_DIR: process.env.PDF_TOOLS_DIR,
+    PDF_TOOLS_CONCURRENCY: process.env.PDF_TOOLS_CONCURRENCY,
+    PDF_TOOLS_JOB_TIMEOUT: process.env.PDF_TOOLS_JOB_TIMEOUT,
+    PDF_TOOLS_MAX_UPLOAD_MB: process.env.PDF_TOOLS_MAX_UPLOAD_MB,
+    PDF_TOOLS_MAX_PAGES: process.env.PDF_TOOLS_MAX_PAGES,
+    PDF_TOOLS_TTL_MINUTES: process.env.PDF_TOOLS_TTL_MINUTES,
   },
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
   emptyStringAsUndefined: false,

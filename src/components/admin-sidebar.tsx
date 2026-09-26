@@ -45,6 +45,7 @@ import {
   TicketPercentIcon,
   ArrowLeftRightIcon,
   SparklesIcon,
+  FileStackIcon,
   ChevronRightIcon,
   Settings,
 } from "lucide-react"
@@ -152,6 +153,7 @@ const links: {
   },
   { title: "Emails", href: "/admin/emails", icon: MailIcon },
   { title: "AI Agent", href: "/admin/ai-agent", icon: SparklesIcon },
+  { title: "PDF Tools", href: "/admin/pdf-tools", icon: FileStackIcon },
   { title: "Settings", href: "/admin/settings", icon: Settings },
 ]
 
