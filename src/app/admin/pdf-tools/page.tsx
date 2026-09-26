@@ -4,7 +4,14 @@ import { useState } from "react"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { FileStackIcon, DownloadIcon, Loader2Icon } from "lucide-react"
+import Link from "next/link"
+import {
+  FileStackIcon,
+  DownloadIcon,
+  Loader2Icon,
+  PenLineIcon,
+  ArrowRightIcon,
+} from "lucide-react"
 import { CLIENT_TOOLS, type ClientTool } from "@/lib/pdf-tools/client-catalog"
 import { PdfToolDialog } from "@/components/pdf-tool-dialog"
 
@@ -39,6 +46,24 @@ export default function PdfToolsPage() {
           </p>
         </div>
       </div>
+
+      {/* Editor — the primary action */}
+      <Link
+        href="/admin/pdf-tools/editor"
+        className="group flex items-center gap-4 rounded-2xl border border-sky-500/30 bg-gradient-to-br from-sky-50 to-violet-50 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md dark:from-sky-500/10 dark:to-violet-500/10"
+      >
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-white shadow-sm">
+          <PenLineIcon className="size-6" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-foreground">Edit a PDF</p>
+          <p className="text-sm text-muted-foreground">
+            Change existing text, add text &amp; images, whiteout and highlight
+            — then download.
+          </p>
+        </div>
+        <ArrowRightIcon className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-sky-500" />
+      </Link>
 
       {/* Tools */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
