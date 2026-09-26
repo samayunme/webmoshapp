@@ -1,8 +1,24 @@
 "use client"
 
-import { FileStackIcon } from "lucide-react"
+import { trpc } from "@/lib/trpc/client"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { FileStackIcon, DownloadIcon, Loader2Icon } from "lucide-react"
+
+const statusPill: Record<string, string> = {
+  queued: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  running: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+  done: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  error: "bg-red-500/15 text-red-600 dark:text-red-400",
+  expired: "bg-muted text-muted-foreground",
+}
 
 export default function PdfToolsPage() {
+  const { data: jobs } = trpc.pdfTools.listRecent.useQuery(undefined, {
+    // Poll so queued/running jobs update without a manual refresh.
+    refetchInterval: 3000,
+  })
+
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <div className="flex items-center gap-3">
@@ -20,11 +36,57 @@ export default function PdfToolsPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
-        <p className="text-sm text-muted-foreground">
-          The tools, job pipeline and editor are being built in this release.
-        </p>
-      </div>
+      <Card className="rounded-2xl shadow-sm">
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">Recent jobs</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {!jobs?.length ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No jobs yet. Tool pages and the editor arrive in the next commits.
+            </p>
+          ) : (
+            <div className="divide-y divide-border">
+              {jobs.map((job) => (
+                <div
+                  key={job.id}
+                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium capitalize text-foreground">
+                      {job.tool.replace(/-/g, " ")}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {new Date(job.queuedAt).toLocaleString()}
+                      {job.pageCount ? ` · ${job.pageCount} pages` : ""}
+                      {job.error ? ` · ${job.error}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusPill[job.status] ?? statusPill.queued}`}
+                    >
+                      {(job.status === "queued" ||
+                        job.status === "running") && (
+                        <Loader2Icon className="size-3 animate-spin" />
+                      )}
+                      {job.status}
+                    </span>
+                    {job.status === "done" && (
+                      <Button size="sm" variant="outline" asChild>
+                        <a href={`/api/pdf-tools/download/${job.id}`}>
+                          <DownloadIcon className="size-3.5" />
+                          Download
+                        </a>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

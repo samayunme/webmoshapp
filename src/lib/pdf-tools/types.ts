@@ -1,5 +1,4 @@
 import type { ZodType } from "zod"
-import type { PdfStorage } from "@/lib/pdf-tools/storage"
 
 export type PdfToolId =
   | "merge"
@@ -13,33 +12,34 @@ export type PdfToolId =
   | "protect"
   | "unlock"
 
+/** An input file, already fetched from storage and re-validated by magic bytes. */
 export interface ToolInputFile {
-  key: string
   name: string
   contentType: string
+  bytes: Buffer
 }
 
 export interface ToolContext {
   jobId: string
   inputs: ToolInputFile[]
   options: unknown
-  /** Per-job scratch directory (already created, auto-removed after the run). */
+  /** Per-job scratch directory (created + auto-removed by the runner). */
   workDir: string
   /** Aborts when the per-job timeout fires. */
   signal: AbortSignal
-  storage: PdfStorage
 }
 
 export interface ToolOutput {
-  outputKey: string
+  bytes: Buffer
   fileName: string
   contentType: string
   pageCount?: number
 }
 
 /**
- * A single PDF tool. Adding a tool = create one file that exports a PdfTool and
- * register it in `tools/index.ts` — no other wiring needed.
+ * A single PDF tool: pure bytes-in → bytes-out. The runner handles storage,
+ * timeouts and status. Adding a tool = create one file that exports a PdfTool
+ * and register it in `tools/index.ts`.
  */
 export interface PdfTool {
   id: PdfToolId

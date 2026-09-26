@@ -1,11 +1,12 @@
-// Register every PDF tool here. Each import runs registerTool(...) as a side
-// effect. Adding a tool = create the file, then add one import line below.
-// Tools are added in the Phase 1 tool commits (merge, split, rotate, …).
+import { registerTool } from "../registry"
+import { rotateTool } from "./rotate"
 
+// Register every PDF tool here. Adding a tool = create the file, import it, and
+// add one registerTool(...) line below.
 let registered = false
 
 export function ensureToolsRegistered(): void {
   if (registered) return
   registered = true
-  // import("./merge"), import("./split"), … added in later commits.
+  registerTool(rotateTool)
 }
