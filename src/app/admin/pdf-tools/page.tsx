@@ -1,9 +1,12 @@
 "use client"
 
+import { useState } from "react"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FileStackIcon, DownloadIcon, Loader2Icon } from "lucide-react"
+import { CLIENT_TOOLS, type ClientTool } from "@/lib/pdf-tools/client-catalog"
+import { PdfToolDialog } from "@/components/pdf-tool-dialog"
 
 const statusPill: Record<string, string> = {
   queued: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
@@ -14,6 +17,7 @@ const statusPill: Record<string, string> = {
 }
 
 export default function PdfToolsPage() {
+  const [activeTool, setActiveTool] = useState<ClientTool | null>(null)
   const { data: jobs } = trpc.pdfTools.listRecent.useQuery(undefined, {
     // Poll so queued/running jobs update without a manual refresh.
     refetchInterval: 3000,
@@ -34,6 +38,25 @@ export default function PdfToolsPage() {
             dashboard.
           </p>
         </div>
+      </div>
+
+      {/* Tools */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {CLIENT_TOOLS.map((tool) => (
+          <button
+            key={tool.id}
+            type="button"
+            onClick={() => setActiveTool(tool)}
+            className="group rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md"
+          >
+            <p className="font-semibold text-foreground group-hover:text-sky-600 dark:group-hover:text-sky-400">
+              {tool.label}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {tool.description}
+            </p>
+          </button>
+        ))}
       </div>
 
       <Card className="rounded-2xl shadow-sm">
@@ -87,6 +110,8 @@ export default function PdfToolsPage() {
           )}
         </CardContent>
       </Card>
+
+      <PdfToolDialog tool={activeTool} onClose={() => setActiveTool(null)} />
     </div>
   )
 }
