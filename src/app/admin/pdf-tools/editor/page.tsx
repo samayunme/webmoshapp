@@ -46,7 +46,13 @@ interface RenderedPage {
   texts: TextItem[]
 }
 
-const RENDER_SCALE = 2 // canvas render crispness; display is CSS-scaled by zoom
+// Rasterize the page well above its on-screen size so it stays crisp: account
+// for the display's device-pixel ratio (Retina = 2) and headroom for zooming in.
+// Display is CSS-scaled by `zoom`; this is the physical-pixel oversampling.
+const RENDER_SCALE = Math.min(
+  4,
+  2 * (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1),
+)
 const uid = () => Math.random().toString(36).slice(2, 10)
 
 // Map a PDF font's PostScript/base name to one of our three standard families.
