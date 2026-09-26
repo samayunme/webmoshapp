@@ -34,6 +34,10 @@ interface TextItem {
   h: number
   fontSize: number
   str: string
+  font: EditFont
+  bold: boolean
+  italic: boolean
+  color: string
 }
 interface RenderedPage {
   w: number
@@ -44,6 +48,71 @@ interface RenderedPage {
 
 const RENDER_SCALE = 2 // canvas render crispness; display is CSS-scaled by zoom
 const uid = () => Math.random().toString(36).slice(2, 10)
+
+// Map a PDF font's PostScript/base name to one of our three standard families.
+function classifyFont(name: string): EditFont {
+  const n = name.toLowerCase()
+  if (/mono|courier|consol|typewriter/.test(n)) return "mono"
+  if (
+    /times|georgia|serif|roman|garamond|minion|book\s?antiqua|cambria|palatino/.test(
+      n,
+    )
+  )
+    return "serif"
+  return "sans"
+}
+const isBoldName = (n: string) => /bold|black|heavy|semibold|demi/i.test(n)
+const isItalicName = (n: string) => /italic|oblique/i.test(n)
+
+const toHex = (v: number) => v.toString(16).padStart(2, "0")
+
+// Estimate a text run's ink colour by averaging the darkest pixels inside its
+// box on the rendered page (glyph strokes are the darkest pixels over the light
+// background). Returns a hex string, or a near-black fallback.
+function sampleInkColor(
+  data: Uint8ClampedArray,
+  canvasW: number,
+  canvasH: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): string {
+  const x0 = Math.max(0, Math.floor(x * RENDER_SCALE))
+  const y0 = Math.max(0, Math.floor(y * RENDER_SCALE))
+  const x1 = Math.min(canvasW, Math.ceil((x + w) * RENDER_SCALE))
+  const y1 = Math.min(canvasH, Math.ceil((y + h) * RENDER_SCALE))
+  const px: { r: number; g: number; b: number; lum: number }[] = []
+  for (let py = y0; py < y1; py++) {
+    for (let pxi = x0; pxi < x1; pxi++) {
+      const i = (py * canvasW + pxi) * 4
+      const a = data[i + 3]
+      if (a < 16) continue
+      const r = data[i]
+      const g = data[i + 1]
+      const b = data[i + 2]
+      px.push({ r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b })
+    }
+  }
+  if (px.length === 0) return "#111827"
+  px.sort((a, b) => a.lum - b.lum)
+  // Average the darkest ~18% — the glyph ink, ignoring the lighter background.
+  const take = Math.max(1, Math.floor(px.length * 0.18))
+  let r = 0
+  let g = 0
+  let b = 0
+  for (let i = 0; i < take; i++) {
+    r += px[i].r
+    g += px[i].g
+    b += px[i].b
+  }
+  r = Math.round(r / take)
+  g = Math.round(g / take)
+  b = Math.round(b / take)
+  // Guard against sampling a blank area (near-white) — fall back to dark ink.
+  if (0.299 * r + 0.587 * g + 0.114 * b > 210) return "#111827"
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`
+}
 
 export default function PdfEditorPage() {
   const [pages, setPages] = useState<RenderedPage[]>([])
@@ -115,19 +184,65 @@ export default function PdfEditorPage() {
         if (!ctx) throw new Error("Canvas unavailable")
         await page.render({ canvasContext: ctx, viewport: vp, canvas }).promise
 
+        // Pixel data of the rendered page, used to sample each run's ink colour.
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+
         const content = await page.getTextContent()
         const texts: TextItem[] = []
         for (const item of content.items) {
           if (!("str" in item) || !item.str.trim()) continue
           const tx = pdfjs.Util.transform(base.transform, item.transform)
           const fontSize = Math.hypot(tx[2], tx[3])
+          const x = tx[4]
+          const y = tx[5] - fontSize
+          const w = item.width
+
+          // Read the real font (family + weight + slant) from pdf.js.
+          let fontName = ""
+          let bold = false
+          let italic = false
+          try {
+            const key = (item as { fontName?: string }).fontName
+            if (key && page.commonObjs.has(key)) {
+              const f = page.commonObjs.get(key) as {
+                name?: string
+                bold?: boolean
+                italic?: boolean
+                black?: boolean
+              }
+              fontName = f?.name ?? ""
+              bold = Boolean(f?.bold || f?.black) || isBoldName(fontName)
+              italic = Boolean(f?.italic) || isItalicName(fontName)
+            }
+          } catch {
+            // commonObjs not ready for this run — fall back to the style family.
+          }
+          if (!fontName) {
+            const style = (
+              content.styles as Record<string, { fontFamily?: string }>
+            )?.[(item as { fontName?: string }).fontName ?? ""]
+            fontName = style?.fontFamily ?? ""
+          }
+
           texts.push({
-            x: tx[4],
-            y: tx[5] - fontSize,
-            w: item.width,
+            x,
+            y,
+            w,
             h: fontSize,
             fontSize,
             str: item.str,
+            font: classifyFont(fontName),
+            bold,
+            italic,
+            color: sampleInkColor(
+              imgData,
+              canvas.width,
+              canvas.height,
+              x,
+              y,
+              w,
+              fontSize,
+            ),
           })
         }
         out.push({
@@ -288,8 +403,10 @@ export default function PdfEditorPage() {
         x: t.x,
         y: t.y,
         fontSize: Math.round(t.fontSize),
-        color: "#111827",
-        font: "sans",
+        color: t.color,
+        font: t.font,
+        bold: t.bold,
+        italic: t.italic,
         text: t.str,
       },
     ])
@@ -523,6 +640,30 @@ export default function PdfEditorPage() {
             }
             className="h-8 w-20"
           />
+          <button
+            type="button"
+            title="Bold"
+            onClick={() => updateOp(selected.id, { bold: !selected.bold })}
+            className={`flex size-8 items-center justify-center rounded-md border text-sm font-bold ${
+              selected.bold
+                ? "border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-400"
+                : "border-border text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            B
+          </button>
+          <button
+            type="button"
+            title="Italic"
+            onClick={() => updateOp(selected.id, { italic: !selected.italic })}
+            className={`flex size-8 items-center justify-center rounded-md border text-sm italic ${
+              selected.italic
+                ? "border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-400"
+                : "border-border text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            I
+          </button>
           <input
             type="color"
             value={selected.color}
@@ -633,6 +774,8 @@ export default function PdfEditorPage() {
                               fontSize: op.fontSize * zoom,
                               color: op.color,
                               fontFamily: cssFont[op.font],
+                              fontWeight: op.bold ? 700 : 400,
+                              fontStyle: op.italic ? "italic" : "normal",
                               lineHeight: 1.2,
                             }}
                           >

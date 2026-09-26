@@ -13,6 +13,8 @@ export interface TextOp {
   fontSize: number
   color: string
   font: EditFont
+  bold?: boolean
+  italic?: boolean
   text: string
 }
 

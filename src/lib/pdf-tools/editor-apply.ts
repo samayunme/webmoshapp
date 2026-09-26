@@ -32,20 +32,39 @@ export async function applyEdits(
   const doc = await PDFDocument.load(original)
   const pages = doc.getPages()
 
-  const fontCache: Partial<
-    Record<EditFont, Awaited<ReturnType<typeof doc.embedFont>>>
-  > = {}
-  const fontFor = async (f: EditFont) => {
-    if (!fontCache[f]) {
-      const std =
-        f === "serif"
-          ? StandardFonts.TimesRoman
-          : f === "mono"
-            ? StandardFonts.Courier
-            : StandardFonts.Helvetica
-      fontCache[f] = await doc.embedFont(std)
+  // Pick the closest of the 14 standard fonts, matching family + weight + slant
+  // so edited text keeps its bold / italic look.
+  const stdFontFor = (f: EditFont, bold: boolean, italic: boolean) => {
+    if (f === "serif") {
+      if (bold && italic) return StandardFonts.TimesRomanBoldItalic
+      if (bold) return StandardFonts.TimesRomanBold
+      if (italic) return StandardFonts.TimesRomanItalic
+      return StandardFonts.TimesRoman
     }
-    return fontCache[f]
+    if (f === "mono") {
+      if (bold && italic) return StandardFonts.CourierBoldOblique
+      if (bold) return StandardFonts.CourierBold
+      if (italic) return StandardFonts.CourierOblique
+      return StandardFonts.Courier
+    }
+    if (bold && italic) return StandardFonts.HelveticaBoldOblique
+    if (bold) return StandardFonts.HelveticaBold
+    if (italic) return StandardFonts.HelveticaOblique
+    return StandardFonts.Helvetica
+  }
+
+  const fontCache = new Map<
+    StandardFonts,
+    Awaited<ReturnType<typeof doc.embedFont>>
+  >()
+  const fontFor = async (f: EditFont, bold: boolean, italic: boolean) => {
+    const std = stdFontFor(f, bold, italic)
+    let embedded = fontCache.get(std)
+    if (!embedded) {
+      embedded = await doc.embedFont(std)
+      fontCache.set(std, embedded)
+    }
+    return embedded
   }
 
   for (const op of ops) {
@@ -97,7 +116,7 @@ export async function applyEdits(
         height: op.h,
       })
     } else if (op.type === "text") {
-      const font = await fontFor(op.font)
+      const font = await fontFor(op.font, op.bold ?? false, op.italic ?? false)
       const lineHeight = op.fontSize * 1.2
       op.text.split("\n").forEach((line, i) => {
         page.drawText(line, {
