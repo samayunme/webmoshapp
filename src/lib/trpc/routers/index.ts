@@ -21,6 +21,7 @@ import { exchangeRouter } from "./exchange"
 import { adminRouter } from "./admin"
 import { adminTasksRouter } from "./admin-tasks"
 import { aiAgentRouter } from "./ai-agent"
+import { pdfToolsRouter } from "./pdf-tools"
 
 export const appRouter = router({
   companies: companiesRouter,
@@ -45,6 +46,7 @@ export const appRouter = router({
   admin: adminRouter,
   adminTasks: adminTasksRouter,
   aiAgent: aiAgentRouter,
+  pdfTools: pdfToolsRouter,
 })
 
 export type AppRouter = typeof appRouter

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter, useParams } from "next/navigation"
+import { useRouter, useParams, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
@@ -23,11 +23,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  ConciergeBellIcon,
-  Loader2Icon,
-  CheckIcon,
-} from "lucide-react"
+import { ConciergeBellIcon, Loader2Icon, CheckIcon } from "lucide-react"
 import {
   WordpressCheckoutDialog,
   type WordpressPurchasePayload,
@@ -45,14 +41,17 @@ const EMPTY_RDP = { host: "", username: "", password: "" }
 export default function DashboardServicesPage() {
   const router = useRouter()
   const params = useParams()
-  const companyId = typeof params?.companyId === "string" ? params.companyId : ""
+  const searchParams = useSearchParams()
+  const companyId =
+    typeof params?.companyId === "string" ? params.companyId : ""
 
   const { data: overview } = trpc.companies.getOverview.useQuery(
     { orgId: companyId },
     { enabled: !!companyId },
   )
 
-  const { data: allServices, isLoading: svcLoading } = trpc.services.list.useQuery()
+  const { data: allServices, isLoading: svcLoading } =
+    trpc.services.list.useQuery()
 
   // RDP details already on file for this company (from a previous order), used
   // to pre-fill the RDP form so it doesn't have to be re-entered.
@@ -73,7 +72,9 @@ export default function DashboardServicesPage() {
       if (order.invoice) {
         router.push(`/companies/${companyId}/orders/${order.id}`)
       } else {
-        toast.success("Submitted for quote — we'll review your design and send an invoice.")
+        toast.success(
+          "Submitted for quote — we'll review your design and send an invoice.",
+        )
         router.push(`/companies/${companyId}/orders/${order.id}`)
       }
     },
@@ -164,9 +165,17 @@ export default function DashboardServicesPage() {
 
   const country = overview?.country
 
-  const filtered = (allServices ?? []).filter(
-    (s) => s.type === "wordpress" || !s.country || s.country === country,
-  )
+  // Optional focus from the companies table's "Order" button (?category=…):
+  // "website" → WordPress services; otherwise match the service category.
+  const focusCategory = searchParams.get("category")
+  const filtered = (allServices ?? []).filter((s) => {
+    const countryOk =
+      s.type === "wordpress" || !s.country || s.country === country
+    if (!countryOk) return false
+    if (!focusCategory) return true
+    if (focusCategory === "website") return s.type === "wordpress"
+    return s.category === focusCategory
+  })
 
   if (svcLoading) {
     return (
@@ -178,11 +187,24 @@ export default function DashboardServicesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">Services</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Purchase additional services for your company.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground">Services</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {focusCategory
+              ? `Order ${focusCategory === "website" ? "a website" : focusCategory} for your company.`
+              : "Purchase additional services for your company."}
+          </p>
+        </div>
+        {focusCategory && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push(`/companies/${companyId}/services`)}
+          >
+            View all services
+          </Button>
+        )}
       </div>
 
       {!country ? (
@@ -207,7 +229,8 @@ export default function DashboardServicesPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((svc) => {
-            const loading = purchase.isPending && purchase.variables?.serviceId === svc.id
+            const loading =
+              purchase.isPending && purchase.variables?.serviceId === svc.id
             return (
               <Card key={svc.id} className="flex flex-col">
                 <CardHeader>
@@ -222,7 +245,10 @@ export default function DashboardServicesPage() {
                   <CardContent className="flex-1">
                     <ul className="space-y-1">
                       {svc.features.map((f, i) => (
-                        <li key={i} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <li
+                          key={i}
+                          className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                        >
                           <CheckIcon className="size-3 shrink-0 text-green-600" />
                           {f}
                         </li>
@@ -231,7 +257,9 @@ export default function DashboardServicesPage() {
                   </CardContent>
                 )}
                 <CardFooter className="mt-auto justify-between">
-                  <span className="text-lg font-bold text-foreground">${svc.price}</span>
+                  <span className="text-lg font-bold text-foreground">
+                    ${svc.price}
+                  </span>
                   <Button
                     size="sm"
                     onClick={() => buyService(svc)}
@@ -339,10 +367,7 @@ export default function DashboardServicesPage() {
             </div>
           )}
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setRdpTarget(null)}
-            >
+            <Button variant="outline" onClick={() => setRdpTarget(null)}>
               Cancel
             </Button>
             <Button onClick={submitRdp} disabled={purchase.isPending}>

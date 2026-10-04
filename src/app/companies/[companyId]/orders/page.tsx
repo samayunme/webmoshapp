@@ -35,7 +35,8 @@ const money = (n: number | null | undefined) => (n != null ? `$${n}` : "—")
 
 export default function OrdersPage() {
   const params = useParams()
-  const companyId = typeof params?.companyId === "string" ? params.companyId : ""
+  const companyId =
+    typeof params?.companyId === "string" ? params.companyId : ""
   const { data: orders, isLoading } = trpc.serviceOrders.list.useQuery(
     { organizationId: companyId },
     { enabled: !!companyId },
@@ -55,10 +56,7 @@ export default function OrdersPage() {
   const list = orders ?? []
   const paidCount = list.filter((o) => o.invoice?.status === "paid").length
   const unpaidCount = list.filter((o) => o.invoice?.status === "unpaid").length
-  const totalValue = list.reduce(
-    (sum, o) => sum + (o.invoice?.amount ?? 0),
-    0,
-  )
+  const totalValue = list.reduce((sum, o) => sum + (o.invoice?.amount ?? 0), 0)
 
   return (
     <div className="space-y-6">
@@ -76,7 +74,9 @@ export default function OrdersPage() {
           </div>
           <p className="text-sm font-medium text-foreground">No orders yet.</p>
           <Button asChild size="sm">
-            <Link href={`/companies/${companyId}/services`}>Browse Services</Link>
+            <Link href={`/companies/${companyId}/services`}>
+              Browse Services
+            </Link>
           </Button>
         </div>
       ) : (
@@ -119,7 +119,8 @@ export default function OrdersPage() {
               const svc = serviceMap.get(order.serviceId)
               const inv = order.invoice
               const isWordpress = svc?.type === "wordpress"
-              const st = STATUS_PILL[inv?.status ?? "unpaid"] ?? STATUS_PILL.unpaid
+              const st =
+                STATUS_PILL[inv?.status ?? "unpaid"] ?? STATUS_PILL.unpaid
               return (
                 <Link
                   key={order.id}
@@ -152,6 +153,7 @@ export default function OrdersPage() {
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">
+                      <span className="font-mono">#{order.orderNo}</span> ·{" "}
                       {new Date(order.createdAt).toLocaleDateString()}
                     </p>
                   </div>

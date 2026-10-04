@@ -11,6 +11,7 @@ import {
   ChevronsUpDownIcon,
   ChevronUpIcon,
   ChevronDownIcon,
+  PlusIcon,
 } from "lucide-react"
 
 export type CompanyRow =
@@ -78,7 +79,13 @@ const PILL_STYLES: Record<string, string> = {
   muted: "bg-muted text-muted-foreground",
 }
 
-function Pill({ tone, label }: { tone: keyof typeof PILL_STYLES; label: string }) {
+function Pill({
+  tone,
+  label,
+}: {
+  tone: keyof typeof PILL_STYLES
+  label: string
+}) {
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${PILL_STYLES[tone]}`}
@@ -88,7 +95,10 @@ function Pill({ tone, label }: { tone: keyof typeof PILL_STYLES; label: string }
   )
 }
 
-function websiteMeta(s: string | null): { tone: keyof typeof PILL_STYLES; label: string } {
+function websiteMeta(s: string | null): {
+  tone: keyof typeof PILL_STYLES
+  label: string
+} {
   switch (s) {
     case "completed":
       return { tone: "emerald", label: "Live" }
@@ -104,9 +114,10 @@ function websiteMeta(s: string | null): { tone: keyof typeof PILL_STYLES; label:
 }
 
 /** Service-order status → pill, for the Stripe / PayPal / Wise category columns. */
-function orderStatusMeta(
-  s: string | null,
-): { tone: keyof typeof PILL_STYLES; label: string } {
+function orderStatusMeta(s: string | null): {
+  tone: keyof typeof PILL_STYLES
+  label: string
+} {
   switch (s) {
     case "completed":
       return { tone: "emerald", label: "Completed" }
@@ -121,7 +132,10 @@ function orderStatusMeta(
   }
 }
 
-function accountMeta(s: string): { tone: keyof typeof PILL_STYLES; label: string } {
+function accountMeta(s: string): {
+  tone: keyof typeof PILL_STYLES
+  label: string
+} {
   switch (s) {
     case "active":
       return { tone: "emerald", label: "Active" }
@@ -137,9 +151,10 @@ function accountMeta(s: string): { tone: keyof typeof PILL_STYLES; label: string
 }
 
 /** Effective website status pill: an admin override wins over the order-derived status. */
-function websiteEffectiveMeta(
-  c: CompanyRow,
-): { tone: keyof typeof PILL_STYLES; label: string } {
+function websiteEffectiveMeta(c: CompanyRow): {
+  tone: keyof typeof PILL_STYLES
+  label: string
+} {
   if (c.websiteStatusOverride) return accountMeta(c.websiteStatusOverride)
   return websiteMeta(c.websiteStatus)
 }
@@ -222,7 +237,10 @@ export function CompaniesTable({
     const stripe = mk()
     const paypal = mk()
     const wise = mk()
-    const tallyWeb = (bucket: { active: number; closed: number }, s: string) => {
+    const tallyWeb = (
+      bucket: { active: number; closed: number },
+      s: string,
+    ) => {
       if (s === "active") bucket.active++
       else if (s === "closed") bucket.closed++
     }
@@ -384,16 +402,66 @@ export function CompaniesTable({
         <table className="w-full min-w-[1300px] text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/40 text-left">
-              <SortHeader label="Company Name" active={sortKey === "name"} dir={sortDir} onClick={() => toggleSort("name")} />
-              <SortHeader label="Company Number" active={sortKey === "number"} dir={sortDir} onClick={() => toggleSort("number")} />
-              <SortHeader label="Incorporation Date" active={sortKey === "incorporation"} dir={sortDir} onClick={() => toggleSort("incorporation")} />
-              <SortHeader label="Status" active={sortKey === "status"} dir={sortDir} onClick={() => toggleSort("status")} />
-              <SortHeader label="Accounts Due" active={sortKey === "accountsDue"} dir={sortDir} onClick={() => toggleSort("accountsDue")} />
-              <SortHeader label="Statement Due" active={sortKey === "statementDue"} dir={sortDir} onClick={() => toggleSort("statementDue")} />
-              <SortHeader label="Website" active={sortKey === "website"} dir={sortDir} onClick={() => toggleSort("website")} />
-              <SortHeader label="Stripe" active={sortKey === "stripe"} dir={sortDir} onClick={() => toggleSort("stripe")} />
-              <SortHeader label="PayPal" active={sortKey === "paypal"} dir={sortDir} onClick={() => toggleSort("paypal")} />
-              <SortHeader label="Wise" active={sortKey === "wise"} dir={sortDir} onClick={() => toggleSort("wise")} />
+              <SortHeader
+                label="Company Name"
+                active={sortKey === "name"}
+                dir={sortDir}
+                onClick={() => toggleSort("name")}
+              />
+              <SortHeader
+                label="Company Number"
+                active={sortKey === "number"}
+                dir={sortDir}
+                onClick={() => toggleSort("number")}
+              />
+              <SortHeader
+                label="Incorporation Date"
+                active={sortKey === "incorporation"}
+                dir={sortDir}
+                onClick={() => toggleSort("incorporation")}
+              />
+              <SortHeader
+                label="Status"
+                active={sortKey === "status"}
+                dir={sortDir}
+                onClick={() => toggleSort("status")}
+              />
+              <SortHeader
+                label="Accounts Due"
+                active={sortKey === "accountsDue"}
+                dir={sortDir}
+                onClick={() => toggleSort("accountsDue")}
+              />
+              <SortHeader
+                label="Statement Due"
+                active={sortKey === "statementDue"}
+                dir={sortDir}
+                onClick={() => toggleSort("statementDue")}
+              />
+              <SortHeader
+                label="Website"
+                active={sortKey === "website"}
+                dir={sortDir}
+                onClick={() => toggleSort("website")}
+              />
+              <SortHeader
+                label="Stripe"
+                active={sortKey === "stripe"}
+                dir={sortDir}
+                onClick={() => toggleSort("stripe")}
+              />
+              <SortHeader
+                label="PayPal"
+                active={sortKey === "paypal"}
+                dir={sortDir}
+                onClick={() => toggleSort("paypal")}
+              />
+              <SortHeader
+                label="Wise"
+                active={sortKey === "wise"}
+                dir={sortDir}
+                onClick={() => toggleSort("wise")}
+              />
               {showRdp && (
                 <th className="px-4 py-3 font-semibold text-muted-foreground">
                   <span className="whitespace-nowrap">RDP IP</span>
@@ -432,7 +500,9 @@ export function CompaniesTable({
                     >
                       <span
                         className={`size-1.5 rounded-full ${
-                          isActive(c) ? "bg-emerald-500" : "bg-muted-foreground/50"
+                          isActive(c)
+                            ? "bg-emerald-500"
+                            : "bg-muted-foreground/50"
                         }`}
                       />
                       {statusLabel(c)}
@@ -593,6 +663,24 @@ type SetStatusFn = (
 const STATUS_SELECT_CLS =
   "rounded-md border border-border bg-background px-2 py-1 text-xs font-medium outline-none focus:ring-2 focus:ring-sky-500/40 disabled:opacity-50"
 
+/** Client-side "Order" call-to-action shown when a service isn't ordered yet. */
+function OrderButton({
+  orgId,
+  category,
+}: {
+  orgId: string
+  category: "website" | "stripe" | "paypal" | "wise"
+}) {
+  return (
+    <Button asChild size="sm" variant="outline" className="h-7 gap-1 px-2.5">
+      <Link href={`/companies/${orgId}/services?category=${category}`}>
+        <PlusIcon className="size-3" />
+        Order
+      </Link>
+    </Button>
+  )
+}
+
 function WebsiteCell({
   c,
   mode,
@@ -606,6 +694,9 @@ function WebsiteCell({
 }) {
   const meta = websiteEffectiveMeta(c)
   if (mode !== "admin" || !onSetStatus) {
+    if (!c.websiteStatusOverride && !c.websiteStatus) {
+      return <OrderButton orgId={c.id} category="website" />
+    }
     return <Pill tone={meta.tone} label={meta.label} />
   }
   const saving = pendingKey === `${c.id}:website`
@@ -653,6 +744,9 @@ function CategoryCell({
   const { override, order } = CATEGORY_FIELDS[field](c)
   const meta = categoryEffectiveMeta(override, order)
   if (mode !== "admin" || !onSetStatus) {
+    if (!override && !order) {
+      return <OrderButton orgId={c.id} category={field} />
+    }
     return <Pill tone={meta.tone} label={meta.label} />
   }
   const saving = pendingKey === `${c.id}:${field}`

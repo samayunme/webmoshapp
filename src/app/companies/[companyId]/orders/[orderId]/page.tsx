@@ -6,16 +6,34 @@ import { useParams } from "next/navigation"
 import { trpc } from "@/lib/trpc/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ArrowLeftIcon, ShoppingCartIcon, CheckIcon, ExternalLinkIcon, ClockIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  ShoppingCartIcon,
+  CheckIcon,
+  ExternalLinkIcon,
+  ClockIcon,
+} from "lucide-react"
 
-const invStatusLabel: Record<string, { label: string; variant: "outline" | "secondary" | "default" | "destructive" }> = {
+const invStatusLabel: Record<
+  string,
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
+> = {
   unpaid: { label: "Unpaid", variant: "outline" },
   processing: { label: "Processing", variant: "secondary" },
   paid: { label: "Paid", variant: "default" },
   rejected: { label: "Rejected", variant: "destructive" },
 }
 
-const orderStatusLabel: Record<string, { label: string; variant: "outline" | "secondary" | "default" | "destructive" }> = {
+const orderStatusLabel: Record<
+  string,
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
+> = {
   pending: { label: "Pending", variant: "outline" },
   processing: { label: "Processing", variant: "secondary" },
   completed: { label: "Completed", variant: "default" },
@@ -29,9 +47,12 @@ export default function OrderDetailPage({
 }) {
   const { orderId } = use(params)
   const routeParams = useParams()
-  const companyId = typeof routeParams?.companyId === "string" ? routeParams.companyId : ""
+  const companyId =
+    typeof routeParams?.companyId === "string" ? routeParams.companyId : ""
 
-  const { data: order, isLoading } = trpc.serviceOrders.getById.useQuery({ id: orderId })
+  const { data: order, isLoading } = trpc.serviceOrders.getById.useQuery({
+    id: orderId,
+  })
 
   if (isLoading) {
     return (
@@ -51,7 +72,9 @@ export default function OrderDetailPage({
 
   const inv = order.invoice
   const svc = order.service
-  const st = inv ? invStatusLabel[inv.status] ?? invStatusLabel.unpaid : undefined
+  const st = inv
+    ? (invStatusLabel[inv.status] ?? invStatusLabel.unpaid)
+    : undefined
   const os = orderStatusLabel[order.status] ?? orderStatusLabel.pending
 
   return (
@@ -63,7 +86,9 @@ export default function OrderDetailPage({
           </Link>
         </Button>
         <div>
-          <h1 className="text-xl font-semibold text-foreground">Order</h1>
+          <h1 className="text-xl font-semibold text-foreground">
+            Order #{order.orderNo}
+          </h1>
           <p className="text-xs text-muted-foreground font-mono">{order.id}</p>
         </div>
       </div>
@@ -78,7 +103,9 @@ export default function OrderDetailPage({
             <ShoppingCartIcon className="size-6 text-sky-500" />
           </div>
           <div>
-            <p className="font-semibold text-foreground">{svc?.title ?? "Unknown Service"}</p>
+            <p className="font-semibold text-foreground">
+              {svc?.title ?? "Unknown Service"}
+            </p>
             {svc?.price && (
               <p className="text-sm text-muted-foreground">${svc.price}</p>
             )}
@@ -155,7 +182,9 @@ export default function OrderDetailPage({
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Payment not available</p>
+            <p className="text-sm text-muted-foreground">
+              Payment not available
+            </p>
           )}
         </div>
       </div>

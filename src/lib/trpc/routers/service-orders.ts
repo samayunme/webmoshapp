@@ -1,17 +1,105 @@
 import { z } from "zod"
-import { adminProcedure, assertOrgMember, protectedProcedure, router } from "../server"
+import {
+  adminProcedure,
+  assertOrgMember,
+  protectedProcedure,
+  router,
+} from "../server"
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
-import { CompanyStatus, PaymentStatus, ServiceOrderStatus } from "@/generated/prisma/enums"
-import { emailAdminNewOrder, emailUserNewInvoice, emailUserOrderStatus } from "@/lib/notify"
+import {
+  CompanyStatus,
+  PaymentStatus,
+  ServiceOrderStatus,
+  WalletTxStatus,
+  WalletTxType,
+} from "@/generated/prisma/enums"
+import {
+  emailAdminNewOrder,
+  emailUserNewInvoice,
+  emailUserOrderStatus,
+} from "@/lib/notify"
 import { createAdminNotification } from "@/lib/notifications"
+import { round2 } from "@/lib/invoice-pay"
+import { formatOrderNumber } from "@/lib/order-number"
 
-function slugify(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+/**
+ * Friendly order number for a single order: its 1-based position among all
+ * orders created that calendar day, followed by the date (NNDDMMYYYY).
+ */
+async function orderNoFor(createdAt: Date): Promise<string> {
+  const start = new Date(
+    createdAt.getFullYear(),
+    createdAt.getMonth(),
+    createdAt.getDate(),
+  )
+  const seq = await prisma.serviceOrder.count({
+    where: { createdAt: { gte: start, lte: createdAt } },
+  })
+  return formatOrderNumber(createdAt, seq)
 }
 
-async function getOrCreatePersonalOrg(user: { id: string; name?: string | null }) {
+/** Attach `orderNo` to a full set of orders in-memory (global daily sequence). */
+function withOrderNos<T extends { id: string; createdAt: Date }>(
+  allOrders: T[],
+): (T & { orderNo: string })[] {
+  const asc = [...allOrders].sort(
+    (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+  )
+  const perDay: Record<string, number> = {}
+  const seqById = new Map<string, number>()
+  for (const o of asc) {
+    const key = `${o.createdAt.getFullYear()}-${o.createdAt.getMonth()}-${o.createdAt.getDate()}`
+    perDay[key] = (perDay[key] ?? 0) + 1
+    seqById.set(o.id, perDay[key])
+  }
+  return allOrders.map((o) => ({
+    ...o,
+    orderNo: formatOrderNumber(o.createdAt, seqById.get(o.id) ?? 1),
+  }))
+}
+
+/**
+ * Who a refund for `invoiceId` should be credited to. Prefer whoever actually
+ * paid it (a wallet/external payment recorded against the invoice); otherwise
+ * fall back to the organization's owner. Returns null if neither can be found.
+ */
+async function resolveRefundRecipient(
+  invoiceId: string,
+  organizationId: string,
+) {
+  const payment = await prisma.walletTransaction.findFirst({
+    where: {
+      invoiceId,
+      type: {
+        in: [WalletTxType.invoice_payment, WalletTxType.external_payment],
+      },
+      status: WalletTxStatus.approved,
+    },
+    orderBy: { createdAt: "desc" },
+    select: { userId: true },
+  })
+  if (payment) return payment.userId
+
+  const owner = await prisma.member.findFirst({
+    where: { organizationId, role: "owner" },
+    select: { userId: true },
+  })
+  return owner?.userId ?? null
+}
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+}
+
+async function getOrCreatePersonalOrg(user: {
+  id: string
+  name?: string | null
+}) {
   const existing = await prisma.member.findFirst({
     where: {
       userId: user.id,
@@ -222,7 +310,9 @@ export async function purchaseServiceCore({
   }
 }
 
-async function attachInvoiceAndService(orders: Awaited<ReturnType<typeof prisma.serviceOrder.findMany>>) {
+async function attachInvoiceAndService(
+  orders: Awaited<ReturnType<typeof prisma.serviceOrder.findMany>>,
+) {
   const invoiceIds = orders
     .map((o) => o.invoiceId)
     .filter((id): id is string => !!id)
@@ -237,7 +327,13 @@ async function attachInvoiceAndService(orders: Awaited<ReturnType<typeof prisma.
   const serviceIds = [...new Set(orders.map((o) => o.serviceId))]
   const services = await prisma.service.findMany({
     where: { id: { in: serviceIds } },
-    select: { id: true, title: true, price: true, type: true, requiresRdp: true },
+    select: {
+      id: true,
+      title: true,
+      price: true,
+      type: true,
+      requiresRdp: true,
+    },
   })
   const svcMap = new Map(services.map((s) => [s.id, s]))
 
@@ -269,7 +365,13 @@ export const serviceOrdersRouter = router({
         where: { organizationId: input.organizationId },
         orderBy: { createdAt: "desc" },
       })
-      return attachInvoiceAndService(orders)
+      const enriched = await attachInvoiceAndService(orders)
+      return Promise.all(
+        enriched.map(async (o) => ({
+          ...o,
+          orderNo: await orderNoFor(o.createdAt),
+        })),
+      )
     }),
 
   /** A company's orders — viewable by its members and by any admin. */
@@ -283,7 +385,13 @@ export const serviceOrdersRouter = router({
         where: { organizationId: input.organizationId },
         orderBy: { createdAt: "desc" },
       })
-      return attachInvoiceAndService(orders)
+      const enriched = await attachInvoiceAndService(orders)
+      return Promise.all(
+        enriched.map(async (o) => ({
+          ...o,
+          orderNo: await orderNoFor(o.createdAt),
+        })),
+      )
     }),
 
   getById: protectedProcedure
@@ -299,7 +407,7 @@ export const serviceOrdersRouter = router({
       })
       if (!member) return null
       const enriched = await attachInvoiceAndService([order])
-      return enriched[0]
+      return { ...enriched[0], orderNo: await orderNoFor(order.createdAt) }
     }),
 
   /** Client: cancel their own order (only before work starts and while unpaid). */
@@ -384,13 +492,22 @@ export const serviceOrdersRouter = router({
     ])
     const orgMap = new Map(orgs.map((o) => [o.id, o]))
     const enriched = await attachInvoiceAndService(orders)
-    return enriched.map((o) => ({ ...o, organization: orgMap.get(o.organizationId) ?? null }))
+    return Promise.all(
+      enriched.map(async (o) => ({
+        ...o,
+        organization: orgMap.get(o.organizationId) ?? null,
+        orderNo: await orderNoFor(o.createdAt),
+      })),
+    )
   }),
 
   listAll: adminProcedure.query(async () => {
     const orders = await prisma.serviceOrder.findMany({
       orderBy: { createdAt: "desc" },
     })
+    const orderNoById = new Map(
+      withOrderNos(orders).map((o) => [o.id, o.orderNo]),
+    )
     const enriched = await attachInvoiceAndService(orders)
     const orgIds = [...new Set(orders.map((o) => o.organizationId))]
     const orgs = orgIds.length
@@ -401,7 +518,9 @@ export const serviceOrdersRouter = router({
             name: true,
             members: {
               where: { role: "owner" },
-              select: { user: { select: { id: true, name: true, email: true } } },
+              select: {
+                user: { select: { id: true, name: true, email: true } },
+              },
               take: 1,
             },
           },
@@ -414,6 +533,7 @@ export const serviceOrdersRouter = router({
         ...o,
         organization: org ? { id: org.id, name: org.name } : null,
         owner: org?.members[0]?.user ?? null,
+        orderNo: orderNoById.get(o.id) ?? "",
       }
     })
   }),
@@ -443,11 +563,14 @@ export const serviceOrdersRouter = router({
         ...enriched[0],
         organization: org ? { id: org.id, name: org.name } : null,
         owner: org?.members[0]?.user ?? null,
+        orderNo: await orderNoFor(order.createdAt),
       }
     }),
 
   updateStatus: adminProcedure
-    .input(z.object({ id: z.string(), status: z.nativeEnum(ServiceOrderStatus) }))
+    .input(
+      z.object({ id: z.string(), status: z.nativeEnum(ServiceOrderStatus) }),
+    )
     .mutation(async ({ input }) => {
       const updated = await prisma.serviceOrder.update({
         where: { id: input.id },
@@ -553,10 +676,18 @@ export const serviceOrdersRouter = router({
       return updated
     }),
 
-  /** Admin: delete an order (optionally the linked invoice too). */
+  /**
+   * Admin: delete an order (optionally the linked invoice too).
+   *
+   * If the linked invoice has money paid against it and no other order still
+   * points to it, that paid amount is automatically refunded to the client's
+   * wallet and the invoice is voided (soft-deleted) — money can't be returned
+   * while a "paid" record lingers. Unpaid invoices are only removed when the
+   * admin ticks `deleteInvoice`.
+   */
   remove: adminProcedure
     .input(z.object({ id: z.string(), deleteInvoice: z.boolean().optional() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const order = await prisma.serviceOrder.findUnique({
         where: { id: input.id },
       })
@@ -565,20 +696,76 @@ export const serviceOrdersRouter = router({
       // Tasks referencing this order have onDelete: SetNull, so they survive.
       await prisma.serviceOrder.delete({ where: { id: input.id } })
 
-      if (input.deleteInvoice && order.invoiceId) {
-        // Only soft-delete the invoice if no other order still points to it.
+      let refund: { amount: number; userId: string } | null = null
+
+      if (order.invoiceId) {
+        // Only touch the invoice if no other order still points to it.
         const shareCount = await prisma.serviceOrder.count({
           where: { invoiceId: order.invoiceId },
         })
         if (shareCount === 0) {
-          await prisma.invoice.update({
+          const invoice = await prisma.invoice.findUnique({
             where: { id: order.invoiceId },
-            data: { deletedAt: new Date() },
+            select: {
+              id: true,
+              number: true,
+              amountPaid: true,
+              organizationId: true,
+              deletedAt: true,
+            },
           })
+          const paid = invoice ? round2(invoice.amountPaid) : 0
+
+          if (invoice && !invoice.deletedAt && paid > 0) {
+            // Refund the paid amount to the payer's wallet and void the invoice.
+            const userId = await resolveRefundRecipient(
+              invoice.id,
+              invoice.organizationId,
+            )
+            if (userId) {
+              await prisma.$transaction([
+                prisma.walletTransaction.create({
+                  data: {
+                    userId,
+                    type: WalletTxType.topup,
+                    status: WalletTxStatus.approved,
+                    amount: paid,
+                    method: "refund",
+                    invoiceId: invoice.id,
+                    note: "Refund for deleted order",
+                    adminNote: `Auto-refund: order deleted (invoice #${invoice.number})`,
+                    decidedAt: new Date(),
+                    decidedById: ctx.user.id,
+                  },
+                }),
+                prisma.invoice.update({
+                  where: { id: invoice.id },
+                  data: {
+                    deletedAt: new Date(),
+                    amountPaid: 0,
+                    status: PaymentStatus.unpaid,
+                  },
+                }),
+              ])
+              refund = { amount: paid, userId }
+
+              await createAdminNotification({
+                kind: "wallet.topup_submitted",
+                title: `Refund issued: $${paid.toFixed(2)}`,
+                body: `An order was deleted; $${paid.toFixed(2)} from invoice #${invoice.number} was refunded to the client's wallet.`,
+                link: "/admin/wallet",
+              }).catch(() => {})
+            }
+          } else if (input.deleteInvoice && invoice && !invoice.deletedAt) {
+            await prisma.invoice.update({
+              where: { id: invoice.id },
+              data: { deletedAt: new Date() },
+            })
+          }
         }
       }
 
-      return { ok: true }
+      return { ok: true, refund }
     }),
 
   /**

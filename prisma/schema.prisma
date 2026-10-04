@@ -785,3 +785,36 @@ model AdminTask {
   @@index([done])
   @@map("admin_task")
 }
+
+// PDF Tools — processing jobs (queue is pg-boss; this table is the record of
+// truth for status/results shown in the UI). Files auto-expire after ~2h.
+model PdfJob {
+  id          String    @id @default(cuid())
+  tool        String    @map("tool")
+  status      String    @default("queued") // queued | running | done | error | expired
+  inputKeys   String[]  @map("input_keys")
+  outputKey   String?   @map("output_key")
+  pageCount   Int?      @map("page_count")
+  options     Json?
+  error       String?
+  createdById String    @map("created_by_id")
+  queuedAt    DateTime  @default(now()) @map("queued_at")
+  startedAt   DateTime? @map("started_at")
+  finishedAt  DateTime? @map("finished_at")
+  expiresAt   DateTime? @map("expires_at")
+
+  @@index([createdById])
+  @@index([status])
+  @@map("pdf_job")
+}
+
+// Saved signatures the admin can reuse in the visual editor.
+model PdfSignature {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  key       String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("pdf_signature")
+}

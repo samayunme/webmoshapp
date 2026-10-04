@@ -257,7 +257,10 @@ export default function WalletPage() {
               </TableHeader>
               <TableBody>
                 {transactions.map((tx) => {
-                  const meta = typeMeta[tx.type] ?? typeMeta.topup
+                  const isRefund = tx.type === "topup" && tx.method === "refund"
+                  const meta = isRefund
+                    ? { ...typeMeta.topup, label: "Refund" }
+                    : typeMeta[tx.type] ?? typeMeta.topup
                   const st = statusBadge[tx.status] ?? statusBadge.pending
                   const cancellable =
                     tx.status === "pending" &&

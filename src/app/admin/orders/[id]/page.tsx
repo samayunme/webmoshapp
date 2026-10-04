@@ -51,7 +51,10 @@ const countryLabel = (c: string | null) =>
 
 const statusBadge: Record<
   string,
-  { label: string; variant: "outline" | "secondary" | "default" | "destructive" }
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
 > = {
   pending: { label: "Pending", variant: "outline" },
   processing: { label: "Processing", variant: "secondary" },
@@ -97,13 +100,20 @@ export default function AdminOrderDetailPage({
     <div className="mx-auto w-full max-w-3xl space-y-5">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" asChild className="size-9 shrink-0">
+        <Button
+          variant="outline"
+          size="icon"
+          asChild
+          className="size-9 shrink-0"
+        >
           <Link href="/admin/orders">
             <ArrowLeftIcon className="size-4" />
           </Link>
         </Button>
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold tracking-tight text-foreground">Order</h1>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
+            Order #{order.orderNo}
+          </h1>
           <p className="truncate font-mono text-xs text-muted-foreground">
             {order.id}
           </p>
@@ -131,6 +141,15 @@ export default function AdminOrderDetailPage({
                 </span>
               )}
             </div>
+            {order.owner && (
+              <p className="mt-1 truncate text-sm text-muted-foreground">
+                Ordered by{" "}
+                <span className="font-medium text-foreground">
+                  {order.owner.name}
+                </span>
+                {order.owner.email ? ` · ${order.owner.email}` : ""}
+              </p>
+            )}
           </div>
           {order.service?.price != null && (
             <p className="shrink-0 text-2xl font-bold tabular-nums text-foreground">
@@ -271,7 +290,7 @@ export default function AdminOrderDetailPage({
       {/* Invoice link */}
       {order.invoice && (
         <Button asChild variant="outline" className="w-full">
-          <Link href="/admin/invoices">
+          <Link href={`/admin/invoices/${order.invoice.id}`}>
             <ReceiptIcon className="mr-1.5 size-4" />
             Invoice {formatInvoiceNumber(order.invoice.number)} · $
             {order.invoice.amount}

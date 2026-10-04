@@ -9,12 +9,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { AdminTaskManager } from "@/components/admin-task-manager"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { RevenueAreaChart, OrdersBarChart } from "@/components/dashboard-charts"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -37,16 +33,19 @@ import {
   XIcon,
   ExternalLinkIcon,
   ShoppingCartIcon,
+  TrendingUpIcon,
 } from "lucide-react"
 
 const filingStatusStyles: Record<string, string> = {
-  requested: "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20",
+  requested:
+    "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20",
   submitted: "bg-sky-500/10 text-sky-600 dark:text-sky-400 ring-sky-500/20",
   approved:
     "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-emerald-500/20",
   rejected: "bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20",
   open: "bg-sky-500/10 text-sky-600 dark:text-sky-400 ring-sky-500/20",
-  pending: "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20",
+  pending:
+    "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20",
   processing: "bg-sky-500/10 text-sky-600 dark:text-sky-400 ring-sky-500/20",
   completed:
     "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-emerald-500/20",
@@ -67,7 +66,8 @@ function FilingStatusPill({ status }: { status: string }) {
 
 const priorityStyles: Record<"high" | "medium" | "low", string> = {
   high: "bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20",
-  medium: "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20",
+  medium:
+    "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20",
   low: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-emerald-500/20",
 }
 
@@ -94,28 +94,94 @@ const bucketStyles: Record<"overdue" | "d30" | "d60" | "d90", string> = {
   d90: "bg-muted text-muted-foreground ring-border",
 }
 
-/** Neutral bordered icon-chip section header, matching the other dashboards. */
+type Tone = "violet" | "sky" | "amber" | "emerald" | "rose" | "red" | "muted"
+
+const sectionChip: Record<Tone, string> = {
+  violet: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+  sky: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  rose: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+  red: "bg-red-500/10 text-red-600 dark:text-red-400",
+  muted: "border border-border bg-muted/40 text-muted-foreground",
+}
+
+/** Colourful icon-chip section header. */
 function SectionTitle({
   icon: Icon,
-  iconClass = "text-muted-foreground",
+  tone = "muted",
   children,
 }: {
   icon: typeof Building2Icon
-  iconClass?: string
+  tone?: Tone
   children: React.ReactNode
 }) {
   return (
     <span className="flex items-center gap-2.5">
-      <span className="flex size-8 items-center justify-center rounded-lg border border-border bg-muted/40">
-        <Icon className={`size-4 ${iconClass}`} />
+      <span
+        className={`flex size-8 items-center justify-center rounded-lg ${sectionChip[tone]}`}
+      >
+        <Icon className="size-4" />
       </span>
       {children}
     </span>
   )
 }
 
+const tileTones: Record<
+  "violet" | "sky" | "amber" | "emerald",
+  { bg: string; chip: string }
+> = {
+  violet: { bg: "bg-violet-50 dark:bg-violet-500/10", chip: "bg-violet-500" },
+  sky: { bg: "bg-sky-50 dark:bg-sky-500/10", chip: "bg-sky-500" },
+  amber: { bg: "bg-amber-50 dark:bg-amber-500/10", chip: "bg-amber-500" },
+  emerald: {
+    bg: "bg-emerald-50 dark:bg-emerald-500/10",
+    chip: "bg-emerald-500",
+  },
+}
+
+/** Colourful pastel stat tile with a solid icon chip. */
+function StatTile({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  href,
+  tone,
+}: {
+  icon: typeof Building2Icon
+  label: string
+  value: number | string
+  hint: string
+  href: string
+  tone: keyof typeof tileTones
+}) {
+  const t = tileTones[tone]
+  return (
+    <Link
+      href={href}
+      className={`group relative overflow-hidden rounded-2xl p-5 ring-1 ring-inset ring-black/5 transition-all hover:-translate-y-0.5 hover:shadow-md dark:ring-white/5 ${t.bg}`}
+    >
+      <span
+        className={`flex size-11 items-center justify-center rounded-xl text-white shadow-sm ${t.chip}`}
+      >
+        <Icon className="size-5" />
+      </span>
+      <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums text-foreground">
+        {value}
+      </p>
+      <p className="mt-1 text-sm font-medium text-foreground/80">{label}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground transition-colors group-hover:text-foreground/60">
+        {hint}
+      </p>
+    </Link>
+  )
+}
+
 export default function AdminDashboardPage() {
   const { data: stats, isLoading } = trpc.companies.getStats.useQuery()
+  const { data: chartData } = trpc.companies.getChartData.useQuery()
   const { data: compliance } = trpc.admin.complianceDeadlines.useQuery()
   const { data: activity } = trpc.admin.recentActivity.useQuery()
   const { data: docsToReview, refetch: refetchDocs } =
@@ -129,9 +195,10 @@ export default function AdminDashboardPage() {
     "overdue",
   )
 
-  const [rejectDoc, setRejectDoc] = useState<{ id: string; name: string } | null>(
-    null,
-  )
+  const [rejectDoc, setRejectDoc] = useState<{
+    id: string
+    name: string
+  } | null>(null)
   const [rejectInvoice, setRejectInvoice] = useState<{
     id: string
     amount: number
@@ -175,8 +242,7 @@ export default function AdminDashboardPage() {
     )
   }
 
-  const bucketItems =
-    compliance?.items.filter((i) => i.bucket === bucket) ?? []
+  const bucketItems = compliance?.items.filter((i) => i.bucket === bucket) ?? []
 
   const today = new Date().toLocaleDateString(undefined, {
     weekday: "long",
@@ -194,7 +260,7 @@ export default function AdminDashboardPage() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-sky-600 dark:text-sky-400">
+          <p className="text-sm font-medium text-violet-600 dark:text-violet-400">
             {today}
           </p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">
@@ -220,59 +286,81 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Revenue hero */}
-      <div className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 text-white sm:p-8">
-        <div className="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full bg-sky-500/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 left-1/4 size-72 rounded-full bg-emerald-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute inset-0 rounded-3xl ring-1 ring-inset ring-white/10" />
-        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="flex items-center gap-2 text-sm font-medium text-slate-400">
-              <DollarSignIcon className="size-4" />
-              Total revenue
-            </p>
-            <p className="mt-2 text-5xl font-bold tracking-tight">
-              ${stats.revenue.toLocaleString()}
-              <span className="ml-2 align-middle text-base font-medium text-slate-400">
-                USD
+      {/* Colourful stat tiles */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile
+          icon={DollarSignIcon}
+          tone="violet"
+          label="Total revenue"
+          value={`$${stats.revenue.toLocaleString()}`}
+          hint={
+            attentionCount > 0
+              ? `${attentionCount} item${attentionCount === 1 ? "" : "s"} need attention`
+              : "All caught up"
+          }
+          href="/admin/invoices"
+        />
+        <StatTile
+          icon={Building2Icon}
+          tone="sky"
+          label="Formations"
+          value={stats.totalFormations}
+          hint={`${stats.pendingFormations} pending`}
+          href="/admin/formations"
+        />
+        <StatTile
+          icon={UsersIcon}
+          tone="amber"
+          label="Clients"
+          value={stats.totalUsers}
+          hint="Registered"
+          href="/admin/users"
+        />
+        <StatTile
+          icon={CheckIcon}
+          tone="emerald"
+          label="Completed"
+          value={stats.completedFormations}
+          hint="Finished formations"
+          href="/admin/formations"
+        />
+      </div>
+
+      {/* Charts */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="rounded-2xl shadow-sm lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between text-base font-semibold">
+              <SectionTitle icon={TrendingUpIcon} tone="violet">
+                Revenue trend
+              </SectionTitle>
+              <span className="text-xs font-medium text-muted-foreground">
+                Last 6 months
               </span>
-            </p>
-            <p className="mt-2 text-sm text-slate-400">
-              From paid invoices ·{" "}
-              {attentionCount > 0 ? (
-                <span className="text-amber-300">
-                  {attentionCount} item{attentionCount === 1 ? "" : "s"} need
-                  attention
-                </span>
-              ) : (
-                <span className="text-emerald-300">All caught up</span>
-              )}
-            </p>
-          </div>
-          <div className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-white/10 ring-1 ring-inset ring-white/10">
-            <HeroStat
-              icon={Building2Icon}
-              label="Formations"
-              value={stats.totalFormations}
-              hint={`${stats.pendingFormations} pending`}
-              href="/admin/formations"
-            />
-            <HeroStat
-              icon={UsersIcon}
-              label="Users"
-              value={stats.totalUsers}
-              hint="Registered"
-              href="/admin/users"
-            />
-            <HeroStat
-              icon={CheckIcon}
-              label="Completed"
-              value={stats.completedFormations}
-              hint="Finished"
-              href="/admin/formations"
-            />
-          </div>
-        </div>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <RevenueAreaChart data={chartData?.revenueTrend ?? []} />
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">
+              <SectionTitle icon={ShoppingCartIcon} tone="sky">
+                Orders by status
+              </SectionTitle>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {chartData?.ordersByStatus.length ? (
+              <OrdersBarChart data={chartData.ordersByStatus} />
+            ) : (
+              <p className="py-16 text-center text-sm text-muted-foreground">
+                No orders yet.
+              </p>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Needs attention: 4 expanded widgets */}
@@ -285,10 +373,12 @@ export default function AdminDashboardPage() {
         </div>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {/* Documents to review */}
-          <Card className="rounded-2xl shadow-none">
+          <Card className="rounded-2xl shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center justify-between text-base font-semibold">
-                <SectionTitle icon={FileTextIcon}>Documents</SectionTitle>
+                <SectionTitle icon={FileTextIcon} tone="violet">
+                  Documents
+                </SectionTitle>
                 <Badge variant={docsToReview?.length ? "default" : "outline"}>
                   {docsToReview?.length ?? 0}
                 </Badge>
@@ -374,10 +464,12 @@ export default function AdminDashboardPage() {
           </Card>
 
           {/* Invoices to review */}
-          <Card className="rounded-2xl shadow-none">
+          <Card className="rounded-2xl shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center justify-between text-base font-semibold">
-                <SectionTitle icon={ReceiptIcon}>Invoices</SectionTitle>
+                <SectionTitle icon={ReceiptIcon} tone="emerald">
+                  Invoices
+                </SectionTitle>
                 <Link
                   href="/admin/invoices"
                   className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
@@ -486,10 +578,12 @@ export default function AdminDashboardPage() {
           </Card>
 
           {/* Recent orders */}
-          <Card className="rounded-2xl shadow-none">
+          <Card className="rounded-2xl shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center justify-between text-base font-semibold">
-                <SectionTitle icon={ShoppingCartIcon}>Orders</SectionTitle>
+                <SectionTitle icon={ShoppingCartIcon} tone="sky">
+                  Orders
+                </SectionTitle>
                 <Link
                   href="/admin/orders"
                   className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
@@ -534,11 +628,13 @@ export default function AdminDashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Recent tickets (replaces Pending orders) */}
-          <Card className="rounded-2xl shadow-none">
+          {/* Recent tickets */}
+          <Card className="rounded-2xl shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center justify-between text-base font-semibold">
-                <SectionTitle icon={LifeBuoyIcon}>Tickets</SectionTitle>
+                <SectionTitle icon={LifeBuoyIcon} tone="amber">
+                  Tickets
+                </SectionTitle>
                 <Link
                   href="/admin/tickets"
                   className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
@@ -591,11 +687,11 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* 1. Compliance deadline tracker */}
-      <Card className="rounded-2xl shadow-none">
+      {/* Compliance deadline tracker */}
+      <Card className="rounded-2xl shadow-sm">
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center justify-between gap-3 text-base font-semibold">
-            <SectionTitle icon={AlertTriangleIcon} iconClass="text-red-500">
+            <SectionTitle icon={AlertTriangleIcon} tone="red">
               Compliance deadlines
             </SectionTitle>
             <div className="flex flex-wrap gap-1">
@@ -647,9 +743,7 @@ export default function AdminDashboardPage() {
                     <div className="text-right">
                       <p
                         className={`text-base font-semibold ${
-                          item.days < 0 || item.days <= 30
-                            ? "text-red-500"
-                            : ""
+                          item.days < 0 || item.days <= 30 ? "text-red-500" : ""
                         }`}
                       >
                         {new Date(item.due).toLocaleDateString(undefined, {
@@ -675,50 +769,54 @@ export default function AdminDashboardPage() {
 
       {/* Task manager + Recent activity side by side */}
       <div className="grid gap-4 lg:grid-cols-2">
-      {/* 6. Task manager (manual) */}
-      <AdminTaskManager />
+        {/* Task manager (manual) */}
+        <AdminTaskManager />
 
-      {/* 5. Recent activity */}
-      <Card className="rounded-2xl shadow-none">
-        <CardHeader>
-          <CardTitle className="text-base font-semibold">
-            <SectionTitle icon={CalendarIcon}>Recent activity</SectionTitle>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!activity?.length ? (
-            <p className="py-6 text-center text-base text-muted-foreground">
-              No recent activity.
-            </p>
-          ) : (
-            <div className="divide-y divide-border">
-              {activity.slice(0, 5).map((a) => (
-                <Link
-                  key={a.id}
-                  href={a.href}
-                  className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-base font-medium">{a.title}</p>
-                    <p className="truncate text-sm text-muted-foreground">
-                      <span className="capitalize">{a.subtitle}</span>
-                      {a.status ? ` · ${a.status}` : ""}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-sm text-muted-foreground">
-                    {new Date(a.when).toLocaleString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "numeric",
-                    })}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        {/* Recent activity */}
+        <Card className="rounded-2xl shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">
+              <SectionTitle icon={CalendarIcon} tone="violet">
+                Recent activity
+              </SectionTitle>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!activity?.length ? (
+              <p className="py-6 text-center text-base text-muted-foreground">
+                No recent activity.
+              </p>
+            ) : (
+              <div className="divide-y divide-border">
+                {activity.slice(0, 5).map((a) => (
+                  <Link
+                    key={a.id}
+                    href={a.href}
+                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-base font-medium">
+                        {a.title}
+                      </p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        <span className="capitalize">{a.subtitle}</span>
+                        {a.status ? ` · ${a.status}` : ""}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm text-muted-foreground">
+                      {new Date(a.when).toLocaleString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "numeric",
+                      })}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Reject document dialog */}
@@ -824,35 +922,5 @@ export default function AdminDashboardPage() {
         </DialogContent>
       </Dialog>
     </div>
-  )
-}
-
-function HeroStat({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  href,
-}: {
-  icon: typeof Building2Icon
-  label: string
-  value: number | string
-  hint: string
-  href: string
-}) {
-  return (
-    <Link
-      href={href}
-      className="group bg-slate-950 px-4 py-3.5 transition-colors hover:bg-slate-900 sm:px-5"
-    >
-      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-        <Icon className="size-3.5" />
-        {label}
-      </div>
-      <p className="mt-1.5 text-xl font-bold tabular-nums text-white">{value}</p>
-      <p className="mt-0.5 text-[11px] text-slate-500 transition-colors group-hover:text-sky-400">
-        {hint}
-      </p>
-    </Link>
   )
 }

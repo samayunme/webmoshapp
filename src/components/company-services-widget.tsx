@@ -2,6 +2,7 @@
 
 import { trpc } from "@/lib/trpc/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { SectionHeading } from "@/components/section-heading"
 import { ShoppingCartIcon, GlobeIcon } from "lucide-react"
 
 const STATUS_PILL: Record<string, { label: string; cls: string }> = {
@@ -37,11 +38,10 @@ export function CompanyServicesWidget({ orgId }: { orgId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center justify-between text-base">
-          <span className="flex items-center gap-2">
-            <ShoppingCartIcon className="size-4 text-sky-500" />
+        <CardTitle className="flex items-center justify-between text-base font-semibold">
+          <SectionHeading icon={ShoppingCartIcon} tone="sky">
             Active services
-          </span>
+          </SectionHeading>
           {list.length > 0 && (
             <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
               {list.length}

@@ -6,7 +6,8 @@ import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { CompaniesHouseCard, OfficersCard, FilingHistoryCard } from "@/components/companies-house-card"
+import { FilingHistoryCard } from "@/components/companies-house-card"
+import { CompanyProfileView } from "@/components/company-profile-view"
 import { CompanyServicesWidget } from "@/components/company-services-widget"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import {
@@ -18,7 +19,6 @@ import { useState } from "react"
 import {
   Building2Icon,
   GlobeIcon,
-  HashIcon,
   FileTextIcon,
   CalendarIcon,
   CalendarClockIcon,
@@ -34,7 +34,10 @@ import {
 
 const docStatusBadge: Record<
   string,
-  { label: string; variant: "outline" | "secondary" | "default" | "destructive" }
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
 > = {
   requested: { label: "Requested", variant: "outline" },
   submitted: { label: "Submitted", variant: "secondary" },
@@ -45,7 +48,9 @@ const docStatusBadge: Record<
 function dueMeta(date: Date) {
   const now = new Date()
   const due = new Date(date)
-  const days = Math.ceil((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+  const days = Math.ceil(
+    (due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+  )
   let tone: "danger" | "warn" | "ok" = "ok"
   if (days < 0 || days <= 14) tone = "danger"
   else if (days <= 30) tone = "warn"
@@ -79,7 +84,13 @@ function initials(name: string) {
 }
 
 /** Compact stat tile used inside the seamless details grid. */
-function StatTile({ label, value }: { label: string; value: React.ReactNode }) {
+function _StatTile({
+  label,
+  value,
+}: {
+  label: string
+  value: React.ReactNode
+}) {
   return (
     <div className="bg-card px-4 py-3">
       <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -93,7 +104,7 @@ function StatTile({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 /** Full-width labelled block for longer values (address, website, …). */
-function InfoBlock({
+function _InfoBlock({
   label,
   children,
 }: {
@@ -112,13 +123,20 @@ function InfoBlock({
   )
 }
 
-const orgStatusVariant = (s: string): "outline" | "secondary" | "default" | "destructive" =>
-  s === "rejected" ? "destructive" : s === "processing" ? "default" : "secondary"
+const _orgStatusVariant = (
+  s: string,
+): "outline" | "secondary" | "default" | "destructive" =>
+  s === "rejected"
+    ? "destructive"
+    : s === "processing"
+      ? "default"
+      : "secondary"
 
 export default function OverviewPage() {
   const { data: session } = authClient.useSession()
   const params = useParams()
-  const companyId = typeof params?.companyId === "string" ? params.companyId : ""
+  const companyId =
+    typeof params?.companyId === "string" ? params.companyId : ""
 
   const { data: org, isLoading } = trpc.companies.getOverview.useQuery(
     { orgId: companyId },
@@ -162,7 +180,8 @@ export default function OverviewPage() {
 
   // UK filing deadlines come live from Companies House (shown in that card).
   // Only US companies use manually-set deadline dates.
-  const hasCompaniesHouse = org?.country === "uk" && !!org?.companyId && !isPersonal
+  const _hasCompaniesHouse =
+    org?.country === "uk" && !!org?.companyId && !isPersonal
   const deadlines =
     org && org.country === "us"
       ? [
@@ -171,7 +190,9 @@ export default function OverviewPage() {
           { label: "State Tax Due", date: org.stateTaxDue },
         ]
           .filter((d): d is { label: string; date: Date } => d.date != null)
-          .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+          .sort(
+            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+          )
       : []
 
   if (isLoading) {
@@ -192,39 +213,47 @@ export default function OverviewPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-gradient-to-br from-sky-500/[0.07] via-transparent to-transparent p-5">
-        <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-sky-500/10 text-lg font-bold text-sky-600 ring-1 ring-inset ring-sky-500/20 dark:text-sky-400">
-          {initials(isPersonal ? (session?.user?.name ?? org.name) : org.name)}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+      {isPersonal ? (
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-gradient-to-br from-sky-500/[0.07] via-transparent to-transparent p-5">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-sky-500/10 text-lg font-bold text-sky-600 ring-1 ring-inset ring-sky-500/20 dark:text-sky-400">
+            {initials(session?.user?.name ?? org.name)}
+          </div>
+          <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-bold uppercase tracking-tight text-foreground">
-              {isPersonal ? (session?.user?.name ?? org.name) : org.name}
+              {session?.user?.name ?? org.name}
             </h1>
-            {!isPersonal && (
-              <Badge variant={orgStatusVariant(org.status)} className="capitalize">
-                {org.status}
-              </Badge>
-            )}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <GlobeIcon className="size-3.5" />
-              {isPersonal
-                ? "Personal Account"
-                : org.country === "uk"
-                  ? "United Kingdom Company"
-                  : "United States Company"}
-            </span>
-            {!isPersonal && org.companyId && (
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs">
-                <HashIcon className="size-3.5" />
-                {org.companyId}
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <GlobeIcon className="size-3.5" />
+                Personal Account
               </span>
-            )}
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <CompanyProfileView
+          nameEditable={org.status === "pending" && !org.companyId}
+          company={{
+            id: companyId,
+            name: org.name,
+            companyId: org.companyId,
+            type: org.type,
+            status: org.status,
+            country: org.country,
+            registeredAddress: org.registeredAddress,
+            authCode: org.authCode,
+            confirmationStatementDue: org.confirmationStatementDue,
+            accountsFilingDue: org.accountsFilingDue,
+            createdAt: org.createdAt,
+            state: org.state,
+            ein: org.ein,
+            sicCode: org.sicCode,
+            sicDescription: org.sicDescription,
+            website: org.website,
+            directors: org.directors,
+          }}
+        />
+      )}
 
       {isPersonal && (
         <Card>
@@ -240,8 +269,12 @@ export default function OverviewPage() {
                 {(session?.user?.name ?? "?").charAt(0).toUpperCase()}
               </div>
               <div>
-                <p className="text-sm font-medium">{session?.user?.name ?? "—"}</p>
-                <p className="text-xs text-muted-foreground">{session?.user?.email}</p>
+                <p className="text-sm font-medium">
+                  {session?.user?.name ?? "—"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {session?.user?.email}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -257,79 +290,8 @@ export default function OverviewPage() {
         </Card>
       )}
 
-      {!hasCompaniesHouse && !isPersonal && (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Building2Icon className="size-4 text-sky-500" />
-            Company Details
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
-            <StatTile
-              label="Country"
-              value={org.country === "uk" ? "United Kingdom" : "United States"}
-            />
-            <StatTile
-              label="Status"
-              value={
-                <Badge
-                  variant={orgStatusVariant(org.status)}
-                  className="capitalize"
-                >
-                  {org.status}
-                </Badge>
-              }
-            />
-            {org.state && <StatTile label="State" value={org.state} />}
-            {org.ein && <StatTile label="EIN" value={org.ein} />}
-            {org.sicCode && <StatTile label="SIC Code" value={org.sicCode} />}
-            {org.country === "uk" && org.companyId && (
-              <StatTile label="Company ID" value={org.companyId} />
-            )}
-            {org.country === "uk" && org.authCode && (
-              <StatTile
-                label="Auth Code"
-                value={<span className="font-mono">{org.authCode}</span>}
-              />
-            )}
-            <StatTile
-              label="Created"
-              value={new Date(org.createdAt).toLocaleDateString()}
-            />
-          </div>
-
-          {org.registeredAddress && (
-            <InfoBlock label="Registered Address">
-              <span className="whitespace-pre-line">
-                {org.registeredAddress}
-              </span>
-            </InfoBlock>
-          )}
-          {org.sicDescription && (
-            <InfoBlock label="Business Activity">{org.sicDescription}</InfoBlock>
-          )}
-          {org.website && (
-            <InfoBlock label="Website">
-              <a
-                href={org.website}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block break-all text-sky-600 hover:underline dark:text-sky-400"
-              >
-                {org.website}
-              </a>
-            </InfoBlock>
-          )}
-        </CardContent>
-      </Card>
-      )}
-
       {companyId && <CompanyServicesWidget orgId={companyId} />}
 
-      {!isPersonal && companyId && <CompaniesHouseCard orgId={companyId} />}
-      {!isPersonal && companyId && <OfficersCard orgId={companyId} />}
       {!isPersonal && companyId && <FilingHistoryCard orgId={companyId} />}
 
       {/* RDP access provisioned for this company's service orders */}
@@ -539,7 +501,9 @@ export default function OverviewPage() {
                 >
                   <div>
                     <p className="text-sm font-medium">{d.label}</p>
-                    <p className={`text-xs ${toneText[meta.tone]}`}>{meta.note}</p>
+                    <p className={`text-xs ${toneText[meta.tone]}`}>
+                      {meta.note}
+                    </p>
                   </div>
                   <p className="text-sm font-medium">
                     {new Date(d.date).toLocaleDateString()}
@@ -599,7 +563,9 @@ export default function OverviewPage() {
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{m.subject}</p>
-                  <p className="text-xs text-muted-foreground">From: {m.from}</p>
+                  <p className="text-xs text-muted-foreground">
+                    From: {m.from}
+                  </p>
                 </div>
                 <Button size="sm" variant="outline" asChild>
                   <Link href={`/companies/${companyId}/mail`}>View</Link>
