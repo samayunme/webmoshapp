@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import type { inferRouterOutputs } from "@trpc/server"
 import type { AppRouter } from "@/lib/trpc/routers"
@@ -12,6 +12,7 @@ import {
   ChevronUpIcon,
   ChevronDownIcon,
   PlusIcon,
+  Loader2Icon,
 } from "lucide-react"
 
 export type CompanyRow =
@@ -39,7 +40,9 @@ type SortKey =
   | "paypal"
   | "wise"
 
-const PAGE_SIZE = 10
+// Infinite scroll: how many rows to show first, and how many to add each time
+// the bottom sentinel scrolls into view.
+const BATCH_SIZE = 15
 
 const ACCOUNT_OPTIONS: { value: AccountStatusValue; label: string }[] = [
   { value: "not_started", label: "Not started" },
@@ -217,7 +220,8 @@ export function CompaniesTable({
   // Default: sort by incorporation date (oldest first; undated/pending rows last).
   const [sortKey, setSortKey] = useState<SortKey>("incorporation")
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc")
-  const [page, setPage] = useState(1)
+  const [visibleCount, setVisibleCount] = useState(BATCH_SIZE)
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -333,12 +337,31 @@ export function CompaniesTable({
   }, [filtered, sortKey, sortDir])
 
   const total = sorted.length
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const current = Math.min(page, pageCount)
-  const start = (current - 1) * PAGE_SIZE
-  const pageItems = sorted.slice(start, start + PAGE_SIZE)
-  const showingFrom = total === 0 ? 0 : start + 1
-  const showingTo = Math.min(start + PAGE_SIZE, total)
+  const visibleItems = sorted.slice(0, visibleCount)
+  const hasMore = visibleCount < total
+
+  // Reset back to the first batch whenever the list changes under us.
+  useEffect(() => {
+    setVisibleCount(BATCH_SIZE)
+  }, [search, sortKey, sortDir, companies])
+
+  // Load the next batch when the sentinel scrolls into view. Re-run after each
+  // load so a tall viewport keeps filling until everything is shown.
+  useEffect(() => {
+    if (!hasMore) return
+    const el = sentinelRef.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((n) => n + BATCH_SIZE)
+        }
+      },
+      { rootMargin: "300px" },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasMore, visibleCount])
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -347,7 +370,6 @@ export function CompaniesTable({
       setSortKey(key)
       setSortDir("asc")
     }
-    setPage(1)
   }
 
   // Only surface the RDP IP column when at least one company actually has one.
@@ -388,10 +410,7 @@ export function CompaniesTable({
         <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            setPage(1)
-          }}
+          onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by name or company number…"
           className="pl-9"
         />
@@ -470,7 +489,7 @@ export function CompaniesTable({
             </tr>
           </thead>
           <tbody>
-            {pageItems.map((c) => {
+            {visibleItems.map((c) => {
               return (
                 <tr
                   key={c.id}
@@ -557,7 +576,7 @@ export function CompaniesTable({
                 </tr>
               )
             })}
-            {pageItems.length === 0 && (
+            {visibleItems.length === 0 && (
               <tr>
                 <td
                   colSpan={showRdp ? 11 : 10}
@@ -571,44 +590,20 @@ export function CompaniesTable({
         </table>
       </div>
 
-      {/* Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          Showing {showingFrom} to {showingTo} of {total}{" "}
-          {total === 1 ? "entry" : "entries"}
-        </p>
-        {pageCount > 1 && (
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={current <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </Button>
-            {Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
-              <Button
-                key={p}
-                variant={p === current ? "default" : "outline"}
-                size="icon"
-                className="size-8"
-                onClick={() => setPage(p)}
-              >
-                {p}
-              </Button>
-            ))}
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={current >= pageCount}
-              onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-            >
-              Next
-            </Button>
-          </div>
-        )}
-      </div>
+      {/* Footer — infinite scroll: a sentinel loads more as it nears the viewport */}
+      {hasMore && (
+        <div
+          ref={sentinelRef}
+          className="flex items-center justify-center py-4 text-xs text-muted-foreground"
+        >
+          <Loader2Icon className="mr-2 size-4 animate-spin" />
+          Loading more…
+        </div>
+      )}
+      <p className="text-center text-xs text-muted-foreground">
+        Showing {Math.min(visibleCount, total)} of {total}{" "}
+        {total === 1 ? "entry" : "entries"}
+      </p>
     </div>
   )
 }
