@@ -1,9 +1,17 @@
 "use client"
 
+import { useState } from "react"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Field, FieldLabel, FieldError } from "@/components/ui/field"
 
 const schema = z.object({
@@ -108,14 +116,22 @@ export function StepDirector({
               >
                 <Field data-invalid={!!fieldState.error}>
                   <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
-                  <Input
-                    id={field.name}
-                    type={field.type}
-                    placeholder={field.placeholder}
-                    value={controllerField.value as string}
-                    onChange={controllerField.onChange}
-                    aria-invalid={!!fieldState.error}
-                  />
+                  {field.name === "dateOfBirth" ? (
+                    <DobPicker
+                      value={(controllerField.value as string) ?? ""}
+                      onChange={controllerField.onChange}
+                      invalid={!!fieldState.error}
+                    />
+                  ) : (
+                    <Input
+                      id={field.name}
+                      type={field.type}
+                      placeholder={field.placeholder}
+                      value={controllerField.value as string}
+                      onChange={controllerField.onChange}
+                      aria-invalid={!!fieldState.error}
+                    />
+                  )}
                   {fieldState.error && (
                     <FieldError
                       errors={[{ message: fieldState.error.message }]}
@@ -128,5 +144,97 @@ export function StepDirector({
         ))}
       </div>
     </form>
+  )
+}
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+]
+
+const CURRENT_YEAR = new Date().getFullYear()
+const YEARS = Array.from({ length: CURRENT_YEAR - 1920 + 1 }, (_, i) =>
+  String(CURRENT_YEAR - i),
+)
+const pad = (n: number) => String(n).padStart(2, "0")
+const DAYS = Array.from({ length: 31 }, (_, i) => pad(i + 1))
+
+/**
+ * Date of birth as three dropdowns — Day / Month (short name) / Year — that
+ * compose into a "YYYY-MM-DD" string (empty until all three are chosen, so the
+ * required validation still fires).
+ */
+function DobPicker({
+  value,
+  onChange,
+  invalid,
+}: {
+  value: string
+  onChange: (v: string) => void
+  invalid?: boolean
+}) {
+  const parts = (value || "").split("-")
+  const [year, setYear] = useState(parts[0] ?? "")
+  const [month, setMonth] = useState(parts[1] ?? "")
+  const [day, setDay] = useState(parts[2] ?? "")
+
+  const update = (y: string, m: string, d: string) => {
+    setYear(y)
+    setMonth(m)
+    setDay(d)
+    onChange(y && m && d ? `${y}-${m}-${d}` : "")
+  }
+
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <Select value={day} onValueChange={(v) => update(year, month, v)}>
+        <SelectTrigger aria-invalid={invalid}>
+          <SelectValue placeholder="Day" />
+        </SelectTrigger>
+        <SelectContent>
+          {DAYS.map((d) => (
+            <SelectItem key={d} value={d}>
+              {Number(d)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select value={month} onValueChange={(v) => update(year, v, day)}>
+        <SelectTrigger aria-invalid={invalid}>
+          <SelectValue placeholder="Month" />
+        </SelectTrigger>
+        <SelectContent>
+          {MONTHS.map((label, i) => (
+            <SelectItem key={label} value={pad(i + 1)}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select value={year} onValueChange={(v) => update(v, month, day)}>
+        <SelectTrigger aria-invalid={invalid}>
+          <SelectValue placeholder="Year" />
+        </SelectTrigger>
+        <SelectContent>
+          {YEARS.map((y) => (
+            <SelectItem key={y} value={y}>
+              {y}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
 }
