@@ -785,3 +785,17 @@ model AdminTask {
   @@index([done])
   @@map("admin_task")
 }
+
+// An admin's "favorite" / pinned clients on the Clients list. Per-admin so each
+// admin keeps their own pins. Ids are stored plainly (no FK) to avoid touching
+// the Better Auth user model; orphan rows are harmless and filtered in the UI.
+model AdminFavoriteClient {
+  id        String   @id @default(cuid())
+  adminId   String   @map("admin_id")
+  clientId  String   @map("client_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([adminId, clientId])
+  @@index([adminId])
+  @@map("admin_favorite_client")
+}
