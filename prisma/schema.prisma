@@ -153,6 +153,8 @@ model Organization {
   website        String?
   packageId      String?
   serviceIds     String[]
+  // Optional note the client adds at checkout (special instructions).
+  formationNote  String?   @map("formation_note")
   companyId String?   @map("company_id")
   authCode       String?   @map("auth_code")
   // US LLC (manually imported existing company) details

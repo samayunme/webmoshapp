@@ -64,6 +64,7 @@ export type FormValues = {
   passportUrl: string
   bankStatementUrl: string
   director: z.infer<typeof directorSchema>
+  note?: string
 }
 
 type StepId =
@@ -955,7 +956,13 @@ export default function OnboardPage() {
                     />
                   )}
                   {currentStep === "review" && (
-                    <StepReview data={formData as FormValues} />
+                    <StepReview
+                      data={formData as FormValues}
+                      note={formData.note ?? ""}
+                      onNoteChange={(v) =>
+                        setFormData((prev) => ({ ...prev, note: v }))
+                      }
+                    />
                   )}
                 </div>
               </div>

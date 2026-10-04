@@ -58,6 +58,7 @@ const createCompanySchema = z.object({
   passportUrl: z.string().min(1),
   bankStatementUrl: z.string().min(1),
   director: directorInput,
+  note: z.string().optional(),
 })
 
 function slugify(text: string): string {
@@ -337,6 +338,7 @@ export const companiesRouter = router({
         passportUrl,
         bankStatementUrl,
         director,
+        note,
       } = input
 
       // WordPress services are billed as their own separate orders (with their
@@ -365,6 +367,7 @@ export const companiesRouter = router({
           website: website || null,
           packageId,
           serviceIds: bundledServiceIds,
+          formationNote: note?.trim() ? note.trim() : null,
         },
       })
 

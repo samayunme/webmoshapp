@@ -577,6 +577,24 @@ export default function FormationDetailPage({
         </div>
       </div>
 
+      {/* Client note */}
+      {org.formationNote && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">
+              <SectionHeading icon={FileTextIcon} tone="amber">
+                Client note
+              </SectionHeading>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="whitespace-pre-wrap text-sm text-foreground">
+              {org.formationNote}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Directors */}
       {org.directors.length > 0 && (
         <Card>

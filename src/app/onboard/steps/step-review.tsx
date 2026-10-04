@@ -2,16 +2,45 @@
 
 import type { FormValues } from "../page"
 import { trpc } from "@/lib/trpc/client"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { ExternalLinkIcon, CheckCircle2Icon } from "lucide-react"
 
 interface StepReviewProps {
   data: FormValues
+  note: string
+  onNoteChange: (v: string) => void
 }
 
-export function StepReview({ data }: StepReviewProps) {
+const DOB_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+]
+
+function formatDob(s?: string) {
+  if (!s) return "—"
+  const [y, m, d] = s.split("-")
+  if (!y || !m || !d) return s
+  return `${Number(d)} ${DOB_MONTHS[Number(m) - 1] ?? m} ${y}`
+}
+
+export function StepReview({ data, note, onNoteChange }: StepReviewProps) {
   const { data: allPackages } = trpc.packages.list.useQuery()
   const { data: allServices } = trpc.services.list.useQuery()
 
-  const selectedPackage = (allPackages ?? []).find((p) => p.id === data.packageId)
+  const selectedPackage = (allPackages ?? []).find(
+    (p) => p.id === data.packageId,
+  )
   const selectedServices = (allServices ?? []).filter((s) =>
     data.serviceIds?.includes(s.id),
   )
@@ -24,7 +53,8 @@ export function StepReview({ data }: StepReviewProps) {
   const servicesTotal = selectedServices.reduce((sum, s) => sum + s.price, 0)
   const grandTotal = packagePrice + servicesTotal
 
-  const sections = [
+  const director = data.director
+  const companyRows = [
     {
       title: "Country",
       value:
@@ -34,30 +64,27 @@ export function StepReview({ data }: StepReviewProps) {
             ? "United States"
             : "—",
     },
-    {
-      title: "Company Name",
-      value: data.companyName || "—",
-    },
+    { title: "Company Name", value: data.companyName || "—" },
     {
       title: "SIC Code",
       value: data.sicCode
         ? `${data.sicCode} — ${data.sicDescription || ""}`
         : "—",
     },
+    { title: "Website", value: data.website || "—" },
+  ]
+
+  const directorRows = [
     {
-      title: "Passport",
-      value: data.passportUrl ? "Uploaded" : "—",
-    },
-    {
-      title: "Bank Statement",
-      value: data.bankStatementUrl ? "Uploaded" : "—",
-    },
-    {
-      title: "Director",
-      value: data.director?.firstName
-        ? `${data.director.firstName} ${data.director.lastName}`
+      title: "Full Name",
+      value: director?.firstName
+        ? `${director.firstName} ${director.lastName}`
         : "—",
     },
+    { title: "Email", value: director?.email || "—" },
+    { title: "Phone", value: director?.phone || "—" },
+    { title: "Date of Birth", value: formatDob(director?.dateOfBirth) },
+    { title: "Residential Address", value: director?.address || "—" },
   ]
 
   return (
@@ -69,19 +96,25 @@ export function StepReview({ data }: StepReviewProps) {
         </p>
       </div>
 
-      <div className="divide-y divide-border rounded-xl border border-border">
-        {sections.map((s) => (
-          <div
-            key={s.title}
-            className="flex items-center justify-between px-5 py-3.5"
-          >
-            <span className="text-sm text-muted-foreground">{s.title}</span>
-            <span className="text-sm font-medium text-right max-w-[50%] truncate">
-              {s.value}
-            </span>
-          </div>
+      {/* Company details */}
+      <InfoCard title="Company details">
+        {companyRows.map((s) => (
+          <Row key={s.title} label={s.title} value={s.value} />
         ))}
-      </div>
+      </InfoCard>
+
+      {/* Director */}
+      <InfoCard title="Director">
+        {directorRows.map((s) => (
+          <Row key={s.title} label={s.title} value={s.value} />
+        ))}
+      </InfoCard>
+
+      {/* Documents */}
+      <InfoCard title="Documents">
+        <DocRow label="Passport" url={data.passportUrl} />
+        <DocRow label="Bank Statement" url={data.bankStatementUrl} />
+      </InfoCard>
 
       {/* Package summary */}
       <div className="rounded-xl border border-border">
@@ -91,7 +124,9 @@ export function StepReview({ data }: StepReviewProps) {
         {selectedPackage ? (
           <div className="flex items-center justify-between px-5 py-3.5">
             <div>
-              <span className="text-sm font-medium">{selectedPackage.title}</span>
+              <span className="text-sm font-medium">
+                {selectedPackage.title}
+              </span>
               {selectedPackage.description && (
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {selectedPackage.description}
@@ -103,7 +138,9 @@ export function StepReview({ data }: StepReviewProps) {
             </span>
           </div>
         ) : (
-          <div className="px-5 py-3.5 text-sm text-muted-foreground">None selected</div>
+          <div className="px-5 py-3.5 text-sm text-muted-foreground">
+            None selected
+          </div>
         )}
       </div>
 
@@ -184,6 +221,25 @@ export function StepReview({ data }: StepReviewProps) {
         <span className="text-xl font-bold">${grandTotal}</span>
       </div>
 
+      {/* Note to the team */}
+      <div className="rounded-xl border border-border p-5">
+        <Label htmlFor="formation-note" className="text-sm font-semibold">
+          Add a note{" "}
+          <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <p className="mb-2 mt-0.5 text-xs text-muted-foreground">
+          Anything we should know? Special instructions, preferred share
+          structure, etc.
+        </p>
+        <Textarea
+          id="formation-note"
+          value={note}
+          onChange={(e) => onNoteChange(e.target.value)}
+          placeholder="Write a note for our team…"
+          rows={4}
+        />
+      </div>
+
       <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 px-5 py-4">
         <p className="text-sm text-muted-foreground">
           By placing this order, you agree to our{" "}
@@ -191,6 +247,56 @@ export function StepReview({ data }: StepReviewProps) {
           and authorize us to file the company formation on your behalf.
         </p>
       </div>
+    </div>
+  )
+}
+
+function InfoCard({
+  title,
+  children,
+}: {
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-border">
+      <div className="border-b border-border bg-muted/30 px-5 py-3">
+        <h3 className="text-sm font-semibold">{title}</h3>
+      </div>
+      <div className="divide-y divide-border">{children}</div>
+    </div>
+  )
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start justify-between gap-4 px-5 py-3.5">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="max-w-[60%] text-right text-sm font-medium">
+        {value}
+      </span>
+    </div>
+  )
+}
+
+function DocRow({ label, url }: { label: string; url?: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-5 py-3.5">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      {url ? (
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-600 hover:underline dark:text-sky-400"
+        >
+          <CheckCircle2Icon className="size-4 text-emerald-500" />
+          Uploaded
+          <ExternalLinkIcon className="size-3.5" />
+        </a>
+      ) : (
+        <span className="text-sm font-medium text-muted-foreground">—</span>
+      )}
     </div>
   )
 }
