@@ -23,11 +23,16 @@ const schema = z.object({
 type Schema = z.infer<typeof schema>
 
 interface StepSicProps {
-  onNext: (data: { sicCode: string; sicDescription?: string; website?: string }) => void
+  onNext: (data: {
+    sicCode: string
+    sicDescription?: string
+    website?: string
+  }) => void
   country: string | undefined
   initialCode?: string
   initialDescription?: string
   initialWebsite?: string
+  formId?: string
 }
 
 export function StepSic({
@@ -36,6 +41,7 @@ export function StepSic({
   initialCode,
   initialDescription,
   initialWebsite,
+  formId = "step-form",
 }: StepSicProps) {
   const { control, handleSubmit, setValue } = useForm<Schema>({
     resolver: zodResolver(schema),
@@ -49,7 +55,7 @@ export function StepSic({
   const codes = country === "us" ? usSicCodes : ukSicCodes
 
   return (
-    <form id="step-form" onSubmit={handleSubmit(onNext)} className="space-y-6">
+    <form id={formId} onSubmit={handleSubmit(onNext)} className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold">Company SIC Code</h2>
         <p className="mt-1 text-sm text-muted-foreground">

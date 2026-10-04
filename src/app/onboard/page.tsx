@@ -23,6 +23,7 @@ import { StepPackage } from "./steps/step-package"
 import { StepServices } from "./steps/step-services"
 import { StepDocuments } from "./steps/step-documents"
 import { StepDirector } from "./steps/step-director"
+import { StepDetails } from "./steps/step-details"
 import { StepReview } from "./steps/step-review"
 import { UsCompanyImport } from "@/components/us-company-import"
 import {
@@ -65,7 +66,21 @@ export type FormValues = {
   director: z.infer<typeof directorSchema>
 }
 
-const steps = [
+type StepId =
+  | "country"
+  | "name"
+  | "sic"
+  | "documents"
+  | "director"
+  | "package"
+  | "details"
+  | "services"
+  | "review"
+
+type StepDef = { id: StepId; label: string }
+
+// US keeps the original step-by-step wizard.
+const US_STEPS: StepDef[] = [
   { id: "country", label: "Country" },
   { id: "name", label: "Company Name" },
   { id: "sic", label: "SIC Code" },
@@ -74,26 +89,19 @@ const steps = [
   { id: "package", label: "Package" },
   { id: "services", label: "Services" },
   { id: "review", label: "Review" },
-] as const
+]
 
-type StepId = (typeof steps)[number]["id"]
+// UK combines name / SIC / documents / director / package into one
+// "Company Details" step.
+const UK_STEPS: StepDef[] = [
+  { id: "country", label: "Country" },
+  { id: "details", label: "Company Details" },
+  { id: "services", label: "Services" },
+  { id: "review", label: "Review" },
+]
 
-const firstStep: StepId = steps[0].id
-const lastStep: StepId = steps[steps.length - 1].id
-
-function stepIndex(id: StepId): number {
-  return steps.findIndex((s) => s.id === id)
-}
-
-function nextStep(id: StepId): StepId | null {
-  const idx = stepIndex(id)
-  return idx < steps.length - 1 ? steps[idx + 1].id : null
-}
-
-function prevStep(id: StepId): StepId | null {
-  const idx = stepIndex(id)
-  return idx > 0 ? steps[idx - 1].id : null
-}
+const firstStep: StepId = "country"
+const lastStep: StepId = "review"
 
 export default function OnboardPage() {
   const router = useRouter()
@@ -159,10 +167,8 @@ export default function OnboardPage() {
   // A brand-new user has no companies yet, so no dashboard button is shown.
   const { data: existingCompanies } = trpc.companies.myCompanies.useQuery()
   const hasExistingCompanies = (existingCompanies?.length ?? 0) > 0
-  const { data: services, isLoading: servicesLoading } = trpc.services.list.useQuery(
-    undefined,
-    { enabled: mode === "personal" },
-  )
+  const { data: services, isLoading: servicesLoading } =
+    trpc.services.list.useQuery(undefined, { enabled: mode === "personal" })
 
   const checkoutPersonal = trpc.serviceOrders.checkoutPersonal.useMutation({
     onSuccess: (data) => {
@@ -210,10 +216,19 @@ export default function OnboardPage() {
     )
   }
 
-  const handleNext = useCallback((stepData: Partial<FormValues>) => {
-    setFormData((prev) => ({ ...prev, ...stepData }))
-    setCurrentStep((prev) => nextStep(prev) ?? prev)
-  }, [])
+  const handleNext = useCallback(
+    (stepData: Partial<FormValues>) => {
+      setFormData((prev) => ({ ...prev, ...stepData }))
+      // The country chosen this step (or previously) decides the step list.
+      const country = stepData.country ?? formData.country
+      const stepsNow = country === "uk" ? UK_STEPS : US_STEPS
+      setCurrentStep((cur) => {
+        const i = stepsNow.findIndex((s) => s.id === cur)
+        return i >= 0 && i < stepsNow.length - 1 ? stepsNow[i + 1].id : cur
+      })
+    },
+    [formData.country],
+  )
 
   const triggerNext = useCallback(() => {
     const form = document.getElementById("step-form") as HTMLFormElement | null
@@ -221,8 +236,15 @@ export default function OnboardPage() {
   }, [])
 
   const handleBack = useCallback(() => {
-    setCurrentStep((prev) => prevStep(prev) ?? prev)
-  }, [])
+    const stepsNow = formData.country === "uk" ? UK_STEPS : US_STEPS
+    setCurrentStep((cur) => {
+      const i = stepsNow.findIndex((s) => s.id === cur)
+      return i > 0 ? stepsNow[i - 1].id : cur
+    })
+  }, [formData.country])
+
+  // UK collapses five steps into one "Company Details" step; US keeps them all.
+  const activeSteps = formData.country === "uk" ? UK_STEPS : US_STEPS
 
   if (authPending) {
     return (
@@ -247,7 +269,13 @@ export default function OnboardPage() {
       {/* Header */}
       <header className="flex h-14 items-center border-b border-border px-6">
         <div className="mx-auto flex w-full max-w-7xl items-center gap-2">
-          <Image src="/logo.png" alt="Webmosh" width={32} height={32} className="size-8 object-contain" />
+          <Image
+            src="/logo.png"
+            alt="Webmosh"
+            width={32}
+            height={32}
+            className="size-8 object-contain"
+          />
           <span className="text-sm font-semibold tracking-wide">WEBMOSH</span>
           <div className="ml-auto flex items-center gap-2">
             {hasExistingCompanies && (
@@ -279,7 +307,9 @@ export default function OnboardPage() {
       <main className="flex flex-1 flex-col">
         {mode === "choice" && (
           <div className="mx-auto w-full max-w-5xl px-6 py-12">
-            <h1 className="text-2xl font-semibold text-foreground">Get started</h1>
+            <h1 className="text-2xl font-semibold text-foreground">
+              Get started
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               How would you like to begin?
             </p>
@@ -295,7 +325,9 @@ export default function OnboardPage() {
                     <PlusIcon className="size-5 text-sky-500" />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-foreground">Create a company</h3>
+                    <h3 className="font-semibold text-foreground">
+                      Create a company
+                    </h3>
                     <p className="mt-1 text-sm text-muted-foreground">
                       Form a new UK or US company from scratch.
                     </p>
@@ -313,7 +345,9 @@ export default function OnboardPage() {
                     <Building2Icon className="size-5 text-sky-500" />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-foreground">I already have a company</h3>
+                    <h3 className="font-semibold text-foreground">
+                      I already have a company
+                    </h3>
                     <p className="mt-1 text-sm text-muted-foreground">
                       Import an existing UK Ltd (Company ID & Auth Code) or US
                       LLC.
@@ -357,7 +391,9 @@ export default function OnboardPage() {
               <ArrowLeftIcon className="size-4" />
               Back
             </button>
-            <h1 className="text-2xl font-semibold text-foreground">Import your company</h1>
+            <h1 className="text-2xl font-semibold text-foreground">
+              Import your company
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Bring an existing company into Webmosh.
             </p>
@@ -552,9 +588,9 @@ export default function OnboardPage() {
                   Payment submitted
                 </h1>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  We&apos;ve received your transaction and will verify it shortly.
-                  You can head to your dashboard now — the invoice status will
-                  update once verified.
+                  We&apos;ve received your transaction and will verify it
+                  shortly. You can head to your dashboard now — the invoice
+                  status will update once verified.
                 </p>
                 <Button
                   className="mt-6"
@@ -604,7 +640,9 @@ export default function OnboardPage() {
               </div>
             ) : (
               (() => {
-                const wpServices = services.filter((s) => s.type === "wordpress")
+                const wpServices = services.filter(
+                  (s) => s.type === "wordpress",
+                )
                 const generalServices = services.filter(
                   (s) => s.type !== "wordpress",
                 )
@@ -772,8 +810,8 @@ export default function OnboardPage() {
             <div className="mt-8 flex items-center justify-between rounded-xl border border-border bg-muted/30 px-5 py-4">
               <div>
                 <p className="text-xs text-muted-foreground">
-                  {personalServiceIds.length}{" "}
-                  service{personalServiceIds.length === 1 ? "" : "s"} selected
+                  {personalServiceIds.length} service
+                  {personalServiceIds.length === 1 ? "" : "s"} selected
                 </p>
                 <p className="text-xl font-bold text-foreground">
                   $
@@ -808,158 +846,176 @@ export default function OnboardPage() {
         )}
 
         {mode === "create" && (
-        <>
-        <div className="w-full flex-1 px-6">
-          <div className="mx-auto w-full max-w-7xl py-8">
-            {/* Step indicators */}
-            <div className="mb-8 flex items-center gap-2">
-              {steps.map((s, i) => {
-                const currentIdx = stepIndex(currentStep)
-                return (
-                  <div key={s.id} className="flex items-center gap-2">
-                    <div
-                      className={`flex size-8 items-center justify-center rounded-full text-sm font-medium transition-colors ${
-                        i < currentIdx
-                          ? "bg-sky-500 text-white"
-                          : i === currentIdx
-                            ? "bg-sky-500/10 text-sky-500 border border-sky-500"
-                            : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {i < currentIdx ? <CheckIcon className="size-4" /> : i + 1}
-                    </div>
-                    <span
-                      className={`text-sm hidden sm:inline ${
-                        i === currentIdx
-                          ? "font-medium text-foreground"
-                          : "text-muted-foreground"
-                      }`}
-                    >
-                      {s.label}
-                    </span>
-                    {i < steps.length - 1 && (
-                      <div className="mx-2 w-px h-4 bg-border hidden sm:block" />
+          <>
+            <div className="w-full flex-1 px-6">
+              <div className="mx-auto w-full max-w-7xl py-8">
+                {/* Step indicators */}
+                <div className="mb-8 flex items-center gap-2">
+                  {activeSteps.map((s, i) => {
+                    const currentIdx = activeSteps.findIndex(
+                      (x) => x.id === currentStep,
+                    )
+                    return (
+                      <div key={s.id} className="flex items-center gap-2">
+                        <div
+                          className={`flex size-8 items-center justify-center rounded-full text-sm font-medium transition-colors ${
+                            i < currentIdx
+                              ? "bg-sky-500 text-white"
+                              : i === currentIdx
+                                ? "bg-sky-500/10 text-sky-500 border border-sky-500"
+                                : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {i < currentIdx ? (
+                            <CheckIcon className="size-4" />
+                          ) : (
+                            i + 1
+                          )}
+                        </div>
+                        <span
+                          className={`text-sm hidden sm:inline ${
+                            i === currentIdx
+                              ? "font-medium text-foreground"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          {s.label}
+                        </span>
+                        {i < activeSteps.length - 1 && (
+                          <div className="mx-2 w-px h-4 bg-border hidden sm:block" />
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {/* Step content */}
+                <div className="w-full">
+                  {currentStep === "country" && (
+                    <StepCountry
+                      onNext={handleNext}
+                      initialValue={formData.country}
+                    />
+                  )}
+                  {currentStep === "name" && (
+                    <StepName
+                      onNext={handleNext}
+                      country={formData.country}
+                      initialValue={formData.companyName}
+                      onReady={setNameReady}
+                    />
+                  )}
+                  {currentStep === "sic" && (
+                    <StepSic
+                      onNext={handleNext}
+                      country={formData.country}
+                      initialCode={formData.sicCode}
+                      initialDescription={formData.sicDescription}
+                      initialWebsite={formData.website}
+                    />
+                  )}
+                  {currentStep === "documents" && (
+                    <StepDocuments
+                      onNext={handleNext}
+                      passportUrl={formData.passportUrl}
+                      bankStatementUrl={formData.bankStatementUrl}
+                      setIsUploading={setIsUploading}
+                      onFilesReady={setDocumentsReady}
+                    />
+                  )}
+                  {currentStep === "director" && (
+                    <StepDirector
+                      onNext={handleNext}
+                      initialValues={formData.director}
+                    />
+                  )}
+                  {currentStep === "package" && (
+                    <StepPackage
+                      onNext={handleNext}
+                      country={formData.country}
+                      initialValue={formData.packageId}
+                    />
+                  )}
+                  {currentStep === "details" && (
+                    <StepDetails
+                      onNext={handleNext}
+                      country={formData.country}
+                      formData={formData}
+                      isUploading={isUploading}
+                      setIsUploading={setIsUploading}
+                    />
+                  )}
+                  {currentStep === "services" && (
+                    <StepServices
+                      onNext={handleNext}
+                      country={formData.country}
+                      companyName={formData.companyName}
+                      initialValue={formData.serviceIds}
+                      initialWordpress={formData.wordpressOrders}
+                    />
+                  )}
+                  {currentStep === "review" && (
+                    <StepReview data={formData as FormValues} />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Navigation — pinned to bottom */}
+            <div className="border-t border-border px-6">
+              <div className="mx-auto flex w-full max-w-7xl items-center justify-between py-4">
+                <Button
+                  variant="outline"
+                  onClick={handleBack}
+                  disabled={currentStep === firstStep}
+                >
+                  <ChevronLeftIcon className="mr-1 size-4" />
+                  Back
+                </Button>
+
+                {currentStep === "details" ? (
+                  // The combined UK step renders its own "Continue" button.
+                  <span />
+                ) : currentStep !== lastStep ? (
+                  <Button
+                    onClick={triggerNext}
+                    disabled={
+                      isUploading ||
+                      (currentStep === "name" && !nameReady) ||
+                      (currentStep === "documents" && !documentsReady)
+                    }
+                  >
+                    {isUploading ? (
+                      <>
+                        <Loader2Icon className="mr-1 size-4 animate-spin" />
+                        Uploading...
+                      </>
+                    ) : (
+                      <>
+                        Next
+                        <ChevronRightIcon className="ml-1 size-4" />
+                      </>
                     )}
-                  </div>
-                )
-              })}
-            </div>
-
-            {/* Step content */}
-            <div className="w-full">
-              {currentStep === "country" && (
-                <StepCountry
-                  onNext={handleNext}
-                  initialValue={formData.country}
-                />
-              )}
-              {currentStep === "name" && (
-                <StepName
-                  onNext={handleNext}
-                  country={formData.country}
-                  initialValue={formData.companyName}
-                  onReady={setNameReady}
-                />
-              )}
-              {currentStep === "sic" && (
-                <StepSic
-                  onNext={handleNext}
-                  country={formData.country}
-                  initialCode={formData.sicCode}
-                  initialDescription={formData.sicDescription}
-                  initialWebsite={formData.website}
-                />
-              )}
-              {currentStep === "documents" && (
-                <StepDocuments
-                  onNext={handleNext}
-                  passportUrl={formData.passportUrl}
-                  bankStatementUrl={formData.bankStatementUrl}
-                  setIsUploading={setIsUploading}
-                  onFilesReady={setDocumentsReady}
-                />
-              )}
-              {currentStep === "director" && (
-                <StepDirector
-                  onNext={handleNext}
-                  initialValues={formData.director}
-                />
-              )}
-              {currentStep === "package" && (
-                <StepPackage
-                  onNext={handleNext}
-                  country={formData.country}
-                  initialValue={formData.packageId}
-                />
-              )}
-              {currentStep === "services" && (
-                <StepServices
-                  onNext={handleNext}
-                  country={formData.country}
-                  companyName={formData.companyName}
-                  initialValue={formData.serviceIds}
-                  initialWordpress={formData.wordpressOrders}
-                />
-              )}
-              {currentStep === "review" && (
-                <StepReview data={formData as FormValues} />
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Navigation — pinned to bottom */}
-        <div className="border-t border-border px-6">
-          <div className="mx-auto flex w-full max-w-7xl items-center justify-between py-4">
-            <Button
-              variant="outline"
-              onClick={handleBack}
-              disabled={currentStep === firstStep}
-            >
-              <ChevronLeftIcon className="mr-1 size-4" />
-              Back
-            </Button>
-
-            {currentStep !== lastStep ? (
-              <Button
-                onClick={triggerNext}
-                disabled={
-                  isUploading ||
-                  (currentStep === "name" && !nameReady) ||
-                  (currentStep === "documents" && !documentsReady)
-                }
-              >
-                {isUploading ? (
-                  <>
-                    <Loader2Icon className="mr-1 size-4 animate-spin" />
-                    Uploading...
-                  </>
+                  </Button>
                 ) : (
-                  <>
-                    Next
-                    <ChevronRightIcon className="ml-1 size-4" />
-                  </>
+                  <Button
+                    className="bg-sky-500 hover:bg-sky-600 text-white"
+                    onClick={() => createCompany.mutate(formData as FormValues)}
+                    disabled={createCompany.isPending}
+                  >
+                    {createCompany.isPending ? (
+                      <>
+                        <Loader2Icon className="mr-1 size-4 animate-spin" />
+                        Submitting...
+                      </>
+                    ) : (
+                      "Place Order"
+                    )}
+                  </Button>
                 )}
-              </Button>
-            ) : (
-              <Button
-                className="bg-sky-500 hover:bg-sky-600 text-white"
-                onClick={() => createCompany.mutate(formData as FormValues)}
-                disabled={createCompany.isPending}
-              >
-                {createCompany.isPending ? (
-                  <>
-                    <Loader2Icon className="mr-1 size-4 animate-spin" />
-                    Submitting...
-                  </>
-                ) : (
-                  "Place Order"
-                )}
-              </Button>
-            )}
-          </div>
-        </div>
-        </>
+              </div>
+            </div>
+          </>
         )}
       </main>
 

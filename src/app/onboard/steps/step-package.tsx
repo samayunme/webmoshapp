@@ -8,9 +8,15 @@ interface StepPackageProps {
   country: "us" | "uk" | undefined
   onNext: (data: { packageId: string }) => void
   initialValue?: string
+  formId?: string
 }
 
-export function StepPackage({ country, onNext, initialValue }: StepPackageProps) {
+export function StepPackage({
+  country,
+  onNext,
+  initialValue,
+  formId = "step-form",
+}: StepPackageProps) {
   const [selectedId, setSelectedId] = useState(initialValue ?? "")
 
   const { data: packages, isLoading } = trpc.packages.list.useQuery()
@@ -59,7 +65,7 @@ export function StepPackage({ country, onNext, initialValue }: StepPackageProps)
   }
 
   return (
-    <form id="step-form" onSubmit={handleSubmit} className="space-y-6">
+    <form id={formId} onSubmit={handleSubmit} className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold">Select Package</h2>
         <p className="mt-1 text-sm text-muted-foreground">

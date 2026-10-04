@@ -20,6 +20,7 @@ type Schema = z.infer<typeof schema>
 interface StepDirectorProps {
   onNext: (data: { director: Schema }) => void
   initialValues?: Schema
+  formId?: string
 }
 
 const fields = [
@@ -61,7 +62,11 @@ const fields = [
   },
 ] as const
 
-export function StepDirector({ onNext, initialValues }: StepDirectorProps) {
+export function StepDirector({
+  onNext,
+  initialValues,
+  formId = "step-form",
+}: StepDirectorProps) {
   const { control, handleSubmit } = useForm<Schema>({
     resolver: zodResolver(schema),
     defaultValues: initialValues || {
@@ -79,11 +84,7 @@ export function StepDirector({ onNext, initialValues }: StepDirectorProps) {
   }
 
   return (
-    <form
-      id="step-form"
-      onSubmit={handleSubmit(onSubmit)}
-      className="space-y-6"
-    >
+    <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold">Add Director</h2>
         <p className="mt-1 text-sm text-muted-foreground">

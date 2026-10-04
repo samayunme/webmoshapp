@@ -28,6 +28,7 @@ interface StepDocumentsProps {
   bankStatementUrl?: string
   setIsUploading?: (v: boolean) => void
   onFilesReady?: (v: boolean) => void
+  formId?: string
 }
 
 const docConfig: Record<
@@ -52,6 +53,7 @@ export function StepDocuments({
   bankStatementUrl: initialBankStatementUrl,
   setIsUploading,
   onFilesReady,
+  formId = "step-form",
 }: StepDocumentsProps) {
   const [selectedPassport, setSelectedPassport] = useState<File | null>(null)
   const [selectedBankStatement, setSelectedBankStatement] =
@@ -124,11 +126,7 @@ export function StepDocuments({
   }
 
   return (
-    <form
-      id="step-form"
-      onSubmit={handleSubmit(onSubmit)}
-      className="space-y-6"
-    >
+    <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold">Upload Documents</h2>
         <p className="mt-1 text-sm text-muted-foreground">

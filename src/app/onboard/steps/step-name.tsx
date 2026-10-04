@@ -38,6 +38,7 @@ interface StepNameProps {
   country: string | undefined
   initialValue?: string
   onReady?: (v: boolean) => void
+  formId?: string
 }
 
 export function StepName({
@@ -45,6 +46,7 @@ export function StepName({
   country,
   initialValue,
   onReady,
+  formId = "step-form",
 }: StepNameProps) {
   const [nameSuffix, setNameSuffix] = useState("LTD")
   const [nameAvailable, setNameAvailable] = useState<boolean | null>(null)
@@ -101,11 +103,7 @@ export function StepName({
   const placeholder = isUk ? "e.g. Acme" : "e.g. Acme LLC"
 
   return (
-    <form
-      id="step-form"
-      onSubmit={handleSubmit(onSubmit)}
-      className="space-y-6"
-    >
+    <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold">Company Name</h2>
         <p className="mt-1 text-sm text-muted-foreground">
