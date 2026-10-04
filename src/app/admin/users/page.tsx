@@ -125,21 +125,164 @@ export default function AdminUsersPage() {
     }
   }
 
-  // Filter by name/email, then float favorites to the top (stable within group).
-  const visibleUsers = useMemo(() => {
-    const list = users ?? []
-    const q = search.trim().toLowerCase()
-    const filtered = q
-      ? list.filter(
-          (u) =>
-            (u.name ?? "").toLowerCase().includes(q) ||
-            (u.email ?? "").toLowerCase().includes(q),
-        )
-      : list
-    return [...filtered].sort(
-      (a, b) => (favorites.has(a.id) ? 0 : 1) - (favorites.has(b.id) ? 0 : 1),
+  // Split clients into favorites (shown in their own table on top) and the
+  // rest, both filtered by the search box.
+  const q = search.trim().toLowerCase()
+  const matchesSearch = (u: { name?: string | null; email?: string | null }) =>
+    !q ||
+    (u.name ?? "").toLowerCase().includes(q) ||
+    (u.email ?? "").toLowerCase().includes(q)
+  const favoriteUsers = useMemo(
+    () => (users ?? []).filter((u) => favorites.has(u.id) && matchesSearch(u)),
+    [users, favorites, q],
+  )
+  const otherUsers = useMemo(
+    () => (users ?? []).filter((u) => !favorites.has(u.id) && matchesSearch(u)),
+    [users, favorites, q],
+  )
+
+  type ClientRow = NonNullable<typeof users>[number]
+
+  const renderRow = (u: ClientRow) => {
+    const role = (u.role as string) ?? "user"
+    const isSelf = u.id === session?.user?.id
+    const isFav = favorites.has(u.id)
+    return (
+      <TableRow
+        key={u.id}
+        className="cursor-pointer"
+        onClick={() => router.push(`/admin/users/${u.id}`)}
+      >
+        <TableCell className="font-medium">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              title={isFav ? "Remove from favorites" : "Add to favorites"}
+              aria-label={isFav ? "Unfavorite" : "Favorite"}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleFavorite.mutate({ clientId: u.id })
+              }}
+              className={`shrink-0 transition-colors ${
+                isFav
+                  ? "text-amber-400"
+                  : "text-muted-foreground/30 hover:text-amber-400"
+              }`}
+            >
+              <StarIcon className={`size-4 ${isFav ? "fill-amber-400" : ""}`} />
+            </button>
+            <span>
+              {u.name || "—"}
+              {isSelf && (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  (You)
+                </span>
+              )}
+              {u.banned && (
+                <Badge variant="destructive" className="ml-2">
+                  Suspended
+                </Badge>
+              )}
+            </span>
+          </div>
+        </TableCell>
+        <TableCell className="text-muted-foreground">{u.email}</TableCell>
+        <TableCell className="text-xs text-muted-foreground">
+          {new Date(u.createdAt).toLocaleDateString()}
+        </TableCell>
+        <TableCell onClick={(e) => e.stopPropagation()}>
+          <div className="flex justify-end">
+            {isSelf ? (
+              <Badge variant={role === "admin" ? "default" : "outline"}>
+                {role}
+              </Badge>
+            ) : (
+              <MultiSelect
+                single
+                values={[role]}
+                onValuesChange={(vals) => {
+                  const next = vals[0]
+                  if (next && next !== role) {
+                    handleRoleChange(
+                      u.id,
+                      next as "user" | "admin" | "freelancer",
+                      role,
+                    )
+                  }
+                }}
+              >
+                <MultiSelectTrigger
+                  className="h-8 w-36"
+                  disabled={savingId === u.id}
+                >
+                  <MultiSelectValue />
+                </MultiSelectTrigger>
+                <MultiSelectContent>
+                  <MultiSelectItem value="user">User</MultiSelectItem>
+                  <MultiSelectItem value="freelancer">
+                    Freelancer
+                  </MultiSelectItem>
+                  <MultiSelectItem value="admin">Admin</MultiSelectItem>
+                </MultiSelectContent>
+              </MultiSelect>
+            )}
+          </div>
+        </TableCell>
+        <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+          <div className="flex justify-end gap-2">
+            {!isSelf && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleImpersonate(u.id, u.role)}
+                disabled={impersonatingId === u.id}
+              >
+                <LogInIcon className="size-3.5" />
+                {impersonatingId === u.id ? "…" : "Impersonate"}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push(`/admin/users/${u.id}`)}
+            >
+              View
+              <ArrowRightIcon className="size-3.5" />
+            </Button>
+          </div>
+        </TableCell>
+      </TableRow>
     )
-  }, [users, search, favorites])
+  }
+
+  const renderTable = (rows: ClientRow[], emptyText: string) => (
+    <div className="rounded-lg border border-border">
+      <Table>
+        <TableHeader className="bg-muted/50">
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Email</TableHead>
+            <TableHead>Joined</TableHead>
+            <TableHead className="w-44 text-right">Role</TableHead>
+            <TableHead className="w-56 text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map(renderRow)}
+          {rows.length === 0 && (
+            <TableRow>
+              <TableCell
+                colSpan={5}
+                className="py-10 text-center text-sm text-muted-foreground"
+              >
+                {emptyText}
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  )
 
   if (isLoading) {
     return (
@@ -174,158 +317,25 @@ export default function AdminUsersPage() {
               className="pl-9"
             />
           </div>
-          <div className="rounded-lg border border-border">
-            <Table>
-              <TableHeader className="bg-muted/50">
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead className="w-44 text-right">Role</TableHead>
-                  <TableHead className="w-56 text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleUsers.map((u) => {
-                  const role = (u.role as string) ?? "user"
-                  const isSelf = u.id === session?.user?.id
-                  const isFav = favorites.has(u.id)
-                  return (
-                    <TableRow
-                      key={u.id}
-                      className="cursor-pointer"
-                      onClick={() => router.push(`/admin/users/${u.id}`)}
-                    >
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2.5">
-                          <button
-                            type="button"
-                            title={
-                              isFav
-                                ? "Remove from favorites"
-                                : "Add to favorites"
-                            }
-                            aria-label={isFav ? "Unfavorite" : "Favorite"}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              toggleFavorite.mutate({ clientId: u.id })
-                            }}
-                            className={`shrink-0 transition-colors ${
-                              isFav
-                                ? "text-amber-400"
-                                : "text-muted-foreground/30 hover:text-amber-400"
-                            }`}
-                          >
-                            <StarIcon
-                              className={`size-4 ${isFav ? "fill-amber-400" : ""}`}
-                            />
-                          </button>
-                          <span>
-                            {u.name || "—"}
-                            {isSelf && (
-                              <span className="ml-2 text-xs text-muted-foreground">
-                                (You)
-                              </span>
-                            )}
-                            {u.banned && (
-                              <Badge variant="destructive" className="ml-2">
-                                Suspended
-                              </Badge>
-                            )}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {u.email}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {new Date(u.createdAt).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <div className="flex justify-end">
-                          {isSelf ? (
-                            <Badge
-                              variant={role === "admin" ? "default" : "outline"}
-                            >
-                              {role}
-                            </Badge>
-                          ) : (
-                            <MultiSelect
-                              single
-                              values={[role]}
-                              onValuesChange={(vals) => {
-                                const next = vals[0]
-                                if (next && next !== role) {
-                                  handleRoleChange(
-                                    u.id,
-                                    next as "user" | "admin" | "freelancer",
-                                    role,
-                                  )
-                                }
-                              }}
-                            >
-                              <MultiSelectTrigger
-                                className="h-8 w-36"
-                                disabled={savingId === u.id}
-                              >
-                                <MultiSelectValue />
-                              </MultiSelectTrigger>
-                              <MultiSelectContent>
-                                <MultiSelectItem value="user">
-                                  User
-                                </MultiSelectItem>
-                                <MultiSelectItem value="freelancer">
-                                  Freelancer
-                                </MultiSelectItem>
-                                <MultiSelectItem value="admin">
-                                  Admin
-                                </MultiSelectItem>
-                              </MultiSelectContent>
-                            </MultiSelect>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell
-                        className="text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="flex justify-end gap-2">
-                          {!isSelf && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleImpersonate(u.id, u.role)}
-                              disabled={impersonatingId === u.id}
-                            >
-                              <LogInIcon className="size-3.5" />
-                              {impersonatingId === u.id ? "…" : "Impersonate"}
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => router.push(`/admin/users/${u.id}`)}
-                          >
-                            View
-                            <ArrowRightIcon className="size-3.5" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-                {visibleUsers.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="py-10 text-center text-sm text-muted-foreground"
-                    >
-                      No clients match &ldquo;{search}&rdquo;.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+
+          {/* Favorites — their own table above the full client list */}
+          {favoriteUsers.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <StarIcon className="size-4 fill-amber-400 text-amber-400" />
+                Favorites
+              </h2>
+              {renderTable(favoriteUsers, `No favorites match “${search}”.`)}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            {favoriteUsers.length > 0 && (
+              <h2 className="text-sm font-semibold text-foreground">
+                All clients
+              </h2>
+            )}
+            {renderTable(otherUsers, `No clients match “${search}”.`)}
           </div>
         </>
       )}
