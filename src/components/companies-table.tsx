@@ -222,6 +222,7 @@ export function CompaniesTable({
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc")
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -357,7 +358,8 @@ export function CompaniesTable({
           setVisibleCount((n) => n + BATCH_SIZE)
         }
       },
-      { rootMargin: "300px" },
+      // The list scrolls inside its own panel, so observe within it.
+      { root: scrollRef.current, rootMargin: "300px" },
     )
     io.observe(el)
     return () => io.disconnect()
@@ -417,10 +419,13 @@ export function CompaniesTable({
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-2xl border border-border">
+      <div
+        ref={scrollRef}
+        className="max-h-[70vh] overflow-auto rounded-2xl border border-border"
+      >
         <table className="w-full min-w-[1300px] text-sm">
-          <thead>
-            <tr className="border-b border-border bg-muted/40 text-left">
+          <thead className="sticky top-0 z-10">
+            <tr className="border-b border-border bg-muted text-left shadow-sm">
               <SortHeader
                 label="Company Name"
                 active={sortKey === "name"}
@@ -482,7 +487,7 @@ export function CompaniesTable({
                 onClick={() => toggleSort("wise")}
               />
               {showRdp && (
-                <th className="px-4 py-3 font-semibold text-muted-foreground">
+                <th className="bg-muted px-4 py-3 font-semibold text-muted-foreground">
                   <span className="whitespace-nowrap">RDP IP</span>
                 </th>
               )}
@@ -588,18 +593,19 @@ export function CompaniesTable({
             )}
           </tbody>
         </table>
+
+        {/* Infinite scroll: a sentinel inside the scroll panel loads more */}
+        {hasMore && (
+          <div
+            ref={sentinelRef}
+            className="flex items-center justify-center py-4 text-xs text-muted-foreground"
+          >
+            <Loader2Icon className="mr-2 size-4 animate-spin" />
+            Loading more…
+          </div>
+        )}
       </div>
 
-      {/* Footer — infinite scroll: a sentinel loads more as it nears the viewport */}
-      {hasMore && (
-        <div
-          ref={sentinelRef}
-          className="flex items-center justify-center py-4 text-xs text-muted-foreground"
-        >
-          <Loader2Icon className="mr-2 size-4 animate-spin" />
-          Loading more…
-        </div>
-      )}
       <p className="text-center text-xs text-muted-foreground">
         Showing {Math.min(visibleCount, total)} of {total}{" "}
         {total === 1 ? "entry" : "entries"}
@@ -785,7 +791,7 @@ function SortHeader({
   onClick: () => void
 }) {
   return (
-    <th className="px-4 py-3 font-semibold text-muted-foreground">
+    <th className="bg-muted px-4 py-3 font-semibold text-muted-foreground">
       <button
         type="button"
         onClick={onClick}
