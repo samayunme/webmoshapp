@@ -290,6 +290,9 @@ export default function DashboardServicesPage() {
           serviceTitle={wpTarget.title}
           servicePrice={wpTarget.price}
           loading={purchase.isPending}
+          company={
+            overview?.name ? { id: companyId, name: overview.name } : undefined
+          }
           onSubmit={submitWordpress}
         />
       )}

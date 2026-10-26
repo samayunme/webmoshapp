@@ -109,6 +109,7 @@ export function WordpressCheckoutDialog({
   servicePrice,
   loading,
   companies,
+  company,
   defaultCompanyName,
   confirmLabel,
   onSubmit,
@@ -119,13 +120,18 @@ export function WordpressCheckoutDialog({
   servicePrice: number
   loading: boolean
   companies?: { id: string; name: string }[]
+  /** The fixed company this order is for (ordering from a company's own page):
+   * pre-selects it and prefills its name + director contact, no picker. */
+  company?: { id: string; name: string }
   /** Prefill the contact company name (e.g. the company being formed). */
   defaultCompanyName?: string
   /** Override the confirm button label (e.g. "Save details" during onboarding). */
   confirmLabel?: string
   onSubmit: (payload: WordpressPurchasePayload) => void
 }) {
-  const { data: themes } = trpc.themes.list.useQuery(undefined, { enabled: open })
+  const { data: themes } = trpc.themes.list.useQuery(undefined, {
+    enabled: open,
+  })
 
   const [mode, setMode] = useState<"demo" | "custom">("demo")
   const [themeId, setThemeId] = useState<string | null>(null)
@@ -159,6 +165,12 @@ export function WordpressCheckoutDialog({
     { enabled: open && !!organizationId },
   )
 
+  // When the order is tied to a specific company, pre-select it so the
+  // director-contact prefill below runs for it.
+  useEffect(() => {
+    if (open && company) setOrganizationId(company.id)
+  }, [open, company])
+
   // Prefill from user's profile when the dialog opens.
   useEffect(() => {
     if (!open || !profile) return
@@ -170,19 +182,26 @@ export function WordpressCheckoutDialog({
     }))
   }, [open, profile])
 
-  // Prefill company name from the chosen organization.
+  // Prefill company name from the fixed company or the chosen organization.
   useEffect(() => {
-    if (!organizationId || !companies) {
-      if (!contactTouched.company) {
-        setContact((prev) => ({ ...prev, company: defaultCompanyName ?? "" }))
-      }
+    if (contactTouched.company) return
+    if (company) {
+      setContact((prev) => ({ ...prev, company: company.name }))
       return
     }
-    const org = companies.find((c) => c.id === organizationId)
-    if (org && !contactTouched.company) {
-      setContact((prev) => ({ ...prev, company: org.name }))
+    if (organizationId && companies) {
+      const org = companies.find((c) => c.id === organizationId)
+      if (org) setContact((prev) => ({ ...prev, company: org.name }))
+      return
     }
-  }, [organizationId, companies, contactTouched.company, defaultCompanyName])
+    setContact((prev) => ({ ...prev, company: defaultCompanyName ?? "" }))
+  }, [
+    company,
+    organizationId,
+    companies,
+    contactTouched.company,
+    defaultCompanyName,
+  ])
 
   // When a company is selected, pull the director's contact into the form.
   useEffect(() => {
@@ -252,8 +271,7 @@ export function WordpressCheckoutDialog({
       wordpress: {
         mode,
         themeId: mode === "demo" ? themeId! : undefined,
-        customDesignUrl:
-          mode === "custom" ? customDesignUrl.trim() : undefined,
+        customDesignUrl: mode === "custom" ? customDesignUrl.trim() : undefined,
         credentials: creds,
         contact: {
           company: contact.company.trim(),
@@ -273,7 +291,9 @@ export function WordpressCheckoutDialog({
     }))
   }
 
-  const visibleThemes = showAllThemes ? themes ?? [] : (themes ?? []).slice(0, 4)
+  const visibleThemes = showAllThemes
+    ? (themes ?? [])
+    : (themes ?? []).slice(0, 4)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -558,7 +578,9 @@ export function WordpressCheckoutDialog({
                       <Input
                         type="email"
                         value={contact.email}
-                        onChange={(e) => updateContact({ email: e.target.value })}
+                        onChange={(e) =>
+                          updateContact({ email: e.target.value })
+                        }
                         placeholder="you@example.com"
                       />
                     </FieldContent>
@@ -568,7 +590,9 @@ export function WordpressCheckoutDialog({
                     <FieldContent>
                       <Input
                         value={contact.phone}
-                        onChange={(e) => updateContact({ phone: e.target.value })}
+                        onChange={(e) =>
+                          updateContact({ phone: e.target.value })
+                        }
                         placeholder="+1 555 555 5555"
                       />
                     </FieldContent>
@@ -593,8 +617,8 @@ export function WordpressCheckoutDialog({
                 <div>
                   <p className="text-sm font-semibold">Hosting access</p>
                   <p className="text-xs text-muted-foreground">
-                    Provide either cPanel or WP-admin credentials so our team can
-                    deploy your site.
+                    Provide either cPanel or WP-admin credentials so our team
+                    can deploy your site.
                   </p>
                 </div>
 
@@ -694,10 +718,10 @@ export function WordpressCheckoutDialog({
             {loading
               ? "Processing…"
               : confirmLabel
-              ? confirmLabel
-              : mode === "demo"
-              ? `Purchase — $${servicePrice}`
-              : "Submit for quote"}
+                ? confirmLabel
+                : mode === "demo"
+                  ? `Purchase — $${servicePrice}`
+                  : "Submit for quote"}
           </Button>
         </DialogFooter>
       </DialogContent>
