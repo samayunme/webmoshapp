@@ -204,13 +204,21 @@ export function WordpressCheckoutDialog({
   ])
 
   // When a company is selected, pull the director's contact into the form.
+  // Only override with values the director actually has, so a company without
+  // a director record doesn't blank out the profile-prefilled details.
   useEffect(() => {
     if (!organizationId || !director) return
     setContact((prev) => ({
       ...prev,
-      ...(contactTouched.email ? {} : { email: director.email }),
-      ...(contactTouched.phone ? {} : { phone: director.phone }),
-      ...(contactTouched.address ? {} : { address: director.address }),
+      ...(contactTouched.email || !director.email
+        ? {}
+        : { email: director.email }),
+      ...(contactTouched.phone || !director.phone
+        ? {}
+        : { phone: director.phone }),
+      ...(contactTouched.address || !director.address
+        ? {}
+        : { address: director.address }),
     }))
   }, [
     organizationId,
