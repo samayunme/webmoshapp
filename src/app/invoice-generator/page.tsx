@@ -26,6 +26,7 @@ import {
   uid,
 } from "@/lib/invoice"
 import { downloadInvoicePdf } from "@/lib/invoice-generator-pdf"
+import { InvoiceDatePicker } from "@/components/invoice-date-picker"
 
 const STORAGE_KEY = "webmosh-invoice-generator"
 
@@ -266,7 +267,7 @@ export default function InvoiceGeneratorPage() {
                 onLabelChange={(v) => setLabel("date", v)}
                 value={data.date}
                 onChange={(v) => set({ date: v })}
-                type="date"
+                kind="calendar"
               />
               <MetaRow
                 label={data.labels.paymentTerms}
@@ -280,7 +281,7 @@ export default function InvoiceGeneratorPage() {
                 onLabelChange={(v) => setLabel("dueDate", v)}
                 value={data.dueDate}
                 onChange={(v) => set({ dueDate: v })}
-                type="date"
+                kind="calendar"
               />
               <MetaRow
                 label={data.labels.poNumber}
@@ -594,6 +595,7 @@ function MetaRow({
   value,
   onChange,
   type = "text",
+  kind = "text",
   placeholder,
 }: {
   label: string
@@ -601,6 +603,7 @@ function MetaRow({
   value: string
   onChange: (v: string) => void
   type?: string
+  kind?: "text" | "calendar"
   placeholder?: string
 }) {
   return (
@@ -610,13 +613,22 @@ function MetaRow({
         onChange={(e) => onLabelChange(e.target.value)}
         className="min-w-0 flex-1 rounded bg-transparent text-sm font-medium text-slate-600 outline-none hover:bg-slate-50 focus:bg-slate-50 focus:text-slate-900"
       />
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="h-9 w-48 shrink-0 rounded-lg border border-slate-200 bg-transparent px-3 text-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5"
-      />
+      {kind === "calendar" ? (
+        <InvoiceDatePicker
+          value={value}
+          onChange={onChange}
+          placeholder="Select date"
+          className="w-48 shrink-0"
+        />
+      ) : (
+        <input
+          type={type}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="h-9 w-48 shrink-0 rounded-lg border border-slate-200 bg-transparent px-3 text-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5"
+        />
+      )}
     </div>
   )
 }

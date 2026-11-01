@@ -155,3 +155,25 @@ export function emptyInvoice(): InvoiceData {
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10)
 }
+
+const MONTHS_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+]
+
+// Render an ISO date (yyyy-mm-dd) as "Nov 1, 2026"; leave any other string as-is.
+export function formatMaybeDate(s: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "")
+  if (!m) return s
+  return `${MONTHS_SHORT[Number(m[2]) - 1] ?? m[2]} ${Number(m[3])}, ${m[1]}`
+}
