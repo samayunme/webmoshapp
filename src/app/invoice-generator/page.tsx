@@ -36,7 +36,9 @@ const DEFAULT_KEY = "webmosh-invoice-default"
 
 export default function InvoiceGeneratorPage() {
   const [data, setData] = useState<InvoiceData>(emptyInvoice)
-  const [downloading, setDownloading] = useState(false)
+  const [downloadState, setDownloadState] = useState<
+    "idle" | "working" | "done"
+  >("idle")
   const [defaultState, setDefaultState] = useState<"idle" | "saving" | "saved">(
     "idle",
   )
@@ -153,15 +155,16 @@ export default function InvoiceGeneratorPage() {
   }
 
   const download = async () => {
-    setDownloading(true)
+    setDownloadState("working")
     try {
       await downloadInvoicePdf(data)
-      toast.success("Invoice downloaded")
+      setDownloadState("done")
+      toast.success("Invoice PDF downloaded")
+      setTimeout(() => setDownloadState("idle"), 2200)
     } catch (e) {
       console.error(e)
+      setDownloadState("idle")
       toast.error("Could not generate the PDF")
-    } finally {
-      setDownloading(false)
     }
   }
 
@@ -572,16 +575,26 @@ export default function InvoiceGeneratorPage() {
             <button
               type="button"
               onClick={download}
-              disabled={downloading}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
+              disabled={downloadState === "working"}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-80"
               style={{ backgroundColor: accent }}
             >
-              {downloading ? (
-                <Loader2Icon className="size-4 animate-spin" />
+              {downloadState === "working" ? (
+                <>
+                  <Loader2Icon className="size-4 animate-spin" />
+                  Generating…
+                </>
+              ) : downloadState === "done" ? (
+                <>
+                  <CheckIcon className="size-4" />
+                  Downloaded
+                </>
               ) : (
-                <DownloadIcon className="size-4" />
+                <>
+                  <DownloadIcon className="size-4" />
+                  Download PDF
+                </>
               )}
-              Download PDF
             </button>
             <button
               type="button"
