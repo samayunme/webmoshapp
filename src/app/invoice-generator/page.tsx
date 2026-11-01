@@ -108,7 +108,7 @@ export default function InvoiceGeneratorPage() {
   const fmt = (n: number) => formatMoney(n, data.currency)
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-slate-100 to-slate-200/60 text-slate-900">
+    <div className="invoice-surface min-h-dvh bg-gradient-to-b from-slate-100 to-slate-200/60 text-slate-900">
       {/* Toolbar */}
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -211,7 +211,7 @@ export default function InvoiceGeneratorPage() {
                 className="w-full bg-transparent text-right text-4xl font-extrabold uppercase tracking-tight text-slate-900 outline-none placeholder:text-slate-300 sm:w-64"
                 placeholder="INVOICE"
               />
-              <div className="mt-3 flex items-center justify-end gap-1 rounded-lg border border-slate-200 px-3 py-1.5">
+              <div className="inv-group mt-3 flex items-center justify-end gap-1 rounded-lg border border-slate-200 px-3 py-1.5">
                 <span className="text-slate-400">#</span>
                 <input
                   value={data.number}
@@ -327,7 +327,7 @@ export default function InvoiceGeneratorPage() {
                       }
                       className="w-full rounded-md bg-transparent px-2 py-1.5 text-right outline-none hover:bg-slate-50 focus:bg-slate-50 focus:ring-1 focus:ring-slate-300"
                     />
-                    <div className="flex items-center rounded-md hover:bg-slate-50 focus-within:bg-slate-50 focus-within:ring-1 focus-within:ring-slate-300">
+                    <div className="inv-group flex items-center rounded-md hover:bg-slate-50 focus-within:bg-slate-50">
                       <span className="pl-2 text-slate-400">{sym}</span>
                       <input
                         type="number"
@@ -437,7 +437,7 @@ export default function InvoiceGeneratorPage() {
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm text-slate-600">Shipping</span>
                   <div className="flex items-center gap-1.5">
-                    <div className="flex items-center rounded-md border border-slate-200">
+                    <div className="inv-group flex items-center rounded-md border border-slate-200">
                       <span className="pl-2 text-slate-400">{sym}</span>
                       <input
                         type="number"
@@ -514,7 +514,7 @@ export default function InvoiceGeneratorPage() {
 
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm text-slate-600">Amount Paid</span>
-                <div className="flex items-center rounded-md border border-slate-200">
+                <div className="inv-group flex items-center rounded-md border border-slate-200">
                   <span className="pl-2 text-slate-400">{sym}</span>
                   <input
                     type="number"
@@ -662,7 +662,7 @@ function AdjustmentRow({
     <div className="flex items-center justify-between gap-3">
       <span className="text-sm text-slate-600">{label}</span>
       <div className="flex items-center gap-1.5">
-        <div className="flex items-center rounded-md border border-slate-200">
+        <div className="inv-group flex items-center rounded-md border border-slate-200">
           {!adj.isPercent && <span className="pl-2 text-slate-400">{sym}</span>}
           <input
             type="number"

@@ -105,7 +105,7 @@ export function InvoiceDatePicker({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-transparent px-3 text-sm text-slate-900 outline-none transition hover:border-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5 ${className}`}
+          className={`inv-group flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-transparent px-3 text-sm text-slate-900 outline-none transition hover:border-slate-300 ${className}`}
         >
           {value ? (
             formatDisplay(value)

@@ -184,3 +184,14 @@
     @apply font-sans;
   }
 }
+
+/* Invoice generator: glowing cyan focus border on every editable block. */
+.invoice-surface :is(input, textarea, select):focus:not(.inv-group *),
+.invoice-surface .inv-group:focus-within {
+  outline: none;
+  border-color: #06b6d4; /* cyan-500 */
+  box-shadow:
+    0 0 0 2px rgba(34, 211, 238, 0.35),
+    0 0 12px 2px rgba(34, 211, 238, 0.45);
+  border-radius: 0.5rem;
+}
