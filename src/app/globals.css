@@ -190,9 +190,6 @@
 .invoice-surface .inv-group:focus-within {
   outline: none;
   border-color: #06b6d4; /* cyan-500 */
-  box-shadow:
-    0 0 0 3px rgba(6, 182, 212, 0.9),
-    0 0 0 6px rgba(34, 211, 238, 0.35),
-    0 0 22px 5px rgba(34, 211, 238, 0.65);
+  box-shadow: 0 0 0 2px #06b6d4;
   border-radius: 0.5rem;
 }
