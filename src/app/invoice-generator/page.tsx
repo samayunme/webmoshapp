@@ -124,26 +124,23 @@ export default function InvoiceGeneratorPage() {
   return (
     <div className="invoice-surface min-h-dvh bg-gradient-to-b from-slate-100 to-slate-200/60 text-slate-900">
       {/* Header — Webmosh logo, centered, links home */}
-      <header className="border-b border-slate-200 bg-white">
-        <div className="flex items-center justify-center px-4 py-4">
+      <header className="border-b border-slate-200 bg-white/80 backdrop-blur">
+        <div className="flex items-center justify-center px-4 py-3">
           <a
             href="https://webmosh.com"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Webmosh"
-            className="inline-flex items-center gap-2 transition-opacity hover:opacity-80"
+            aria-label="Webmosh — webmosh.com"
+            className="inline-flex items-center transition-transform hover:scale-[1.03]"
           >
             <Image
               src="/logo.png"
               alt="Webmosh"
-              width={40}
-              height={40}
-              className="size-9 object-contain"
+              width={48}
+              height={48}
+              className="h-10 w-auto object-contain"
               priority
             />
-            <span className="text-lg font-bold uppercase tracking-tight text-slate-900">
-              Webmosh
-            </span>
           </a>
         </div>
       </header>
