@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import Image from "next/image"
 import { toast } from "sonner"
 import {
   PlusIcon,
@@ -123,28 +122,6 @@ export default function InvoiceGeneratorPage() {
 
   return (
     <div className="invoice-surface min-h-dvh bg-gradient-to-b from-slate-100 to-slate-200/60 text-slate-900">
-      {/* Header — Webmosh logo, centered, links home */}
-      <header className="border-b border-slate-200 bg-white/80 backdrop-blur">
-        <div className="flex items-center justify-center px-4 py-3">
-          <a
-            href="https://webmosh.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Webmosh — webmosh.com"
-            className="inline-flex items-center transition-transform hover:scale-[1.03]"
-          >
-            <Image
-              src="/logo.png"
-              alt="Webmosh"
-              width={48}
-              height={48}
-              className="h-10 w-auto object-contain"
-              priority
-            />
-          </a>
-        </div>
-      </header>
-
       <main className="mx-auto w-full max-w-6xl px-4 py-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           {/* Paper */}
