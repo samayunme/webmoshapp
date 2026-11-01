@@ -81,25 +81,64 @@ export default function InvoiceGeneratorPage() {
     }))
 
   const onLogo = (file: File) => {
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("Logo must be under 2 MB")
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Logo must be under 5 MB")
       return
     }
     const reader = new FileReader()
-    reader.onload = () => set({ logo: String(reader.result) })
+    reader.onload = () => {
+      const src = String(reader.result)
+      // Downscale so the logo stays small enough to persist in localStorage
+      // (and embeds cleanly in the PDF). Keeps transparency via PNG.
+      const img = new window.Image()
+      img.onload = () => {
+        const maxDim = 480
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height))
+        const w = Math.max(1, Math.round(img.width * scale))
+        const h = Math.max(1, Math.round(img.height * scale))
+        const canvas = document.createElement("canvas")
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext("2d")
+        if (!ctx) {
+          set({ logo: src })
+          return
+        }
+        ctx.drawImage(img, 0, 0, w, h)
+        set({ logo: canvas.toDataURL("image/png") })
+      }
+      img.onerror = () => set({ logo: src })
+      img.src = src
+    }
     reader.readAsDataURL(file)
   }
 
   const reset = () => {
-    if (confirm("Clear this invoice and start over?")) setData(emptyInvoice())
+    if (!confirm("Start a new invoice? This clears the current one.")) return
+    // Start from the saved default (logo + details) if one exists, else blank.
+    try {
+      const def = localStorage.getItem(DEFAULT_KEY)
+      if (def) {
+        const parsed = JSON.parse(def)
+        setData({
+          ...emptyInvoice(),
+          ...parsed,
+          labels: { ...DEFAULT_LABELS, ...(parsed.labels ?? {}) },
+        })
+        return
+      }
+    } catch {}
+    setData(emptyInvoice())
   }
 
   const saveDefault = () => {
     try {
+      // Saves the whole invoice — logo, addresses, items, notes, theme — to
+      // this browser so new invoices (via Reset) start from it.
       localStorage.setItem(DEFAULT_KEY, JSON.stringify(data))
-      toast.success("Saved as your default — new invoices start from this")
+      toast.success("Saved to this browser — your logo & details will reload")
     } catch {
-      toast.error("Could not save default")
+      toast.error("Could not save — the logo may be too large for the browser")
     }
   }
 
