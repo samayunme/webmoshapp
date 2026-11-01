@@ -231,7 +231,7 @@ export default function InvoiceGeneratorPage() {
                 onChange={(v) => set({ from: v })}
                 placeholder="Who is this from?"
                 rows={3}
-                className="font-medium"
+                className="inv-firstline"
               />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -244,6 +244,7 @@ export default function InvoiceGeneratorPage() {
                     onChange={(v) => set({ billTo: v })}
                     placeholder="Who is this to?"
                     rows={3}
+                    className="inv-firstline"
                   />
                 </div>
                 <div>
@@ -256,6 +257,7 @@ export default function InvoiceGeneratorPage() {
                     onChange={(v) => set({ shipTo: v })}
                     placeholder="(optional)"
                     rows={3}
+                    className="inv-firstline"
                   />
                 </div>
               </div>
