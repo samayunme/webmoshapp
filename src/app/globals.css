@@ -199,3 +199,11 @@
   font-weight: 700;
   color: #0f172a; /* slate-900 */
 }
+
+/* Invoice generator: show the pointer cursor on clickable controls. */
+.invoice-surface button:not(:disabled),
+.invoice-surface a,
+.invoice-surface select,
+.invoice-surface [role="button"] {
+  cursor: pointer;
+}
