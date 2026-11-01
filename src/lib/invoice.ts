@@ -35,6 +35,21 @@ export interface InvoiceData {
   amountPaid: number
   // Section/field labels — editable so the invoice can be relabelled/translated.
   labels: InvoiceLabels
+  theme: string // theme id, see THEMES
+}
+
+export const THEMES: { id: string; label: string; accent: string }[] = [
+  { id: "classic", label: "Classic", accent: "#0f172a" },
+  { id: "ocean", label: "Ocean", accent: "#0369a1" },
+  { id: "emerald", label: "Emerald", accent: "#047857" },
+  { id: "violet", label: "Violet", accent: "#6d28d9" },
+  { id: "rose", label: "Rose", accent: "#be123c" },
+  { id: "amber", label: "Amber", accent: "#b45309" },
+  { id: "graphite", label: "Graphite", accent: "#334155" },
+]
+
+export function themeAccent(id: string): string {
+  return THEMES.find((t) => t.id === id)?.accent ?? "#0f172a"
 }
 
 export interface InvoiceLabels {
@@ -149,6 +164,7 @@ export function emptyInvoice(): InvoiceData {
     shipping: { enabled: false, value: 0 },
     amountPaid: 0,
     labels: { ...DEFAULT_LABELS },
+    theme: "classic",
   }
 }
 
