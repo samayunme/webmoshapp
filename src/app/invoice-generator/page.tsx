@@ -11,6 +11,7 @@ import {
   XIcon,
   RotateCcwIcon,
   Loader2Icon,
+  CheckIcon,
 } from "lucide-react"
 import {
   type InvoiceData,
@@ -36,6 +37,9 @@ const DEFAULT_KEY = "webmosh-invoice-default"
 export default function InvoiceGeneratorPage() {
   const [data, setData] = useState<InvoiceData>(emptyInvoice)
   const [downloading, setDownloading] = useState(false)
+  const [defaultState, setDefaultState] = useState<"idle" | "saving" | "saved">(
+    "idle",
+  )
   const logoInputRef = useRef<HTMLInputElement>(null)
 
   // Restore the last draft (per-browser convenience only).
@@ -131,13 +135,19 @@ export default function InvoiceGeneratorPage() {
     setData(emptyInvoice())
   }
 
-  const saveDefault = () => {
+  const saveDefault = async () => {
+    setDefaultState("saving")
     try {
+      // Brief delay so the loading state is visible (the write itself is sync).
+      await new Promise((r) => setTimeout(r, 450))
       // Saves the whole invoice — logo, addresses, items, notes, theme — to
       // this browser so new invoices (via Reset) start from it.
       localStorage.setItem(DEFAULT_KEY, JSON.stringify(data))
-      toast.success("Saved to this browser — your logo & details will reload")
+      setDefaultState("saved")
+      toast.success("Default saved to this browser")
+      setTimeout(() => setDefaultState("idle"), 2200)
     } catch {
+      setDefaultState("idle")
       toast.error("Could not save — the logo may be too large for the browser")
     }
   }
@@ -630,10 +640,25 @@ export default function InvoiceGeneratorPage() {
                 <button
                   type="button"
                   onClick={saveDefault}
-                  className="w-full text-center text-sm font-semibold"
-                  style={{ color: accent }}
+                  disabled={defaultState === "saving"}
+                  className="flex w-full items-center justify-center gap-1.5 text-sm font-semibold disabled:opacity-70"
+                  style={{
+                    color: defaultState === "saved" ? "#059669" : accent,
+                  }}
                 >
-                  Save as default
+                  {defaultState === "saving" ? (
+                    <>
+                      <Loader2Icon className="size-4 animate-spin" />
+                      Saving…
+                    </>
+                  ) : defaultState === "saved" ? (
+                    <>
+                      <CheckIcon className="size-4" />
+                      Default saved
+                    </>
+                  ) : (
+                    "Save as default"
+                  )}
                 </button>
               </div>
             </div>
