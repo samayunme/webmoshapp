@@ -560,7 +560,7 @@ function SectionLabel({
     <input
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="mb-1 w-full rounded bg-transparent text-xs font-semibold uppercase tracking-wide text-slate-500 outline-none hover:bg-slate-50 focus:bg-slate-50 focus:text-slate-700"
+      className="mb-1 w-full rounded-lg border border-transparent bg-transparent px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 outline-none hover:bg-slate-50 focus:text-slate-700"
     />
   )
 }
@@ -611,7 +611,7 @@ function MetaRow({
       <input
         value={label}
         onChange={(e) => onLabelChange(e.target.value)}
-        className="min-w-0 flex-1 rounded bg-transparent text-sm font-medium text-slate-600 outline-none hover:bg-slate-50 focus:bg-slate-50 focus:text-slate-900"
+        className="h-9 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-3 text-sm font-medium text-slate-600 outline-none hover:bg-slate-50 focus:text-slate-900"
       />
       {kind === "calendar" ? (
         <InvoiceDatePicker
