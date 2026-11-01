@@ -28,6 +28,7 @@ import {
 } from "@/lib/invoice"
 import { downloadInvoicePdf } from "@/lib/invoice-generator-pdf"
 import { InvoiceDatePicker } from "@/components/invoice-date-picker"
+import { WebmoshFooter } from "@/components/webmosh-footer"
 
 const STORAGE_KEY = "webmosh-invoice-generator"
 const DEFAULT_KEY = "webmosh-invoice-default"
@@ -600,6 +601,8 @@ export default function InvoiceGeneratorPage() {
           </aside>
         </div>
       </main>
+
+      <WebmoshFooter />
     </div>
   )
 }
