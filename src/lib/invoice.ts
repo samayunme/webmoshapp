@@ -33,6 +33,30 @@ export interface InvoiceData {
   tax: Adjustment
   shipping: { enabled: boolean; value: number }
   amountPaid: number
+  // Section/field labels — editable so the invoice can be relabelled/translated.
+  labels: InvoiceLabels
+}
+
+export interface InvoiceLabels {
+  billTo: string
+  shipTo: string
+  date: string
+  paymentTerms: string
+  dueDate: string
+  poNumber: string
+  notes: string
+  terms: string
+}
+
+export const DEFAULT_LABELS: InvoiceLabels = {
+  billTo: "Bill To",
+  shipTo: "Ship To",
+  date: "Date",
+  paymentTerms: "Payment Terms",
+  dueDate: "Due Date",
+  poNumber: "PO Number",
+  notes: "Notes",
+  terms: "Terms",
 }
 
 export const CURRENCIES: { code: string; symbol: string; label: string }[] = [
@@ -124,6 +148,7 @@ export function emptyInvoice(): InvoiceData {
     tax: { enabled: false, value: 0, isPercent: true },
     shipping: { enabled: false, value: 0 },
     amountPaid: 0,
+    labels: { ...DEFAULT_LABELS },
   }
 }
 

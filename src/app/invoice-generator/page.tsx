@@ -16,7 +16,9 @@ import {
 import {
   type InvoiceData,
   type InvoiceLineItem,
+  type InvoiceLabels,
   CURRENCIES,
+  DEFAULT_LABELS,
   currencySymbol,
   computeTotals,
   formatMoney,
@@ -36,7 +38,14 @@ export default function InvoiceGeneratorPage() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) setData({ ...emptyInvoice(), ...JSON.parse(raw) })
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        setData({
+          ...emptyInvoice(),
+          ...parsed,
+          labels: { ...DEFAULT_LABELS, ...(parsed.labels ?? {}) },
+        })
+      }
     } catch {}
   }, [])
   useEffect(() => {
@@ -47,6 +56,8 @@ export default function InvoiceGeneratorPage() {
 
   const set = (patch: Partial<InvoiceData>) =>
     setData((d) => ({ ...d, ...patch }))
+  const setLabel = (key: keyof InvoiceLabels, value: string) =>
+    setData((d) => ({ ...d, labels: { ...d.labels, [key]: value } }))
   const setItem = (id: string, patch: Partial<InvoiceLineItem>) =>
     setData((d) => ({
       ...d,
@@ -223,7 +234,10 @@ export default function InvoiceGeneratorPage() {
               />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <Label>Bill To</Label>
+                  <SectionLabel
+                    value={data.labels.billTo}
+                    onChange={(v) => setLabel("billTo", v)}
+                  />
                   <Area
                     value={data.billTo}
                     onChange={(v) => set({ billTo: v })}
@@ -232,7 +246,10 @@ export default function InvoiceGeneratorPage() {
                   />
                 </div>
                 <div>
-                  <Label>Ship To</Label>
+                  <SectionLabel
+                    value={data.labels.shipTo}
+                    onChange={(v) => setLabel("shipTo", v)}
+                  />
                   <Area
                     value={data.shipTo}
                     onChange={(v) => set({ shipTo: v })}
@@ -245,25 +262,29 @@ export default function InvoiceGeneratorPage() {
 
             <div className="space-y-2.5 lg:pl-8">
               <MetaRow
-                label="Date"
+                label={data.labels.date}
+                onLabelChange={(v) => setLabel("date", v)}
                 value={data.date}
                 onChange={(v) => set({ date: v })}
                 type="date"
               />
               <MetaRow
-                label="Payment Terms"
+                label={data.labels.paymentTerms}
+                onLabelChange={(v) => setLabel("paymentTerms", v)}
                 value={data.paymentTerms}
                 onChange={(v) => set({ paymentTerms: v })}
                 placeholder="e.g. Net 30"
               />
               <MetaRow
-                label="Due Date"
+                label={data.labels.dueDate}
+                onLabelChange={(v) => setLabel("dueDate", v)}
                 value={data.dueDate}
                 onChange={(v) => set({ dueDate: v })}
                 type="date"
               />
               <MetaRow
-                label="PO Number"
+                label={data.labels.poNumber}
+                onLabelChange={(v) => setLabel("poNumber", v)}
                 value={data.poNumber}
                 onChange={(v) => set({ poNumber: v })}
                 placeholder="Optional"
@@ -347,7 +368,10 @@ export default function InvoiceGeneratorPage() {
           <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
             <div className="space-y-4">
               <div>
-                <Label>Notes</Label>
+                <SectionLabel
+                  value={data.labels.notes}
+                  onChange={(v) => setLabel("notes", v)}
+                />
                 <Area
                   value={data.notes}
                   onChange={(v) => set({ notes: v })}
@@ -356,7 +380,10 @@ export default function InvoiceGeneratorPage() {
                 />
               </div>
               <div>
-                <Label>Terms</Label>
+                <SectionLabel
+                  value={data.labels.terms}
+                  onChange={(v) => setLabel("terms", v)}
+                />
                 <Area
                   value={data.terms}
                   onChange={(v) => set({ terms: v })}
@@ -521,11 +548,19 @@ export default function InvoiceGeneratorPage() {
   )
 }
 
-function Label({ children }: { children: React.ReactNode }) {
+function SectionLabel({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (v: string) => void
+}) {
   return (
-    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-      {children}
-    </p>
+    <input
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="mb-1 w-full rounded bg-transparent text-xs font-semibold uppercase tracking-wide text-slate-500 outline-none hover:bg-slate-50 focus:bg-slate-50 focus:text-slate-700"
+    />
   )
 }
 
@@ -555,12 +590,14 @@ function Area({
 
 function MetaRow({
   label,
+  onLabelChange,
   value,
   onChange,
   type = "text",
   placeholder,
 }: {
   label: string
+  onLabelChange: (v: string) => void
   value: string
   onChange: (v: string) => void
   type?: string
@@ -568,13 +605,17 @@ function MetaRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-sm font-medium text-slate-600">{label}</span>
+      <input
+        value={label}
+        onChange={(e) => onLabelChange(e.target.value)}
+        className="min-w-0 flex-1 rounded bg-transparent text-sm font-medium text-slate-600 outline-none hover:bg-slate-50 focus:bg-slate-50 focus:text-slate-900"
+      />
       <input
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-9 w-48 rounded-lg border border-slate-200 bg-transparent px-3 text-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5"
+        className="h-9 w-48 shrink-0 rounded-lg border border-slate-200 bg-transparent px-3 text-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5"
       />
     </div>
   )
