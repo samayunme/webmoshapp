@@ -104,9 +104,12 @@ export default function FinancePage() {
   const [selected, setSelected] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [renameVal, setRenameVal] = useState("")
+  const [trendMode, setTrendMode] = useState<"daily" | "weekly" | "monthly">(
+    "monthly",
+  )
 
   const utils = trpc.useUtils()
-  const { data, isLoading } = trpc.finance.overview.useQuery(undefined)
+  const { data, isLoading } = trpc.finance.overview.useQuery({ trendMode })
   const detailQ = trpc.finance.businessDetail.useQuery(
     { businessId: selected ?? "" },
     { enabled: !!selected },
@@ -476,9 +479,22 @@ export default function FinancePage() {
               <h2 className="text-sm font-semibold text-foreground">
                 Income vs expense
               </h2>
-              <span className="text-xs text-muted-foreground">
-                Last 6 months
-              </span>
+              <div className="flex items-center gap-0.5 rounded-lg border border-border p-0.5">
+                {(["daily", "weekly", "monthly"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setTrendMode(m)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
+                      trendMode === m
+                        ? "bg-foreground text-background"
+                        : "text-muted-foreground hover:bg-muted"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
             </div>
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={data.trend}>

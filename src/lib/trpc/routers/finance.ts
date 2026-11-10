@@ -84,6 +84,7 @@ export const financeRouter = router({
           month: z.string().optional(),
           businessId: z.string().optional(),
           accountId: z.string().optional(),
+          trendMode: z.enum(["daily", "weekly", "monthly"]).optional(),
         })
         .optional(),
     )
@@ -198,12 +199,10 @@ export const financeRouter = router({
         .filter((t) => t.type === "expense")
         .reduce((s, t) => s + t.amount, 0)
 
-      // 6-month income/expense trend.
+      // Income/expense trend — daily (14d), weekly (8w) or monthly (6m).
+      const trendMode = input?.trendMode ?? "monthly"
       const trend: { month: string; income: number; expense: number }[] = []
-      const base = new Date(start)
-      for (let i = 5; i >= 0; i--) {
-        const s = new Date(base.getFullYear(), base.getMonth() - i, 1)
-        const e = new Date(base.getFullYear(), base.getMonth() - i + 1, 1)
+      const bucket = (s: Date, e: Date, label: string) => {
         const rows = allTxns.filter(
           (t) =>
             t.date >= s &&
@@ -211,7 +210,7 @@ export const financeRouter = router({
             (!bizFilter || t.businessId === bizFilter),
         )
         trend.push({
-          month: MONTHS[s.getMonth()],
+          month: label,
           income: rows
             .filter((t) => t.type === "income")
             .reduce((a, t) => a + t.amount, 0),
@@ -219,6 +218,40 @@ export const financeRouter = router({
             .filter((t) => t.type === "expense")
             .reduce((a, t) => a + t.amount, 0),
         })
+      }
+      const now = new Date()
+      if (trendMode === "daily") {
+        const startDay = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+        )
+        for (let i = 13; i >= 0; i--) {
+          const s = new Date(startDay)
+          s.setDate(startDay.getDate() - i)
+          const e = new Date(s)
+          e.setDate(s.getDate() + 1)
+          bucket(s, e, `${s.getDate()}/${s.getMonth() + 1}`)
+        }
+      } else if (trendMode === "weekly") {
+        const tomorrow = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + 1,
+        )
+        for (let i = 7; i >= 0; i--) {
+          const e = new Date(tomorrow)
+          e.setDate(tomorrow.getDate() - i * 7)
+          const s = new Date(e)
+          s.setDate(e.getDate() - 7)
+          bucket(s, e, `${s.getDate()} ${MONTHS[s.getMonth()]}`)
+        }
+      } else {
+        for (let i = 5; i >= 0; i--) {
+          const s = new Date(now.getFullYear(), now.getMonth() - i, 1)
+          const e = new Date(now.getFullYear(), now.getMonth() - i + 1, 1)
+          bucket(s, e, MONTHS[s.getMonth()])
+        }
       }
 
       // Expense-by-category for the selected month.
