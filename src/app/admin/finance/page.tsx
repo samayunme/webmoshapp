@@ -150,6 +150,13 @@ export default function FinancePage() {
     },
     onError: (e) => toast.error(e.message),
   })
+  const delJar = trpc.finance.deleteJar.useMutation({
+    onSuccess: () => {
+      invalidate()
+      toast.success("Jar deleted")
+    },
+    onError: (e) => toast.error(e.message),
+  })
   const renameBiz = trpc.finance.updateBusiness.useMutation({
     onSuccess: () => {
       invalidate()
@@ -663,15 +670,33 @@ export default function FinancePage() {
                   return (
                     <div
                       key={j.id}
-                      className="rounded-xl border border-border px-3 py-2.5"
+                      className="group rounded-xl border border-border px-3 py-2.5"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                          <PiggyBankIcon className="size-3.5 text-violet-500" />
-                          {j.name}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
+                          <PiggyBankIcon className="size-3.5 shrink-0 text-violet-500" />
+                          <span className="truncate">{j.name}</span>
                         </span>
-                        <span className="text-sm font-semibold tabular-nums text-foreground">
-                          {taka(j.balance)}
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span className="text-sm font-semibold tabular-nums text-foreground">
+                            {taka(j.balance)}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label="Delete jar"
+                            title="Delete jar"
+                            onClick={() => {
+                              if (
+                                confirm(
+                                  `Delete jar "${j.name}"? Its jar moves will be removed and the money returns to your accounts. This can't be undone.`,
+                                )
+                              )
+                                delJar.mutate({ id: j.id })
+                            }}
+                            className="rounded-md p-1 text-muted-foreground/50 transition hover:bg-muted hover:text-rose-500 sm:opacity-0 sm:group-hover:opacity-100"
+                          >
+                            <Trash2Icon className="size-3.5" />
+                          </button>
                         </span>
                       </div>
                       {j.target > 0 && (
