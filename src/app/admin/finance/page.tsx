@@ -120,6 +120,19 @@ export default function FinancePage() {
     "monthly",
   )
   const [txnMonth, setTxnMonth] = useState("all")
+  // In-dashboard confirmation (replaces the browser's confirm() popup).
+  const [confirmState, setConfirmState] = useState<{
+    title: string
+    message: string
+    confirmLabel?: string
+    onConfirm: () => void
+  } | null>(null)
+  const askConfirm = (opts: {
+    title: string
+    message: string
+    confirmLabel?: string
+    onConfirm: () => void
+  }) => setConfirmState(opts)
 
   const utils = trpc.useUtils()
   const { data, isLoading } = trpc.finance.overview.useQuery({ trendMode })
@@ -398,14 +411,14 @@ export default function FinancePage() {
                   size="sm"
                   variant="ghost"
                   className="text-rose-500 hover:text-rose-600"
-                  onClick={() => {
-                    if (
-                      confirm(
-                        "Delete this business? Its transactions stay but become untagged.",
-                      )
-                    )
-                      deleteBiz.mutate({ id: selected })
-                  }}
+                  onClick={() =>
+                    askConfirm({
+                      title: "Delete business?",
+                      message:
+                        "Its transactions stay but become untagged. This can't be undone.",
+                      onConfirm: () => deleteBiz.mutate({ id: selected }),
+                    })
+                  }
                 >
                   <Trash2Icon className="size-4" />
                   Delete
@@ -632,14 +645,14 @@ export default function FinancePage() {
                           setEditAcct(a)
                           setAcctOpen(true)
                         }}
-                        onDelete={() => {
-                          if (
-                            confirm(
-                              `Delete "${a.name}"? Its transactions will be removed too. This can't be undone.`,
-                            )
-                          )
-                            delAccount.mutate({ id: a.id })
-                        }}
+                        onDelete={() =>
+                          askConfirm({
+                            title: `Delete "${a.name}"?`,
+                            message:
+                              "Its transactions will be removed too. This can't be undone.",
+                            onConfirm: () => delAccount.mutate({ id: a.id }),
+                          })
+                        }
                       />
                     </div>
                   )
@@ -683,14 +696,14 @@ export default function FinancePage() {
                             type="button"
                             aria-label="Delete jar"
                             title="Delete jar"
-                            onClick={() => {
-                              if (
-                                confirm(
-                                  `Delete jar "${j.name}"? Its jar moves will be removed and the money returns to your accounts. This can't be undone.`,
-                                )
-                              )
-                                delJar.mutate({ id: j.id })
-                            }}
+                            onClick={() =>
+                              askConfirm({
+                                title: `Delete jar "${j.name}"?`,
+                                message:
+                                  "Its jar moves will be removed and the money returns to your accounts. This can't be undone.",
+                                onConfirm: () => delJar.mutate({ id: j.id }),
+                              })
+                            }
                             className="rounded-md p-1 text-muted-foreground/50 transition hover:bg-muted hover:text-rose-500 sm:opacity-0 sm:group-hover:opacity-100"
                           >
                             <Trash2Icon className="size-3.5" />
@@ -834,7 +847,49 @@ export default function FinancePage() {
         onClose={() => setBizOpen(false)}
         onSaved={invalidate}
       />
+      <ConfirmDialog
+        state={confirmState}
+        onClose={() => setConfirmState(null)}
+      />
     </div>
+  )
+}
+
+function ConfirmDialog({
+  state,
+  onClose,
+}: {
+  state: {
+    title: string
+    message: string
+    confirmLabel?: string
+    onConfirm: () => void
+  } | null
+  onClose: () => void
+}) {
+  return (
+    <Dialog open={!!state} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{state?.title}</DialogTitle>
+          <DialogDescription>{state?.message}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              state?.onConfirm()
+              onClose()
+            }}
+          >
+            {state?.confirmLabel ?? "Delete"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
