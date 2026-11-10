@@ -1164,11 +1164,10 @@ function TransactionDialog({
   businesses: Overview["businesses"]
   onSaved: () => void
 }) {
-  // When adding to a selected profile, restrict to income/expense for it.
+  // When adding to a selected profile, allow everything except Assign; the
+  // transaction is tagged to that profile.
   const scoped = !edit && !preset && !!scopeBusinessId
-  const kinds = scoped
-    ? KINDS.filter((k) => k.id === "income" || k.id === "expense")
-    : KINDS
+  const kinds = scoped ? KINDS.filter((k) => k.id !== "assign") : KINDS
   const [kind, setKind] = useState<TxnKind>("expense")
   const [amount, setAmount] = useState("")
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
