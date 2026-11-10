@@ -600,7 +600,7 @@ export default function FinancePage() {
                           setEditAcct(a)
                           setAcctOpen(true)
                         }}
-                        className="shrink-0 text-muted-foreground/40 opacity-0 transition hover:text-sky-500 group-hover:opacity-100"
+                        className="shrink-0 text-muted-foreground/40 opacity-100 transition hover:text-sky-500 sm:opacity-0 sm:group-hover:opacity-100"
                       >
                         <PencilIcon className="size-4" />
                       </button>
@@ -615,7 +615,7 @@ export default function FinancePage() {
                           )
                             delAccount.mutate({ id: a.id })
                         }}
-                        className="shrink-0 text-muted-foreground/40 opacity-0 transition hover:text-rose-500 group-hover:opacity-100"
+                        className="shrink-0 text-muted-foreground/40 opacity-100 transition hover:text-rose-500 sm:opacity-0 sm:group-hover:opacity-100"
                       >
                         <Trash2Icon className="size-4" />
                       </button>
@@ -955,7 +955,7 @@ function TransactionRow({
       <button
         type="button"
         onClick={onEdit}
-        className="shrink-0 text-muted-foreground/40 opacity-0 transition hover:text-sky-500 group-hover:opacity-100"
+        className="shrink-0 text-muted-foreground/40 opacity-100 transition hover:text-sky-500 sm:opacity-0 sm:group-hover:opacity-100"
         title="Edit"
       >
         <PencilIcon className="size-4" />
@@ -963,7 +963,7 @@ function TransactionRow({
       <button
         type="button"
         onClick={onDelete}
-        className="shrink-0 text-muted-foreground/40 opacity-0 transition hover:text-rose-500 group-hover:opacity-100"
+        className="shrink-0 text-muted-foreground/40 opacity-100 transition hover:text-rose-500 sm:opacity-0 sm:group-hover:opacity-100"
         title="Delete"
       >
         <Trash2Icon className="size-4" />
@@ -1110,7 +1110,7 @@ function TransactionDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
             {edit ? "Edit transaction" : "Add transaction"}
@@ -1350,7 +1350,7 @@ function AccountDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{edit ? "Edit account" : "Add account"}</DialogTitle>
           <DialogDescription>
