@@ -48,6 +48,7 @@ import {
   TrendingDownIcon,
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
+  HandCoinsIcon,
 } from "lucide-react"
 
 const MONTH_NAMES = [
@@ -101,6 +102,10 @@ type TxnRow = Overview["transactions"][number]
 export default function FinancePage() {
   const [txnOpen, setTxnOpen] = useState(false)
   const [editTxn, setEditTxn] = useState<TxnRow | null>(null)
+  const [preset, setPreset] = useState<{
+    kind: TxnKind
+    counterparty?: string
+  } | null>(null)
   const [acctOpen, setAcctOpen] = useState(false)
   const [editAcct, setEditAcct] = useState<Overview["accounts"][number] | null>(
     null,
@@ -226,6 +231,7 @@ export default function FinancePage() {
         jarId: t.jarId,
         businessId: t.businessId,
         toBusinessId: t.toBusinessId,
+        counterparty: null,
         accountName: t.accountName,
         toAccountName: null,
         jarName: null,
@@ -308,6 +314,7 @@ export default function FinancePage() {
           size="sm"
           onClick={() => {
             setEditTxn(null)
+            setPreset(null)
             setTxnOpen(true)
           }}
         >
@@ -431,7 +438,14 @@ export default function FinancePage() {
           />
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <StatCard
+            label="Available"
+            value={taka(data.totals.available)}
+            hint="Across all accounts"
+            tone="sky"
+            icon={LandmarkIcon}
+          />
           <StatCard
             label="In jars"
             value={taka(data.totals.inJars)}
@@ -440,11 +454,11 @@ export default function FinancePage() {
             icon={PiggyBankIcon}
           />
           <StatCard
-            label="Available"
-            value={taka(data.totals.available)}
-            hint="Across all accounts"
-            tone="sky"
-            icon={LandmarkIcon}
+            label="Lent out"
+            value={taka(data.totals.lentOut)}
+            hint="Owed to you (in net worth)"
+            tone="rose"
+            icon={HandCoinsIcon}
           />
           <StatCard
             label={`Income · ${curMon}`}
@@ -668,6 +682,55 @@ export default function FinancePage() {
             )}
           </Section>
 
+          {/* Lent out */}
+          {data.lends.length > 0 && (
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <HandCoinsIcon className="size-4 text-rose-500" />
+                  Lent out
+                </h2>
+                <span className="text-xs text-muted-foreground">
+                  {taka(data.totals.lentOut)} total
+                </span>
+              </div>
+              <div className="space-y-2">
+                {data.lends.map((l) => (
+                  <div
+                    key={l.person}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {l.person}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {l.outstanding >= 0 ? "owes you" : "you owe"}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                      {taka(Math.abs(l.outstanding))}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditTxn(null)
+                        setPreset({
+                          kind: "lend_repay",
+                          counterparty: l.person,
+                        })
+                        setTxnOpen(true)
+                      }}
+                      className="shrink-0 rounded-md border border-border px-2 py-1 text-xs font-medium text-emerald-600 hover:bg-muted dark:text-emerald-400"
+                    >
+                      Collect
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Spending by category */}
           <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <h2 className="mb-3 text-sm font-semibold text-foreground">
@@ -705,10 +768,12 @@ export default function FinancePage() {
       <TransactionDialog
         open={txnOpen}
         edit={editTxn}
+        preset={preset}
         scopeBusinessId={selected}
         onClose={() => {
           setTxnOpen(false)
           setEditTxn(null)
+          setPreset(null)
         }}
         accounts={data.accounts}
         jars={data.jars}
@@ -966,6 +1031,18 @@ const TXN_META: Record<
     cls: "text-indigo-600 dark:text-indigo-400",
     icon: ArrowRightLeftIcon,
   },
+  lend: {
+    label: "Lend",
+    sign: "-",
+    cls: "text-rose-600 dark:text-rose-400",
+    icon: HandCoinsIcon,
+  },
+  lend_repay: {
+    label: "Repayment",
+    sign: "+",
+    cls: "text-emerald-600 dark:text-emerald-400",
+    icon: ArrowDownLeftIcon,
+  },
 }
 
 function TransactionRow({
@@ -990,7 +1067,11 @@ function TransactionRow({
             ? `${t.businessName ?? "Business"} → Personal`
             : t.type === "assign"
               ? `${t.businessName ?? "Pool"} → ${t.toBusinessName ?? "?"}`
-              : (t.accountName ?? "—")
+              : t.type === "lend"
+                ? `Lent to ${t.counterparty ?? "someone"}`
+                : t.type === "lend_repay"
+                  ? `Repaid by ${t.counterparty ?? "someone"}`
+                  : (t.accountName ?? "—")
   return (
     <div className="group flex items-center gap-3 px-5 py-3">
       <span
@@ -1048,12 +1129,16 @@ type TxnKind =
   | "jar_out"
   | "salary"
   | "assign"
+  | "lend"
+  | "lend_repay"
 const KINDS: { id: TxnKind; label: string }[] = [
   { id: "income", label: "Income" },
   { id: "expense", label: "Expense" },
   { id: "transfer", label: "Transfer" },
   { id: "salary", label: "Salary" },
   { id: "assign", label: "Assign" },
+  { id: "lend", label: "Lend" },
+  { id: "lend_repay", label: "Repayment" },
   { id: "jar_in", label: "To jar" },
   { id: "jar_out", label: "From jar" },
 ]
@@ -1061,6 +1146,7 @@ const KINDS: { id: TxnKind; label: string }[] = [
 function TransactionDialog({
   open,
   edit,
+  preset,
   scopeBusinessId,
   onClose,
   accounts,
@@ -1070,6 +1156,7 @@ function TransactionDialog({
 }: {
   open: boolean
   edit: TxnRow | null
+  preset: { kind: TxnKind; counterparty?: string } | null
   scopeBusinessId: string | null
   onClose: () => void
   accounts: Overview["accounts"]
@@ -1078,7 +1165,7 @@ function TransactionDialog({
   onSaved: () => void
 }) {
   // When adding to a selected profile, restrict to income/expense for it.
-  const scoped = !edit && !!scopeBusinessId
+  const scoped = !edit && !preset && !!scopeBusinessId
   const kinds = scoped
     ? KINDS.filter((k) => k.id === "income" || k.id === "expense")
     : KINDS
@@ -1090,13 +1177,14 @@ function TransactionDialog({
   const [jarId, setJarId] = useState("")
   const [businessId, setBusinessId] = useState("")
   const [toBusinessId, setToBusinessId] = useState("")
+  const [counterparty, setCounterparty] = useState("")
   const [category, setCategory] = useState("")
   const [note, setNote] = useState("")
 
   // Prefill when editing, reset when adding.
   useEffect(() => {
     if (!open) return
-    setKind((edit?.type as TxnKind) ?? "expense")
+    setKind((edit?.type as TxnKind) ?? preset?.kind ?? "expense")
     setAmount(edit ? String(edit.amount) : "")
     setDate(
       edit
@@ -1108,9 +1196,10 @@ function TransactionDialog({
     setJarId(edit?.jarId ?? "")
     setBusinessId(edit?.businessId ?? (scoped ? (scopeBusinessId ?? "") : ""))
     setToBusinessId(edit?.toBusinessId ?? "")
+    setCounterparty(edit?.counterparty ?? preset?.counterparty ?? "")
     setCategory(edit?.category ?? "")
     setNote(edit?.note ?? "")
-  }, [open, edit, scoped, scopeBusinessId])
+  }, [open, edit, preset, scoped, scopeBusinessId])
 
   const done = (msg: string) => {
     onSaved()
@@ -1142,6 +1231,8 @@ function TransactionDialog({
       return toast.error("Pick a destination segment")
     if (kind === "assign" && businessId && businessId === toBusinessId)
       return toast.error("From and To must differ")
+    if ((kind === "lend" || kind === "lend_repay") && !counterparty.trim())
+      return toast.error("Enter who the money is with")
     const payload = {
       type: kind,
       amount: amt,
@@ -1154,6 +1245,10 @@ function TransactionDialog({
           : accountId || undefined,
       toAccountId: kind === "transfer" ? toAccountId || undefined : undefined,
       toBusinessId: kind === "assign" ? toBusinessId || undefined : undefined,
+      counterparty:
+        kind === "lend" || kind === "lend_repay"
+          ? counterparty || undefined
+          : undefined,
       jarId:
         kind === "jar_in" || kind === "jar_out"
           ? jarId || undefined
@@ -1165,7 +1260,9 @@ function TransactionDialog({
   }
 
   const acctLabel =
-    kind === "income" || kind === "jar_out" ? "To account" : "From account"
+    kind === "income" || kind === "jar_out" || kind === "lend_repay"
+      ? "To account"
+      : "From account"
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -1263,6 +1360,22 @@ function TransactionDialog({
             </p>
           )}
 
+          {(kind === "lend" || kind === "lend_repay") && (
+            <Field label={kind === "lend" ? "Lend to (person)" : "Repaid by"}>
+              <Input
+                value={counterparty}
+                onChange={(e) => setCounterparty(e.target.value)}
+                placeholder="e.g. Rahim"
+              />
+            </Field>
+          )}
+          {kind === "lend" && (
+            <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+              Lending leaves the account (lowers Available) but stays in Net
+              worth as money owed to you. Record a Repayment when it comes back.
+            </p>
+          )}
+
           {kind === "assign" && (
             <>
               <div className="grid grid-cols-2 gap-3">
@@ -1342,7 +1455,10 @@ function TransactionDialog({
             </Field>
           )}
 
-          {scoped || kind === "assign" ? (
+          {scoped ||
+          kind === "assign" ||
+          kind === "lend" ||
+          kind === "lend_repay" ? (
             <Field label="Note">
               <Input
                 value={note}

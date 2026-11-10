@@ -823,6 +823,8 @@ enum FinanceTxnType {
   jar_out
   salary
   assign
+  lend
+  lend_repay
 }
 
 model FinanceAccount {
@@ -879,6 +881,7 @@ model FinanceTransaction {
   businessId  String?        @map("business_id")
   toBusinessId String?       @map("to_business_id")
   jarId       String?        @map("jar_id")
+  counterparty String?       @map("counterparty")
   createdAt   DateTime       @default(now()) @map("created_at")
 
   @@index([ownerId])

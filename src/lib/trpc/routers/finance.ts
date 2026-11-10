@@ -12,6 +12,8 @@ const TXN_TYPES = [
   "jar_out",
   "salary",
   "assign",
+  "lend",
+  "lend_repay",
 ] as const
 
 type TxnType = (typeof TXN_TYPES)[number]
@@ -28,9 +30,17 @@ interface TxnRow {
 function accountBalance(opening: number, id: string, txns: TxnRow[]): number {
   let bal = opening
   for (const t of txns) {
-    if ((t.type === "income" || t.type === "jar_out") && t.accountId === id)
+    if (
+      (t.type === "income" ||
+        t.type === "jar_out" ||
+        t.type === "lend_repay") &&
+      t.accountId === id
+    )
       bal += t.amount
-    if ((t.type === "expense" || t.type === "jar_in") && t.accountId === id)
+    if (
+      (t.type === "expense" || t.type === "jar_in" || t.type === "lend") &&
+      t.accountId === id
+    )
       bal -= t.amount
     if (t.type === "transfer") {
       if (t.accountId === id) bal -= t.amount
@@ -146,6 +156,21 @@ export const financeRouter = router({
       const inJars = jarsOut
         .filter((j) => !j.archived)
         .reduce((s, j) => s + j.balance, 0)
+
+      // Money lent out: still part of net worth (a receivable) but not spendable.
+      let lentOut = 0
+      const lentByPerson = new Map<string, number>()
+      for (const t of allTxns) {
+        if (t.type !== "lend" && t.type !== "lend_repay") continue
+        const p = t.counterparty?.trim() || "Someone"
+        const delta = t.type === "lend" ? t.amount : -t.amount
+        lentOut += delta
+        lentByPerson.set(p, (lentByPerson.get(p) ?? 0) + delta)
+      }
+      const lends = [...lentByPerson.entries()]
+        .map(([person, outstanding]) => ({ person, outstanding }))
+        .filter((l) => Math.abs(l.outstanding) > 0.009)
+        .sort((a, b) => b.outstanding - a.outstanding)
 
       // Per-segment balances. A business keeps income - expense - salary drawn,
       // plus assigns in and minus assigns out. "Personal" also collects all
@@ -310,6 +335,7 @@ export const financeRouter = router({
           jarId: t.jarId,
           businessId: t.businessId,
           toBusinessId: t.toBusinessId,
+          counterparty: t.counterparty,
           accountName: t.accountId ? (accName.get(t.accountId) ?? null) : null,
           toAccountName: t.toAccountId
             ? (accName.get(t.toAccountId) ?? null)
@@ -327,7 +353,13 @@ export const financeRouter = router({
         accounts: accountsOut,
         jars: jarsOut,
         businesses,
-        totals: { available, inJars, netWorth: available + inJars },
+        totals: {
+          available,
+          inJars,
+          lentOut,
+          netWorth: available + inJars + lentOut,
+        },
+        lends,
         businessBalances,
         month: {
           income: monthIncome,
@@ -567,6 +599,7 @@ export const financeRouter = router({
         businessId: z.string().nullish(),
         toBusinessId: z.string().nullish(),
         jarId: z.string().nullish(),
+        counterparty: z.string().nullish(),
       }),
     )
     .mutation(({ ctx, input }) => {
@@ -577,11 +610,21 @@ export const financeRouter = router({
         input.type === "expense" ||
         input.type === "transfer" ||
         input.type === "jar_in" ||
-        input.type === "jar_out"
+        input.type === "jar_out" ||
+        input.type === "lend" ||
+        input.type === "lend_repay"
       if (needsAccount && !input.accountId)
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "Pick an account",
+        })
+      if (
+        (input.type === "lend" || input.type === "lend_repay") &&
+        !input.counterparty?.trim()
+      )
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Enter who the money is with",
         })
       if (input.type === "transfer" && !input.toAccountId)
         throw new TRPCError({
@@ -616,6 +659,7 @@ export const financeRouter = router({
           businessId: input.businessId || null,
           toBusinessId: input.toBusinessId || null,
           jarId: input.jarId || null,
+          counterparty: input.counterparty?.trim() || null,
         },
       })
     }),
@@ -634,6 +678,7 @@ export const financeRouter = router({
         businessId: z.string().nullish(),
         toBusinessId: z.string().nullish(),
         jarId: z.string().nullish(),
+        counterparty: z.string().nullish(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -643,9 +688,19 @@ export const financeRouter = router({
         input.type === "expense" ||
         input.type === "transfer" ||
         input.type === "jar_in" ||
-        input.type === "jar_out"
+        input.type === "jar_out" ||
+        input.type === "lend" ||
+        input.type === "lend_repay"
       if (needsAccount && !input.accountId)
         throw new TRPCError({ code: "BAD_REQUEST", message: "Pick an account" })
+      if (
+        (input.type === "lend" || input.type === "lend_repay") &&
+        !input.counterparty?.trim()
+      )
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Enter who the money is with",
+        })
       if (input.type === "transfer" && !input.toAccountId)
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -679,6 +734,7 @@ export const financeRouter = router({
           businessId: input.businessId || null,
           toBusinessId: input.toBusinessId || null,
           jarId: input.jarId || null,
+          counterparty: input.counterparty?.trim() || null,
         },
       })
     }),
