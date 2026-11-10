@@ -75,6 +75,8 @@ const MONTHS = [
   "Dec",
 ]
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
 export const financeRouter = router({
   // --- Everything the dashboard needs in one round trip. ---
   overview: adminProcedure
@@ -226,12 +228,12 @@ export const financeRouter = router({
           now.getMonth(),
           now.getDate(),
         )
-        for (let i = 13; i >= 0; i--) {
+        for (let i = 6; i >= 0; i--) {
           const s = new Date(startDay)
           s.setDate(startDay.getDate() - i)
           const e = new Date(s)
           e.setDate(s.getDate() + 1)
-          bucket(s, e, `${s.getDate()}/${s.getMonth() + 1}`)
+          bucket(s, e, WEEKDAYS[s.getDay()])
         }
       } else if (trendMode === "weekly") {
         const tomorrow = new Date(
