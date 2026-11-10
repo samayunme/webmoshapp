@@ -279,6 +279,68 @@ export const financeRouter = router({
       }
     }),
 
+  // --- A single business's full stats + transactions ---
+  businessDetail: adminProcedure
+    .input(z.object({ businessId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const ownerId = ctx.user.id
+      const biz = await prisma.financeBusiness.findFirst({
+        where: { id: input.businessId, ownerId },
+      })
+      if (!biz) throw new TRPCError({ code: "NOT_FOUND" })
+
+      const [all, accounts, allBiz] = await Promise.all([
+        prisma.financeTransaction.findMany({
+          where: { ownerId },
+          orderBy: { date: "desc" },
+        }),
+        prisma.financeAccount.findMany({ where: { ownerId } }),
+        prisma.financeBusiness.findMany({ where: { ownerId } }),
+      ])
+      const accName = new Map(accounts.map((a) => [a.id, a.name]))
+      const bizName = new Map(allBiz.map((b) => [b.id, b.name]))
+
+      // Personal collects every salary draw; a business shows its own rows.
+      const rows = all.filter((t) =>
+        biz.isPersonal
+          ? t.businessId === biz.id || t.type === "salary"
+          : t.businessId === biz.id,
+      )
+      const income = rows
+        .filter((t) => t.type === "income")
+        .reduce((s, t) => s + t.amount, 0)
+      const expense = rows
+        .filter((t) => t.type === "expense")
+        .reduce((s, t) => s + t.amount, 0)
+      const salary = rows
+        .filter((t) => t.type === "salary")
+        .reduce((s, t) => s + t.amount, 0)
+      const balance = biz.isPersonal
+        ? salary + income - expense
+        : income - expense - salary
+
+      return {
+        business: { id: biz.id, name: biz.name, isPersonal: biz.isPersonal },
+        income,
+        expense,
+        salary,
+        balance,
+        transactions: rows.slice(0, 300).map((t) => ({
+          id: t.id,
+          type: t.type as TxnType,
+          amount: t.amount,
+          date: t.date,
+          note: t.note,
+          category: t.category,
+          accountName: t.accountId ? (accName.get(t.accountId) ?? null) : null,
+          sourceBusiness:
+            t.type === "salary" && t.businessId
+              ? (bizName.get(t.businessId) ?? null)
+              : null,
+        })),
+      }
+    }),
+
   // --- Accounts ---
   createAccount: adminProcedure
     .input(

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import type { inferRouterOutputs } from "@trpc/server"
 import type { AppRouter } from "@/lib/trpc/routers"
@@ -31,8 +31,6 @@ import {
   ArrowRightLeftIcon,
   Trash2Icon,
   DownloadIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   Loader2Icon,
   LandmarkIcon,
   SmartphoneIcon,
@@ -65,16 +63,6 @@ const nowYm = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
 }
-const shiftMonth = (ym: string, delta: number) => {
-  const [y, m] = ym.split("-").map(Number)
-  const d = new Date(y, m - 1 + delta, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
-}
-const monthLabel = (ym: string) => {
-  const [y, m] = ym.split("-").map(Number)
-  return `${MONTH_NAMES[m - 1]} ${y}`
-}
-
 const ACCOUNT_ICON = {
   bank: LandmarkIcon,
   mfs: SmartphoneIcon,
@@ -103,18 +91,14 @@ type Overview = inferRouterOutputs<AppRouter>["finance"]["overview"]
 type TxnRow = Overview["transactions"][number]
 
 export default function FinancePage() {
-  const [month, setMonth] = useState(nowYm)
-  const [business, setBusiness] = useState<string | null>(null)
   const [txnOpen, setTxnOpen] = useState(false)
   const [acctOpen, setAcctOpen] = useState(false)
   const [jarOpen, setJarOpen] = useState(false)
   const [bizOpen, setBizOpen] = useState(false)
+  const [detailBiz, setDetailBiz] = useState<string | null>(null)
 
   const utils = trpc.useUtils()
-  const { data, isLoading } = trpc.finance.overview.useQuery({
-    month,
-    businessId: business ?? undefined,
-  })
+  const { data, isLoading } = trpc.finance.overview.useQuery(undefined)
   const invalidate = () => utils.finance.overview.invalidate()
 
   const delTxn = trpc.finance.deleteTransaction.useMutation({
@@ -154,7 +138,7 @@ export default function FinancePage() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `finance-${month}.csv`
+    a.download = `finance-${nowYm()}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -199,60 +183,7 @@ export default function FinancePage() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            onClick={() => setMonth((m) => shiftMonth(m, -1))}
-          >
-            <ChevronLeftIcon className="size-4" />
-          </Button>
-          <span className="w-36 text-center text-sm font-medium text-foreground">
-            {monthLabel(month)}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            onClick={() => setMonth((m) => shiftMonth(m, 1))}
-          >
-            <ChevronRightIcon className="size-4" />
-          </Button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterChip
-            active={business === null}
-            onClick={() => setBusiness(null)}
-          >
-            All
-          </FilterChip>
-          {data.businesses
-            .filter((b) => !b.archived)
-            .map((b) => (
-              <FilterChip
-                key={b.id}
-                active={business === b.id}
-                onClick={() => setBusiness(b.id)}
-                color={b.color}
-              >
-                {b.name}
-              </FilterChip>
-            ))}
-          <button
-            type="button"
-            onClick={() => setBizOpen(true)}
-            className="rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted"
-          >
-            <PlusIcon className="inline size-3" /> Business
-          </button>
-        </div>
-      </div>
-
-      {/* Segment balances */}
+      {/* Segment balances — click a business to see its full statistics */}
       <div className="flex gap-3 overflow-x-auto pb-1">
         <BalanceCard
           label="Net worth"
@@ -267,8 +198,17 @@ export default function FinancePage() {
             value={taka(b.balance)}
             tone={b.isPersonal ? "violet" : "sky"}
             color={b.color}
+            onClick={() => setDetailBiz(b.id)}
           />
         ))}
+        <button
+          type="button"
+          onClick={() => setBizOpen(true)}
+          className="flex min-w-[120px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-border text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
+        >
+          <PlusIcon className="size-4" />
+          Add business
+        </button>
       </div>
 
       {/* Stat cards */}
@@ -288,14 +228,14 @@ export default function FinancePage() {
           icon={LandmarkIcon}
         />
         <StatCard
-          label={`Income · ${MONTH_NAMES[Number(month.slice(5)) - 1].slice(0, 3)}`}
+          label={`Income · ${MONTH_NAMES[new Date().getMonth()].slice(0, 3)}`}
           value={taka(data.month.income)}
           hint="This month"
           tone="emerald"
           icon={TrendingUpIcon}
         />
         <StatCard
-          label={`Expense · ${MONTH_NAMES[Number(month.slice(5)) - 1].slice(0, 3)}`}
+          label={`Expense · ${MONTH_NAMES[new Date().getMonth()].slice(0, 3)}`}
           value={taka(data.month.expense)}
           hint={`Net ${taka(data.month.net)}`}
           tone="rose"
@@ -306,7 +246,34 @@ export default function FinancePage() {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left: charts + transactions */}
         <div className="space-y-6 lg:col-span-2">
-          {/* Trend */}
+          {/* Transactions (first) */}
+          <div className="rounded-2xl border border-border bg-card shadow-sm">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3">
+              <h2 className="text-sm font-semibold text-foreground">
+                Transactions
+              </h2>
+              <span className="text-xs text-muted-foreground">
+                {data.transactions.length} shown
+              </span>
+            </div>
+            {data.transactions.length === 0 ? (
+              <p className="px-5 py-12 text-center text-sm text-muted-foreground">
+                No transactions yet. Add your first income or expense.
+              </p>
+            ) : (
+              <div className="divide-y divide-border">
+                {data.transactions.map((t) => (
+                  <TransactionRow
+                    key={t.id}
+                    t={t}
+                    onDelete={() => delTxn.mutate({ id: t.id })}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Trend (under transactions) */}
           <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-foreground">
@@ -343,33 +310,6 @@ export default function FinancePage() {
                 <Bar dataKey="expense" fill="#f43f5e" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
-          </div>
-
-          {/* Transactions */}
-          <div className="rounded-2xl border border-border bg-card shadow-sm">
-            <div className="flex items-center justify-between border-b border-border px-5 py-3">
-              <h2 className="text-sm font-semibold text-foreground">
-                Transactions
-              </h2>
-              <span className="text-xs text-muted-foreground">
-                {data.transactions.length} shown
-              </span>
-            </div>
-            {data.transactions.length === 0 ? (
-              <p className="px-5 py-12 text-center text-sm text-muted-foreground">
-                No transactions yet. Add your first income or expense.
-              </p>
-            ) : (
-              <div className="divide-y divide-border">
-                {data.transactions.map((t) => (
-                  <TransactionRow
-                    key={t.id}
-                    t={t}
-                    onDelete={() => delTxn.mutate({ id: t.id })}
-                  />
-                ))}
-              </div>
-            )}
           </div>
         </div>
 
@@ -518,6 +458,11 @@ export default function FinancePage() {
         onClose={() => setBizOpen(false)}
         onSaved={invalidate}
       />
+      <BusinessDetailDialog
+        businessId={detailBiz}
+        onClose={() => setDetailBiz(null)}
+        onChanged={invalidate}
+      />
     </div>
   )
 }
@@ -526,61 +471,34 @@ export default function FinancePage() {
 // Small building blocks
 // ---------------------------------------------------------------------------
 
-function FilterChip({
-  active,
-  onClick,
-  color,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  color?: string | null
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-        active
-          ? "bg-foreground text-background"
-          : "border border-border text-muted-foreground hover:bg-muted"
-      }`}
-    >
-      {color && (
-        <span
-          className="size-2 rounded-full"
-          style={{ backgroundColor: color }}
-        />
-      )}
-      {children}
-    </button>
-  )
-}
-
 function BalanceCard({
   label,
   value,
   tone,
   color,
   primary,
+  onClick,
 }: {
   label: string
   value: string
   tone: "emerald" | "sky" | "violet"
   color?: string | null
   primary?: boolean
+  onClick?: () => void
 }) {
   const dot = {
     emerald: "bg-emerald-500",
     sky: "bg-sky-500",
     violet: "bg-violet-500",
   }[tone]
+  const Tag = onClick ? "button" : "div"
   return (
-    <div
-      className={`min-w-[160px] flex-1 rounded-2xl border bg-card p-4 shadow-sm ${
+    <Tag
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      className={`min-w-[160px] flex-1 rounded-2xl border bg-card p-4 text-left shadow-sm transition-colors ${
         primary ? "border-emerald-500/40" : "border-border"
-      }`}
+      } ${onClick ? "hover:border-sky-400/60 hover:bg-muted/40" : ""}`}
     >
       <div className="flex items-center gap-1.5">
         <span
@@ -596,7 +514,7 @@ function BalanceCard({
       <p className="mt-2 text-xl font-bold tabular-nums text-foreground">
         {value}
       </p>
-    </div>
+    </Tag>
   )
 }
 
@@ -1284,5 +1202,226 @@ function BusinessDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function BusinessDetailDialog({
+  businessId,
+  onClose,
+  onChanged,
+}: {
+  businessId: string | null
+  onClose: () => void
+  onChanged: () => void
+}) {
+  const { data } = trpc.finance.businessDetail.useQuery(
+    { businessId: businessId ?? "" },
+    { enabled: !!businessId },
+  )
+  const [name, setName] = useState("")
+  const [editing, setEditing] = useState(false)
+
+  useEffect(() => {
+    if (data?.business.name) setName(data.business.name)
+    setEditing(false)
+  }, [data?.business.name])
+
+  const utils = trpc.useUtils()
+  const rename = trpc.finance.updateBusiness.useMutation({
+    onSuccess: () => {
+      onChanged()
+      if (businessId) utils.finance.businessDetail.invalidate({ businessId })
+      setEditing(false)
+      toast.success("Renamed")
+    },
+    onError: (e) => toast.error(e.message),
+  })
+  const remove = trpc.finance.deleteBusiness.useMutation({
+    onSuccess: () => {
+      onChanged()
+      toast.success("Business deleted")
+      onClose()
+    },
+    onError: (e) => toast.error(e.message),
+  })
+
+  return (
+    <Dialog open={!!businessId} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {data?.business.name ?? "Business"}
+            {data?.business.isPersonal && (
+              <span className="rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+                Personal
+              </span>
+            )}
+          </DialogTitle>
+          <DialogDescription>
+            Full statistics and transactions.
+          </DialogDescription>
+        </DialogHeader>
+
+        {!data ? (
+          <div className="flex justify-center py-10">
+            <Loader2Icon className="size-5 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {/* Edit name */}
+            {editing ? (
+              <div className="flex items-center gap-2">
+                <Input value={name} onChange={(e) => setName(e.target.value)} />
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    businessId &&
+                    name.trim() &&
+                    rename.mutate({ id: businessId, name: name.trim() })
+                  }
+                  disabled={rename.isPending}
+                >
+                  Save
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setEditing(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="text-xs font-medium text-sky-600 hover:underline dark:text-sky-400"
+              >
+                Rename
+              </button>
+            )}
+
+            {/* Stats */}
+            <div className="grid grid-cols-2 gap-3">
+              <MiniStat label="Balance" value={taka(data.balance)} strong />
+              <MiniStat
+                label={data.business.isPersonal ? "Salary in" : "Salary drawn"}
+                value={taka(data.salary)}
+              />
+              <MiniStat
+                label="Income"
+                value={taka(data.income)}
+                tone="emerald"
+              />
+              <MiniStat
+                label="Expense"
+                value={taka(data.expense)}
+                tone="rose"
+              />
+            </div>
+
+            {/* Transactions */}
+            <div className="rounded-xl border border-border">
+              <p className="border-b border-border px-4 py-2 text-xs font-semibold text-muted-foreground">
+                Transactions ({data.transactions.length})
+              </p>
+              {data.transactions.length === 0 ? (
+                <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+                  No transactions for this business yet.
+                </p>
+              ) : (
+                <div className="max-h-64 divide-y divide-border overflow-y-auto">
+                  {data.transactions.map((t) => {
+                    const meta = TXN_META[t.type]
+                    return (
+                      <div
+                        key={t.id}
+                        className="flex items-center justify-between gap-3 px-4 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm text-foreground">
+                            {t.category || t.note || meta.label}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {new Date(t.date).toLocaleDateString()}
+                            {t.sourceBusiness
+                              ? ` · from ${t.sourceBusiness}`
+                              : t.accountName
+                                ? ` · ${t.accountName}`
+                                : ""}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 text-sm font-semibold tabular-nums ${meta.cls}`}
+                        >
+                          {meta.sign}
+                          {taka(t.amount)}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <DialogFooter className="sm:justify-between">
+          {data && !data.business.isPersonal ? (
+            <Button
+              variant="ghost"
+              className="text-rose-500 hover:text-rose-600"
+              onClick={() => {
+                if (
+                  businessId &&
+                  confirm(
+                    "Delete this business? Its transactions stay but become untagged.",
+                  )
+                )
+                  remove.mutate({ id: businessId })
+              }}
+              disabled={remove.isPending}
+            >
+              <Trash2Icon className="size-4" />
+              Delete
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button variant="outline" onClick={onClose}>
+            Close
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function MiniStat({
+  label,
+  value,
+  tone,
+  strong,
+}: {
+  label: string
+  value: string
+  tone?: "emerald" | "rose"
+  strong?: boolean
+}) {
+  const cls =
+    tone === "emerald"
+      ? "text-emerald-600 dark:text-emerald-400"
+      : tone === "rose"
+        ? "text-rose-600 dark:text-rose-400"
+        : "text-foreground"
+  return (
+    <div className="rounded-xl border border-border p-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p
+        className={`mt-1 tabular-nums ${strong ? "text-lg font-bold" : "text-base font-semibold"} ${cls}`}
+      >
+        {value}
+      </p>
+    </div>
   )
 }
