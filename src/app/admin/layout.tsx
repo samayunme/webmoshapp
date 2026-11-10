@@ -30,6 +30,7 @@ const breadcrumbTitles: Record<string, string> = {
   "/admin/ai-agent": "AI Agent",
   "/admin/wallet": "Wallet",
   "/admin/payments": "Payments",
+  "/admin/finance": "Finance",
   "/admin/discussions": "Discussions",
   "/admin/settings": "Settings",
 }

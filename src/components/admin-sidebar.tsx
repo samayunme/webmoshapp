@@ -150,6 +150,7 @@ const links: {
     icon: ArrowLeftRightIcon,
     badge: "exchange",
   },
+  { title: "Finance", href: "/admin/finance", icon: WalletIcon },
   { title: "Emails", href: "/admin/emails", icon: MailIcon },
   { title: "AI Agent", href: "/admin/ai-agent", icon: SparklesIcon },
   { title: "Settings", href: "/admin/settings", icon: Settings },

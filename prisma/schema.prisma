@@ -801,3 +801,83 @@ model AdminFavoriteClient {
   @@index([adminId])
   @@map("admin_favorite_client")
 }
+
+// ---------------------------------------------------------------------------
+// Finance: admin-only expense & balance tracker. All rows are scoped to the
+// admin (ownerId) so each admin keeps their own books.
+// ---------------------------------------------------------------------------
+
+enum FinanceAccountType {
+  bank
+  mfs
+  cash
+  card
+  other
+}
+
+enum FinanceTxnType {
+  income
+  expense
+  transfer
+  jar_in
+  jar_out
+}
+
+model FinanceAccount {
+  id             String             @id @default(cuid())
+  ownerId        String             @map("owner_id")
+  name           String
+  type           FinanceAccountType @default(bank)
+  provider       String?            // e.g. "bKash", "City Bank"
+  openingBalance Float              @default(0) @map("opening_balance")
+  color          String?
+  archived       Boolean            @default(false)
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  @@index([ownerId])
+  @@map("finance_account")
+}
+
+model FinanceBusiness {
+  id        String   @id @default(cuid())
+  ownerId   String   @map("owner_id")
+  name      String
+  color     String?
+  archived  Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ownerId])
+  @@map("finance_business")
+}
+
+model FinanceJar {
+  id        String   @id @default(cuid())
+  ownerId   String   @map("owner_id")
+  name      String
+  target    Float    @default(0)
+  color     String?
+  archived  Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ownerId])
+  @@map("finance_jar")
+}
+
+model FinanceTransaction {
+  id          String         @id @default(cuid())
+  ownerId     String         @map("owner_id")
+  type        FinanceTxnType
+  amount      Float
+  date        DateTime       @default(now())
+  note        String?
+  category    String?
+  accountId   String?        @map("account_id")
+  toAccountId String?        @map("to_account_id")
+  businessId  String?        @map("business_id")
+  jarId       String?        @map("jar_id")
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  @@index([ownerId])
+  @@index([date])
+  @@map("finance_transaction")
+}

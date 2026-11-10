@@ -1,0 +1,418 @@
+import { z } from "zod"
+import { TRPCError } from "@trpc/server"
+import { adminProcedure, router } from "../server"
+import { prisma } from "@/lib/prisma"
+
+const ACCOUNT_TYPES = ["bank", "mfs", "cash", "card", "other"] as const
+const TXN_TYPES = [
+  "income",
+  "expense",
+  "transfer",
+  "jar_in",
+  "jar_out",
+] as const
+
+type TxnType = (typeof TXN_TYPES)[number]
+
+interface TxnRow {
+  type: TxnType
+  amount: number
+  accountId: string | null
+  toAccountId: string | null
+  jarId: string | null
+}
+
+// Running balance of an account from its transactions.
+function accountBalance(opening: number, id: string, txns: TxnRow[]): number {
+  let bal = opening
+  for (const t of txns) {
+    if ((t.type === "income" || t.type === "jar_out") && t.accountId === id)
+      bal += t.amount
+    if ((t.type === "expense" || t.type === "jar_in") && t.accountId === id)
+      bal -= t.amount
+    if (t.type === "transfer") {
+      if (t.accountId === id) bal -= t.amount
+      if (t.toAccountId === id) bal += t.amount
+    }
+  }
+  return bal
+}
+
+function jarBalance(id: string, txns: TxnRow[]): number {
+  let bal = 0
+  for (const t of txns) {
+    if (t.jarId !== id) continue
+    if (t.type === "jar_in") bal += t.amount
+    if (t.type === "jar_out") bal -= t.amount
+  }
+  return bal
+}
+
+function monthRange(month?: string) {
+  const now = new Date()
+  let y = now.getFullYear()
+  let m = now.getMonth() // 0-based
+  if (month && /^\d{4}-\d{2}$/.test(month)) {
+    y = Number(month.slice(0, 4))
+    m = Number(month.slice(5, 7)) - 1
+  }
+  return { start: new Date(y, m, 1), end: new Date(y, m + 1, 1), y, m }
+}
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+]
+
+export const financeRouter = router({
+  // --- Everything the dashboard needs in one round trip. ---
+  overview: adminProcedure
+    .input(
+      z
+        .object({
+          month: z.string().optional(),
+          businessId: z.string().optional(),
+          accountId: z.string().optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ ctx, input }) => {
+      const ownerId = ctx.user.id
+      const { start, end } = monthRange(input?.month)
+
+      const [accounts, jars, businesses, allTxns] = await Promise.all([
+        prisma.financeAccount.findMany({
+          where: { ownerId },
+          orderBy: { createdAt: "asc" },
+        }),
+        prisma.financeJar.findMany({
+          where: { ownerId },
+          orderBy: { createdAt: "asc" },
+        }),
+        prisma.financeBusiness.findMany({
+          where: { ownerId },
+          orderBy: { createdAt: "asc" },
+        }),
+        prisma.financeTransaction.findMany({
+          where: { ownerId },
+          orderBy: { date: "desc" },
+        }),
+      ])
+
+      const txRows: TxnRow[] = allTxns.map((t) => ({
+        type: t.type as TxnType,
+        amount: t.amount,
+        accountId: t.accountId,
+        toAccountId: t.toAccountId,
+        jarId: t.jarId,
+      }))
+
+      const accountsOut = accounts.map((a) => ({
+        ...a,
+        balance: accountBalance(a.openingBalance, a.id, txRows),
+      }))
+      const jarsOut = jars.map((j) => ({
+        ...j,
+        balance: jarBalance(j.id, txRows),
+      }))
+
+      const available = accountsOut
+        .filter((a) => !a.archived)
+        .reduce((s, a) => s + a.balance, 0)
+      const inJars = jarsOut
+        .filter((j) => !j.archived)
+        .reduce((s, j) => s + j.balance, 0)
+
+      // Month figures (optionally filtered by business).
+      const bizFilter = input?.businessId
+      const inMonth = allTxns.filter(
+        (t) =>
+          t.date >= start &&
+          t.date < end &&
+          (!bizFilter || t.businessId === bizFilter),
+      )
+      const monthIncome = inMonth
+        .filter((t) => t.type === "income")
+        .reduce((s, t) => s + t.amount, 0)
+      const monthExpense = inMonth
+        .filter((t) => t.type === "expense")
+        .reduce((s, t) => s + t.amount, 0)
+
+      // 6-month income/expense trend.
+      const trend: { month: string; income: number; expense: number }[] = []
+      const base = new Date(start)
+      for (let i = 5; i >= 0; i--) {
+        const s = new Date(base.getFullYear(), base.getMonth() - i, 1)
+        const e = new Date(base.getFullYear(), base.getMonth() - i + 1, 1)
+        const rows = allTxns.filter(
+          (t) =>
+            t.date >= s &&
+            t.date < e &&
+            (!bizFilter || t.businessId === bizFilter),
+        )
+        trend.push({
+          month: MONTHS[s.getMonth()],
+          income: rows
+            .filter((t) => t.type === "income")
+            .reduce((a, t) => a + t.amount, 0),
+          expense: rows
+            .filter((t) => t.type === "expense")
+            .reduce((a, t) => a + t.amount, 0),
+        })
+      }
+
+      // Expense-by-category for the selected month.
+      const catMap = new Map<string, number>()
+      for (const t of inMonth) {
+        if (t.type !== "expense") continue
+        const key = t.category?.trim() || "Uncategorised"
+        catMap.set(key, (catMap.get(key) ?? 0) + t.amount)
+      }
+      const byCategory = [...catMap.entries()]
+        .map(([category, amount]) => ({ category, amount }))
+        .sort((a, b) => b.amount - a.amount)
+
+      // Filtered transaction list for the table.
+      const accName = new Map(accounts.map((a) => [a.id, a.name]))
+      const jarName = new Map(jars.map((j) => [j.id, j.name]))
+      const bizName = new Map(businesses.map((b) => [b.id, b.name]))
+      const transactions = allTxns
+        .filter(
+          (t) =>
+            (!input?.businessId || t.businessId === input.businessId) &&
+            (!input?.accountId ||
+              t.accountId === input.accountId ||
+              t.toAccountId === input.accountId),
+        )
+        .slice(0, 300)
+        .map((t) => ({
+          id: t.id,
+          type: t.type as TxnType,
+          amount: t.amount,
+          date: t.date,
+          note: t.note,
+          category: t.category,
+          accountName: t.accountId ? (accName.get(t.accountId) ?? null) : null,
+          toAccountName: t.toAccountId
+            ? (accName.get(t.toAccountId) ?? null)
+            : null,
+          jarName: t.jarId ? (jarName.get(t.jarId) ?? null) : null,
+          businessName: t.businessId
+            ? (bizName.get(t.businessId) ?? null)
+            : null,
+        }))
+
+      return {
+        accounts: accountsOut,
+        jars: jarsOut,
+        businesses,
+        totals: { available, inJars, netWorth: available + inJars },
+        month: {
+          income: monthIncome,
+          expense: monthExpense,
+          net: monthIncome - monthExpense,
+        },
+        trend,
+        byCategory,
+        transactions,
+      }
+    }),
+
+  // --- Accounts ---
+  createAccount: adminProcedure
+    .input(
+      z.object({
+        name: z.string().min(1),
+        type: z.enum(ACCOUNT_TYPES),
+        provider: z.string().optional(),
+        openingBalance: z.number().default(0),
+        color: z.string().optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      prisma.financeAccount.create({
+        data: { ...input, ownerId: ctx.user.id },
+      }),
+    ),
+
+  updateAccount: adminProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        name: z.string().min(1).optional(),
+        type: z.enum(ACCOUNT_TYPES).optional(),
+        provider: z.string().nullish(),
+        openingBalance: z.number().optional(),
+        color: z.string().nullish(),
+        archived: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { id, ...data } = input
+      await assertOwned("financeAccount", id, ctx.user.id)
+      return prisma.financeAccount.update({ where: { id }, data })
+    }),
+
+  deleteAccount: adminProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      await assertOwned("financeAccount", input.id, ctx.user.id)
+      await prisma.financeTransaction.deleteMany({
+        where: {
+          ownerId: ctx.user.id,
+          OR: [{ accountId: input.id }, { toAccountId: input.id }],
+        },
+      })
+      return prisma.financeAccount.delete({ where: { id: input.id } })
+    }),
+
+  // --- Businesses ---
+  createBusiness: adminProcedure
+    .input(z.object({ name: z.string().min(1), color: z.string().optional() }))
+    .mutation(({ ctx, input }) =>
+      prisma.financeBusiness.create({
+        data: { ...input, ownerId: ctx.user.id },
+      }),
+    ),
+
+  updateBusiness: adminProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        name: z.string().min(1).optional(),
+        color: z.string().nullish(),
+        archived: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { id, ...data } = input
+      await assertOwned("financeBusiness", id, ctx.user.id)
+      return prisma.financeBusiness.update({ where: { id }, data })
+    }),
+
+  deleteBusiness: adminProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      await assertOwned("financeBusiness", input.id, ctx.user.id)
+      await prisma.financeTransaction.updateMany({
+        where: { ownerId: ctx.user.id, businessId: input.id },
+        data: { businessId: null },
+      })
+      return prisma.financeBusiness.delete({ where: { id: input.id } })
+    }),
+
+  // --- Jars ---
+  createJar: adminProcedure
+    .input(
+      z.object({
+        name: z.string().min(1),
+        target: z.number().default(0),
+        color: z.string().optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      prisma.financeJar.create({ data: { ...input, ownerId: ctx.user.id } }),
+    ),
+
+  updateJar: adminProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        name: z.string().min(1).optional(),
+        target: z.number().optional(),
+        color: z.string().nullish(),
+        archived: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { id, ...data } = input
+      await assertOwned("financeJar", id, ctx.user.id)
+      return prisma.financeJar.update({ where: { id }, data })
+    }),
+
+  deleteJar: adminProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      await assertOwned("financeJar", input.id, ctx.user.id)
+      await prisma.financeTransaction.deleteMany({
+        where: { ownerId: ctx.user.id, jarId: input.id },
+      })
+      return prisma.financeJar.delete({ where: { id: input.id } })
+    }),
+
+  // --- Transactions ---
+  createTransaction: adminProcedure
+    .input(
+      z.object({
+        type: z.enum(TXN_TYPES),
+        amount: z.number().positive(),
+        date: z.string().optional(),
+        note: z.string().optional(),
+        category: z.string().optional(),
+        accountId: z.string().nullish(),
+        toAccountId: z.string().nullish(),
+        businessId: z.string().nullish(),
+        jarId: z.string().nullish(),
+      }),
+    )
+    .mutation(({ ctx, input }) => {
+      // Light validation per type.
+      if (input.type === "transfer" && !input.toAccountId)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Transfer needs a destination account",
+        })
+      if ((input.type === "jar_in" || input.type === "jar_out") && !input.jarId)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Jar move needs a jar",
+        })
+      return prisma.financeTransaction.create({
+        data: {
+          ownerId: ctx.user.id,
+          type: input.type,
+          amount: input.amount,
+          date: input.date ? new Date(input.date) : new Date(),
+          note: input.note || null,
+          category: input.category || null,
+          accountId: input.accountId || null,
+          toAccountId: input.toAccountId || null,
+          businessId: input.businessId || null,
+          jarId: input.jarId || null,
+        },
+      })
+    }),
+
+  deleteTransaction: adminProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      await assertOwned("financeTransaction", input.id, ctx.user.id)
+      return prisma.financeTransaction.delete({ where: { id: input.id } })
+    }),
+})
+
+// Ensure a row belongs to the current admin before mutating it.
+async function assertOwned(
+  model:
+    | "financeAccount"
+    | "financeBusiness"
+    | "financeJar"
+    | "financeTransaction",
+  id: string,
+  ownerId: string,
+) {
+  // @ts-expect-error dynamic model access is fine here
+  const row = await prisma[model].findUnique({ where: { id } })
+  if (!row || row.ownerId !== ownerId)
+    throw new TRPCError({ code: "NOT_FOUND" })
+}
