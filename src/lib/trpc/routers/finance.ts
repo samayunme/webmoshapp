@@ -18,6 +18,68 @@ const TXN_TYPES = [
 
 type TxnType = (typeof TXN_TYPES)[number]
 
+// Shapes used to restore a deleted/created row for Undo. Validation is loose on
+// purpose — this just re-inserts data the admin already owned; ownerId is always
+// forced server-side. superjson keeps Date fields intact over the wire.
+const storedTxn = z.object({
+  id: z.string(),
+  type: z.string(),
+  amount: z.number(),
+  date: z.date(),
+  note: z.string().nullish(),
+  category: z.string().nullish(),
+  accountId: z.string().nullish(),
+  toAccountId: z.string().nullish(),
+  businessId: z.string().nullish(),
+  toBusinessId: z.string().nullish(),
+  jarId: z.string().nullish(),
+  counterparty: z.string().nullish(),
+  createdAt: z.date(),
+})
+const storedAccount = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: z.string(),
+  provider: z.string().nullish(),
+  openingBalance: z.number(),
+  color: z.string().nullish(),
+  archived: z.boolean(),
+  createdAt: z.date(),
+})
+const storedJar = z.object({
+  id: z.string(),
+  name: z.string(),
+  target: z.number(),
+  color: z.string().nullish(),
+  archived: z.boolean(),
+  createdAt: z.date(),
+})
+const storedBusiness = z.object({
+  id: z.string(),
+  name: z.string(),
+  color: z.string().nullish(),
+  isPersonal: z.boolean(),
+  archived: z.boolean(),
+  createdAt: z.date(),
+})
+type StoredTxn = z.infer<typeof storedTxn>
+const txnInsert = (ownerId: string, t: StoredTxn) => ({
+  id: t.id,
+  ownerId,
+  type: t.type as TxnType,
+  amount: t.amount,
+  date: t.date,
+  note: t.note ?? null,
+  category: t.category ?? null,
+  accountId: t.accountId ?? null,
+  toAccountId: t.toAccountId ?? null,
+  businessId: t.businessId ?? null,
+  toBusinessId: t.toBusinessId ?? null,
+  jarId: t.jarId ?? null,
+  counterparty: t.counterparty ?? null,
+  createdAt: t.createdAt,
+})
+
 interface TxnRow {
   type: TxnType
   amount: number
@@ -548,13 +610,44 @@ export const financeRouter = router({
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
       await assertOwned("financeAccount", input.id, ctx.user.id)
-      await prisma.financeTransaction.deleteMany({
-        where: {
-          ownerId: ctx.user.id,
-          OR: [{ accountId: input.id }, { toAccountId: input.id }],
+      const where = {
+        ownerId: ctx.user.id,
+        OR: [{ accountId: input.id }, { toAccountId: input.id }],
+      }
+      const [account, transactions] = await Promise.all([
+        prisma.financeAccount.findUniqueOrThrow({ where: { id: input.id } }),
+        prisma.financeTransaction.findMany({ where }),
+      ])
+      await prisma.financeTransaction.deleteMany({ where })
+      await prisma.financeAccount.delete({ where: { id: input.id } })
+      return { account, transactions }
+    }),
+
+  restoreAccount: adminProcedure
+    .input(
+      z.object({ account: storedAccount, transactions: z.array(storedTxn) }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const ownerId = ctx.user.id
+      const a = input.account
+      await prisma.financeAccount.create({
+        data: {
+          id: a.id,
+          ownerId,
+          name: a.name,
+          type: a.type as (typeof ACCOUNT_TYPES)[number],
+          provider: a.provider ?? null,
+          openingBalance: a.openingBalance,
+          color: a.color ?? null,
+          archived: a.archived,
+          createdAt: a.createdAt,
         },
       })
-      return prisma.financeAccount.delete({ where: { id: input.id } })
+      if (input.transactions.length)
+        await prisma.financeTransaction.createMany({
+          data: input.transactions.map((t) => txnInsert(ownerId, t)),
+        })
+      return { ok: true }
     }),
 
   // --- Businesses ---
@@ -585,11 +678,43 @@ export const financeRouter = router({
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
       await assertOwned("financeBusiness", input.id, ctx.user.id)
+      const [business, affected] = await Promise.all([
+        prisma.financeBusiness.findUniqueOrThrow({ where: { id: input.id } }),
+        prisma.financeTransaction.findMany({
+          where: { ownerId: ctx.user.id, businessId: input.id },
+          select: { id: true },
+        }),
+      ])
       await prisma.financeTransaction.updateMany({
         where: { ownerId: ctx.user.id, businessId: input.id },
         data: { businessId: null },
       })
-      return prisma.financeBusiness.delete({ where: { id: input.id } })
+      await prisma.financeBusiness.delete({ where: { id: input.id } })
+      return { business, txnIds: affected.map((a) => a.id) }
+    }),
+
+  restoreBusiness: adminProcedure
+    .input(z.object({ business: storedBusiness, txnIds: z.array(z.string()) }))
+    .mutation(async ({ ctx, input }) => {
+      const ownerId = ctx.user.id
+      const b = input.business
+      await prisma.financeBusiness.create({
+        data: {
+          id: b.id,
+          ownerId,
+          name: b.name,
+          color: b.color ?? null,
+          isPersonal: b.isPersonal,
+          archived: b.archived,
+          createdAt: b.createdAt,
+        },
+      })
+      if (input.txnIds.length)
+        await prisma.financeTransaction.updateMany({
+          where: { ownerId, id: { in: input.txnIds } },
+          data: { businessId: b.id },
+        })
+      return { ok: true }
     }),
 
   // --- Jars ---
@@ -625,10 +750,40 @@ export const financeRouter = router({
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
       await assertOwned("financeJar", input.id, ctx.user.id)
+      const [jar, transactions] = await Promise.all([
+        prisma.financeJar.findUniqueOrThrow({ where: { id: input.id } }),
+        prisma.financeTransaction.findMany({
+          where: { ownerId: ctx.user.id, jarId: input.id },
+        }),
+      ])
       await prisma.financeTransaction.deleteMany({
         where: { ownerId: ctx.user.id, jarId: input.id },
       })
-      return prisma.financeJar.delete({ where: { id: input.id } })
+      await prisma.financeJar.delete({ where: { id: input.id } })
+      return { jar, transactions }
+    }),
+
+  restoreJar: adminProcedure
+    .input(z.object({ jar: storedJar, transactions: z.array(storedTxn) }))
+    .mutation(async ({ ctx, input }) => {
+      const ownerId = ctx.user.id
+      const j = input.jar
+      await prisma.financeJar.create({
+        data: {
+          id: j.id,
+          ownerId,
+          name: j.name,
+          target: j.target,
+          color: j.color ?? null,
+          archived: j.archived,
+          createdAt: j.createdAt,
+        },
+      })
+      if (input.transactions.length)
+        await prisma.financeTransaction.createMany({
+          data: input.transactions.map((t) => txnInsert(ownerId, t)),
+        })
+      return { ok: true }
     }),
 
   // --- Transactions ---
@@ -791,6 +946,14 @@ export const financeRouter = router({
       await assertOwned("financeTransaction", input.id, ctx.user.id)
       return prisma.financeTransaction.delete({ where: { id: input.id } })
     }),
+
+  restoreTransaction: adminProcedure
+    .input(storedTxn)
+    .mutation(({ ctx, input }) =>
+      prisma.financeTransaction.create({
+        data: txnInsert(ctx.user.id, input),
+      }),
+    ),
 })
 
 // Ensure a row belongs to the current admin before mutating it.

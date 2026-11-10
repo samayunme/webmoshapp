@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import type { inferRouterOutputs } from "@trpc/server"
 import type { AppRouter } from "@/lib/trpc/routers"
@@ -67,6 +67,13 @@ const MONTH_NAMES = [
 ]
 
 const taka = (n: number) => `৳${Math.round(n).toLocaleString("en-US")}`
+
+// Success toast that carries an Undo action.
+const undoToast = (msg: string, undo: () => void) =>
+  toast.success(msg, {
+    duration: 6000,
+    action: { label: "Undo", onClick: undo },
+  })
 
 const nowYm = () => {
   const d = new Date()
@@ -153,20 +160,42 @@ export default function FinancePage() {
     setTxnMonth("all")
   }
 
-  const delTxn = trpc.finance.deleteTransaction.useMutation({
+  // Silent restores used by the Undo buttons (no toast → no recursion).
+  const restoreTxn = trpc.finance.restoreTransaction.useMutation({
     onSuccess: invalidate,
   })
-  const delAccount = trpc.finance.deleteAccount.useMutation({
-    onSuccess: () => {
+  const restoreAccount = trpc.finance.restoreAccount.useMutation({
+    onSuccess: invalidate,
+  })
+  const restoreJar = trpc.finance.restoreJar.useMutation({
+    onSuccess: invalidate,
+  })
+  const restoreBusiness = trpc.finance.restoreBusiness.useMutation({
+    onSuccess: invalidate,
+  })
+  const renameBizSilent = trpc.finance.updateBusiness.useMutation({
+    onSuccess: invalidate,
+  })
+  const renamePrevRef = useRef("")
+
+  const delTxn = trpc.finance.deleteTransaction.useMutation({
+    onSuccess: (data) => {
       invalidate()
-      toast.success("Account deleted")
+      undoToast("Transaction deleted", () => restoreTxn.mutate(data))
+    },
+    onError: (e) => toast.error(e.message),
+  })
+  const delAccount = trpc.finance.deleteAccount.useMutation({
+    onSuccess: (data) => {
+      invalidate()
+      undoToast("Account deleted", () => restoreAccount.mutate(data))
     },
     onError: (e) => toast.error(e.message),
   })
   const delJar = trpc.finance.deleteJar.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       invalidate()
-      toast.success("Jar deleted")
+      undoToast("Jar deleted", () => restoreJar.mutate(data))
     },
     onError: (e) => toast.error(e.message),
   })
@@ -174,15 +203,19 @@ export default function FinancePage() {
     onSuccess: () => {
       invalidate()
       setRenaming(false)
-      toast.success("Renamed")
+      const id = selected
+      const prev = renamePrevRef.current
+      undoToast("Renamed", () => {
+        if (id) renameBizSilent.mutate({ id, name: prev })
+      })
     },
     onError: (e) => toast.error(e.message),
   })
   const deleteBiz = trpc.finance.deleteBusiness.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       invalidate()
       select(null)
-      toast.success("Business deleted")
+      undoToast("Business deleted", () => restoreBusiness.mutate(data))
     },
     onError: (e) => toast.error(e.message),
   })
@@ -366,10 +399,11 @@ export default function FinancePage() {
               />
               <Button
                 size="sm"
-                onClick={() =>
-                  renameVal.trim() &&
+                onClick={() => {
+                  if (!renameVal.trim()) return
+                  renamePrevRef.current = detail?.business.name ?? ""
                   renameBiz.mutate({ id: selected, name: renameVal.trim() })
-                }
+                }}
                 disabled={!renameVal.trim() || renameBiz.isPending}
               >
                 Save
@@ -1221,6 +1255,22 @@ type TxnKind =
   | "assign"
   | "lend"
   | "lend_repay"
+// Rebuild an updateTransaction payload from a stored row (for Undo).
+const txnToUpdateInput = (t: TxnRow) => ({
+  id: t.id,
+  type: t.type,
+  amount: t.amount,
+  date: new Date(t.date).toISOString().slice(0, 10),
+  note: t.note ?? undefined,
+  category: t.category ?? undefined,
+  accountId: t.accountId ?? undefined,
+  toAccountId: t.toAccountId ?? undefined,
+  businessId: t.businessId ?? undefined,
+  toBusinessId: t.toBusinessId ?? undefined,
+  jarId: t.jarId ?? undefined,
+  counterparty: t.counterparty ?? undefined,
+})
+
 const KINDS: { id: TxnKind; label: string }[] = [
   { id: "income", label: "Income" },
   { id: "expense", label: "Expense" },
@@ -1292,17 +1342,33 @@ function TransactionDialog({
     setNote(edit?.note ?? "")
   }, [open, edit, preset, scoped, scopeBusinessId])
 
-  const done = (msg: string) => {
-    onSaved()
-    toast.success(msg)
-    onClose()
-  }
+  // Undo helpers: delete the created row, or re-apply the pre-edit snapshot.
+  const undoDelete = trpc.finance.deleteTransaction.useMutation({
+    onSuccess: onSaved,
+  })
+  const undoUpdate = trpc.finance.updateTransaction.useMutation({
+    onSuccess: onSaved,
+  })
+  const prevRef = useRef<TxnRow | null>(null)
+
   const create = trpc.finance.createTransaction.useMutation({
-    onSuccess: () => done("Transaction added"),
+    onSuccess: (data) => {
+      onSaved()
+      undoToast("Transaction added", () => undoDelete.mutate({ id: data.id }))
+      onClose()
+    },
     onError: (e) => toast.error(e.message),
   })
   const update = trpc.finance.updateTransaction.useMutation({
-    onSuccess: () => done("Transaction updated"),
+    onSuccess: () => {
+      onSaved()
+      const p = prevRef.current
+      if (p)
+        undoToast("Transaction updated", () =>
+          undoUpdate.mutate(txnToUpdateInput(p)),
+        )
+      onClose()
+    },
     onError: (e) => toast.error(e.message),
   })
   const pending = create.isPending || update.isPending
@@ -1346,8 +1412,10 @@ function TransactionDialog({
           : undefined,
       businessId: businessId || undefined,
     }
-    if (edit) update.mutate({ id: edit.id, ...payload })
-    else create.mutate(payload)
+    if (edit) {
+      prevRef.current = edit
+      update.mutate({ id: edit.id, ...payload })
+    } else create.mutate(payload)
   }
 
   const acctLabel =
@@ -1631,17 +1699,40 @@ function AccountDialog({
     setOpening(edit ? String(edit.openingBalance) : "")
   }, [open, edit])
 
-  const done = (msg: string) => {
-    onSaved()
-    toast.success(msg)
-    onClose()
-  }
+  const undoDelete = trpc.finance.deleteAccount.useMutation({
+    onSuccess: onSaved,
+  })
+  const undoUpdate = trpc.finance.updateAccount.useMutation({
+    onSuccess: onSaved,
+  })
+  const prevRef = useRef<Overview["accounts"][number] | null>(null)
+
   const create = trpc.finance.createAccount.useMutation({
-    onSuccess: () => done("Account added"),
+    onSuccess: (data) => {
+      onSaved()
+      undoToast("Account added", () => undoDelete.mutate({ id: data.id }))
+      onClose()
+    },
     onError: (e) => toast.error(e.message),
   })
   const update = trpc.finance.updateAccount.useMutation({
-    onSuccess: () => done("Account updated"),
+    onSuccess: () => {
+      onSaved()
+      const p = prevRef.current
+      if (p)
+        undoToast("Account updated", () =>
+          undoUpdate.mutate({
+            id: p.id,
+            name: p.name,
+            type: p.type as typeof type,
+            provider: p.provider ?? undefined,
+            openingBalance: p.openingBalance,
+            color: p.color ?? undefined,
+            archived: p.archived,
+          }),
+        )
+      onClose()
+    },
     onError: (e) => toast.error(e.message),
   })
   const pending = create.isPending || update.isPending
@@ -1654,8 +1745,10 @@ function AccountDialog({
       provider: provider || undefined,
       openingBalance: Number(opening) || 0,
     }
-    if (edit) update.mutate({ id: edit.id, ...payload })
-    else create.mutate(payload)
+    if (edit) {
+      prevRef.current = edit
+      update.mutate({ id: edit.id, ...payload })
+    } else create.mutate(payload)
   }
 
   return (
@@ -1731,10 +1824,11 @@ function JarDialog({
 }) {
   const [name, setName] = useState("")
   const [target, setTarget] = useState("")
+  const undoDelete = trpc.finance.deleteJar.useMutation({ onSuccess: onSaved })
   const create = trpc.finance.createJar.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       onSaved()
-      toast.success("Jar created")
+      undoToast("Jar created", () => undoDelete.mutate({ id: data.id }))
       setName("")
       setTarget("")
       onClose()
@@ -1802,10 +1896,13 @@ function BusinessDialog({
   onSaved: () => void
 }) {
   const [name, setName] = useState("")
+  const undoDelete = trpc.finance.deleteBusiness.useMutation({
+    onSuccess: onSaved,
+  })
   const create = trpc.finance.createBusiness.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       onSaved()
-      toast.success("Business added")
+      undoToast("Business added", () => undoDelete.mutate({ id: data.id }))
       setName("")
       onClose()
     },
