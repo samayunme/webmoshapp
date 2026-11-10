@@ -30,6 +30,7 @@ import {
   PiggyBankIcon,
   ArrowRightLeftIcon,
   Trash2Icon,
+  PencilIcon,
   DownloadIcon,
   Loader2Icon,
   LandmarkIcon,
@@ -92,7 +93,11 @@ type TxnRow = Overview["transactions"][number]
 
 export default function FinancePage() {
   const [txnOpen, setTxnOpen] = useState(false)
+  const [editTxn, setEditTxn] = useState<TxnRow | null>(null)
   const [acctOpen, setAcctOpen] = useState(false)
+  const [editAcct, setEditAcct] = useState<Overview["accounts"][number] | null>(
+    null,
+  )
   const [jarOpen, setJarOpen] = useState(false)
   const [bizOpen, setBizOpen] = useState(false)
   // null = Net worth / everything; otherwise a business id (incl. Personal).
@@ -204,6 +209,10 @@ export default function FinancePage() {
         date: t.date,
         note: t.note,
         category: t.category,
+        accountId: t.accountId,
+        toAccountId: t.toAccountId,
+        jarId: t.jarId,
+        businessId: t.businessId,
         accountName: t.accountName,
         toAccountName: null,
         jarName: null,
@@ -235,7 +244,13 @@ export default function FinancePage() {
             <DownloadIcon className="size-4" />
             Export
           </Button>
-          <Button size="sm" onClick={() => setTxnOpen(true)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditTxn(null)
+              setTxnOpen(true)
+            }}
+          >
             <PlusIcon className="size-4" />
             Add transaction
           </Button>
@@ -435,6 +450,10 @@ export default function FinancePage() {
                   <TransactionRow
                     key={t.id}
                     t={t}
+                    onEdit={() => {
+                      setEditTxn(t)
+                      setTxnOpen(true)
+                    }}
                     onDelete={() => delTxn.mutate({ id: t.id })}
                   />
                 ))}
@@ -487,7 +506,10 @@ export default function FinancePage() {
           {/* Accounts */}
           <Section
             title="Accounts"
-            onAdd={() => setAcctOpen(true)}
+            onAdd={() => {
+              setEditAcct(null)
+              setAcctOpen(true)
+            }}
             addLabel="Account"
           >
             {accounts.length === 0 ? (
@@ -515,6 +537,17 @@ export default function FinancePage() {
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
                         {taka(a.balance)}
                       </span>
+                      <button
+                        type="button"
+                        title="Edit account"
+                        onClick={() => {
+                          setEditAcct(a)
+                          setAcctOpen(true)
+                        }}
+                        className="shrink-0 text-muted-foreground/40 opacity-0 transition hover:text-sky-500 group-hover:opacity-100"
+                      >
+                        <PencilIcon className="size-4" />
+                      </button>
                       <button
                         type="button"
                         title="Delete account"
@@ -618,7 +651,11 @@ export default function FinancePage() {
 
       <TransactionDialog
         open={txnOpen}
-        onClose={() => setTxnOpen(false)}
+        edit={editTxn}
+        onClose={() => {
+          setTxnOpen(false)
+          setEditTxn(null)
+        }}
         accounts={data.accounts}
         jars={data.jars}
         businesses={data.businesses}
@@ -626,7 +663,11 @@ export default function FinancePage() {
       />
       <AccountDialog
         open={acctOpen}
-        onClose={() => setAcctOpen(false)}
+        edit={editAcct}
+        onClose={() => {
+          setAcctOpen(false)
+          setEditAcct(null)
+        }}
         onSaved={invalidate}
       />
       <JarDialog
@@ -811,7 +852,15 @@ const TXN_META: Record<
   },
 }
 
-function TransactionRow({ t, onDelete }: { t: TxnRow; onDelete: () => void }) {
+function TransactionRow({
+  t,
+  onEdit,
+  onDelete,
+}: {
+  t: TxnRow
+  onEdit: () => void
+  onDelete: () => void
+}) {
   const meta = TXN_META[t.type]
   const Icon = meta.icon
   const detail =
@@ -846,6 +895,14 @@ function TransactionRow({ t, onDelete }: { t: TxnRow; onDelete: () => void }) {
         {meta.sign}
         {taka(t.amount)}
       </span>
+      <button
+        type="button"
+        onClick={onEdit}
+        className="shrink-0 text-muted-foreground/40 opacity-0 transition hover:text-sky-500 group-hover:opacity-100"
+        title="Edit"
+      >
+        <PencilIcon className="size-4" />
+      </button>
       <button
         type="button"
         onClick={onDelete}
@@ -898,6 +955,7 @@ const KINDS: { id: TxnKind; label: string }[] = [
 
 function TransactionDialog({
   open,
+  edit,
   onClose,
   accounts,
   jars,
@@ -905,6 +963,7 @@ function TransactionDialog({
   onSaved,
 }: {
   open: boolean
+  edit: TxnRow | null
   onClose: () => void
   accounts: Overview["accounts"]
   jars: Overview["jars"]
@@ -921,17 +980,38 @@ function TransactionDialog({
   const [category, setCategory] = useState("")
   const [note, setNote] = useState("")
 
+  // Prefill when editing, reset when adding.
+  useEffect(() => {
+    if (!open) return
+    setKind((edit?.type as TxnKind) ?? "expense")
+    setAmount(edit ? String(edit.amount) : "")
+    setDate(
+      edit
+        ? new Date(edit.date).toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10),
+    )
+    setAccountId(edit?.accountId ?? "")
+    setToAccountId(edit?.toAccountId ?? "")
+    setJarId(edit?.jarId ?? "")
+    setBusinessId(edit?.businessId ?? "")
+    setCategory(edit?.category ?? "")
+    setNote(edit?.note ?? "")
+  }, [open, edit])
+
+  const done = (msg: string) => {
+    onSaved()
+    toast.success(msg)
+    onClose()
+  }
   const create = trpc.finance.createTransaction.useMutation({
-    onSuccess: () => {
-      onSaved()
-      toast.success("Transaction added")
-      setAmount("")
-      setNote("")
-      setCategory("")
-      onClose()
-    },
+    onSuccess: () => done("Transaction added"),
     onError: (e) => toast.error(e.message),
   })
+  const update = trpc.finance.updateTransaction.useMutation({
+    onSuccess: () => done("Transaction updated"),
+    onError: (e) => toast.error(e.message),
+  })
+  const pending = create.isPending || update.isPending
 
   const submit = () => {
     const amt = Number(amount)
@@ -943,20 +1023,22 @@ function TransactionDialog({
       return toast.error("Pick a destination account")
     if (kind === "salary" && !businessId)
       return toast.error("Pick a business to draw salary from")
-    create.mutate({
+    const payload = {
       type: kind,
       amount: amt,
       date,
       note: note || undefined,
       category: category || undefined,
-      accountId: accountId || undefined,
+      accountId: kind === "salary" ? undefined : accountId || undefined,
       toAccountId: kind === "transfer" ? toAccountId || undefined : undefined,
       jarId:
         kind === "jar_in" || kind === "jar_out"
           ? jarId || undefined
           : undefined,
       businessId: businessId || undefined,
-    })
+    }
+    if (edit) update.mutate({ id: edit.id, ...payload })
+    else create.mutate(payload)
   }
 
   const acctLabel =
@@ -966,7 +1048,9 @@ function TransactionDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add transaction</DialogTitle>
+          <DialogTitle>
+            {edit ? "Edit transaction" : "Add transaction"}
+          </DialogTitle>
           <DialogDescription>
             Record income, an expense, a transfer or a jar move.
           </DialogDescription>
@@ -1126,11 +1210,9 @@ function TransactionDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={create.isPending}>
-            {create.isPending && (
-              <Loader2Icon className="size-4 animate-spin" />
-            )}
-            Add
+          <Button onClick={submit} disabled={pending}>
+            {pending && <Loader2Icon className="size-4 animate-spin" />}
+            {edit ? "Save" : "Add"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1140,10 +1222,12 @@ function TransactionDialog({
 
 function AccountDialog({
   open,
+  edit,
   onClose,
   onSaved,
 }: {
   open: boolean
+  edit: Overview["accounts"][number] | null
   onClose: () => void
   onSaved: () => void
 }) {
@@ -1154,23 +1238,46 @@ function AccountDialog({
   const [provider, setProvider] = useState("")
   const [opening, setOpening] = useState("")
 
+  useEffect(() => {
+    if (!open) return
+    setName(edit?.name ?? "")
+    setType((edit?.type as typeof type) ?? "bank")
+    setProvider(edit?.provider ?? "")
+    setOpening(edit ? String(edit.openingBalance) : "")
+  }, [open, edit])
+
+  const done = (msg: string) => {
+    onSaved()
+    toast.success(msg)
+    onClose()
+  }
   const create = trpc.finance.createAccount.useMutation({
-    onSuccess: () => {
-      onSaved()
-      toast.success("Account added")
-      setName("")
-      setProvider("")
-      setOpening("")
-      onClose()
-    },
+    onSuccess: () => done("Account added"),
     onError: (e) => toast.error(e.message),
   })
+  const update = trpc.finance.updateAccount.useMutation({
+    onSuccess: () => done("Account updated"),
+    onError: (e) => toast.error(e.message),
+  })
+  const pending = create.isPending || update.isPending
+
+  const save = () => {
+    if (!name.trim()) return toast.error("Enter a name")
+    const payload = {
+      name: name.trim(),
+      type,
+      provider: provider || undefined,
+      openingBalance: Number(opening) || 0,
+    }
+    if (edit) update.mutate({ id: edit.id, ...payload })
+    else create.mutate(payload)
+  }
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add account</DialogTitle>
+          <DialogTitle>{edit ? "Edit account" : "Add account"}</DialogTitle>
           <DialogDescription>
             A bank account, MFS (bKash/Nagad), card or cash.
           </DialogDescription>
@@ -1218,22 +1325,9 @@ function AccountDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            onClick={() => {
-              if (!name.trim()) return toast.error("Enter a name")
-              create.mutate({
-                name: name.trim(),
-                type,
-                provider: provider || undefined,
-                openingBalance: Number(opening) || 0,
-              })
-            }}
-            disabled={create.isPending}
-          >
-            {create.isPending && (
-              <Loader2Icon className="size-4 animate-spin" />
-            )}
-            Add account
+          <Button onClick={save} disabled={pending}>
+            {pending && <Loader2Icon className="size-4 animate-spin" />}
+            {edit ? "Save" : "Add account"}
           </Button>
         </DialogFooter>
       </DialogContent>

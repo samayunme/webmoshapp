@@ -252,6 +252,10 @@ export const financeRouter = router({
           date: t.date,
           note: t.note,
           category: t.category,
+          accountId: t.accountId,
+          toAccountId: t.toAccountId,
+          jarId: t.jarId,
+          businessId: t.businessId,
           accountName: t.accountId ? (accName.get(t.accountId) ?? null) : null,
           toAccountName: t.toAccountId
             ? (accName.get(t.toAccountId) ?? null)
@@ -343,6 +347,10 @@ export const financeRouter = router({
           date: t.date,
           note: t.note,
           category: t.category,
+          accountId: t.accountId,
+          toAccountId: t.toAccountId,
+          jarId: t.jarId,
+          businessId: t.businessId,
           accountName: t.accountId ? (accName.get(t.accountId) ?? null) : null,
           sourceBusiness:
             t.type === "salary" && t.businessId
@@ -524,6 +532,62 @@ export const financeRouter = router({
           type: input.type,
           amount: input.amount,
           date: input.date ? new Date(input.date) : new Date(),
+          note: input.note || null,
+          category: input.category || null,
+          accountId: input.accountId || null,
+          toAccountId: input.toAccountId || null,
+          businessId: input.businessId || null,
+          jarId: input.jarId || null,
+        },
+      })
+    }),
+
+  updateTransaction: adminProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        type: z.enum(TXN_TYPES),
+        amount: z.number().positive(),
+        date: z.string().optional(),
+        note: z.string().optional(),
+        category: z.string().optional(),
+        accountId: z.string().nullish(),
+        toAccountId: z.string().nullish(),
+        businessId: z.string().nullish(),
+        jarId: z.string().nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      await assertOwned("financeTransaction", input.id, ctx.user.id)
+      const needsAccount =
+        input.type === "income" ||
+        input.type === "expense" ||
+        input.type === "transfer" ||
+        input.type === "jar_in" ||
+        input.type === "jar_out"
+      if (needsAccount && !input.accountId)
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Pick an account" })
+      if (input.type === "transfer" && !input.toAccountId)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Transfer needs a destination account",
+        })
+      if ((input.type === "jar_in" || input.type === "jar_out") && !input.jarId)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Jar move needs a jar",
+        })
+      if (input.type === "salary" && !input.businessId)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Salary needs a business to draw from",
+        })
+      return prisma.financeTransaction.update({
+        where: { id: input.id },
+        data: {
+          type: input.type,
+          amount: input.amount,
+          date: input.date ? new Date(input.date) : undefined,
           note: input.note || null,
           category: input.category || null,
           accountId: input.accountId || null,
