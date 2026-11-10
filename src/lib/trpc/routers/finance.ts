@@ -10,6 +10,7 @@ const TXN_TYPES = [
   "transfer",
   "jar_in",
   "jar_out",
+  "salary",
 ] as const
 
 type TxnType = (typeof TXN_TYPES)[number]
@@ -90,7 +91,7 @@ export const financeRouter = router({
       const ownerId = ctx.user.id
       const { start, end } = monthRange(input?.month)
 
-      const [accounts, jars, businesses, allTxns] = await Promise.all([
+      const [accounts, jars, businessesRaw, allTxns] = await Promise.all([
         prisma.financeAccount.findMany({
           where: { ownerId },
           orderBy: { createdAt: "asc" },
@@ -108,6 +109,15 @@ export const financeRouter = router({
           orderBy: { date: "desc" },
         }),
       ])
+
+      // Ensure a built-in "Personal" segment exists (owner's take-home).
+      const businesses = [...businessesRaw]
+      if (!businesses.some((b) => b.isPersonal)) {
+        const personal = await prisma.financeBusiness.create({
+          data: { ownerId, name: "Personal", isPersonal: true },
+        })
+        businesses.push(personal)
+      }
 
       const txRows: TxnRow[] = allTxns.map((t) => ({
         type: t.type as TxnType,
@@ -132,6 +142,46 @@ export const financeRouter = router({
       const inJars = jarsOut
         .filter((j) => !j.archived)
         .reduce((s, j) => s + j.balance, 0)
+
+      // Per-segment balances. A business keeps income - expense - salary drawn.
+      // "Personal" collects all salary drawn plus its own income/expense.
+      let totalSalary = 0
+      const salaryByBiz = new Map<string, number>()
+      for (const t of allTxns) {
+        if (t.type === "salary" && t.businessId) {
+          totalSalary += t.amount
+          salaryByBiz.set(
+            t.businessId,
+            (salaryByBiz.get(t.businessId) ?? 0) + t.amount,
+          )
+        }
+      }
+      const incExp = (bizId: string) => {
+        let income = 0
+        let expense = 0
+        for (const t of allTxns) {
+          if (t.businessId !== bizId) continue
+          if (t.type === "income") income += t.amount
+          else if (t.type === "expense") expense += t.amount
+        }
+        return { income, expense }
+      }
+      const businessBalances = businesses
+        .filter((b) => !b.archived)
+        .map((b) => {
+          const { income, expense } = incExp(b.id)
+          const balance = b.isPersonal
+            ? totalSalary + income - expense
+            : income - expense - (salaryByBiz.get(b.id) ?? 0)
+          return {
+            id: b.id,
+            name: b.name,
+            color: b.color,
+            isPersonal: b.isPersonal,
+            balance,
+          }
+        })
+        .sort((a, b) => Number(a.isPersonal) - Number(b.isPersonal))
 
       // Month figures (optionally filtered by business).
       const bizFilter = input?.businessId
@@ -217,6 +267,7 @@ export const financeRouter = router({
         jars: jarsOut,
         businesses,
         totals: { available, inJars, netWorth: available + inJars },
+        businessBalances,
         month: {
           income: monthIncome,
           expense: monthExpense,
@@ -376,6 +427,11 @@ export const financeRouter = router({
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "Jar move needs a jar",
+        })
+      if (input.type === "salary" && !input.businessId)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Salary needs a business to draw from",
         })
       return prisma.financeTransaction.create({
         data: {

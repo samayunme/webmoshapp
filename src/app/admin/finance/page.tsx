@@ -252,14 +252,33 @@ export default function FinancePage() {
         </div>
       </div>
 
+      {/* Segment balances */}
+      <div className="flex gap-3 overflow-x-auto pb-1">
+        <BalanceCard
+          label="Net worth"
+          value={taka(data.totals.netWorth)}
+          tone="emerald"
+          primary
+        />
+        {data.businessBalances.map((b) => (
+          <BalanceCard
+            key={b.id}
+            label={b.name}
+            value={taka(b.balance)}
+            tone={b.isPersonal ? "violet" : "sky"}
+            color={b.color}
+          />
+        ))}
+      </div>
+
       {/* Stat cards */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Net worth"
-          value={taka(data.totals.netWorth)}
-          hint="Accounts + jars"
+          label="In jars"
+          value={taka(data.totals.inJars)}
+          hint="Set aside in jars"
           tone="emerald"
-          icon={WalletIcon}
+          icon={PiggyBankIcon}
         />
         <StatCard
           label="Available"
@@ -539,6 +558,48 @@ function FilterChip({
   )
 }
 
+function BalanceCard({
+  label,
+  value,
+  tone,
+  color,
+  primary,
+}: {
+  label: string
+  value: string
+  tone: "emerald" | "sky" | "violet"
+  color?: string | null
+  primary?: boolean
+}) {
+  const dot = {
+    emerald: "bg-emerald-500",
+    sky: "bg-sky-500",
+    violet: "bg-violet-500",
+  }[tone]
+  return (
+    <div
+      className={`min-w-[160px] flex-1 rounded-2xl border bg-card p-4 shadow-sm ${
+        primary ? "border-emerald-500/40" : "border-border"
+      }`}
+    >
+      <div className="flex items-center gap-1.5">
+        <span
+          className="size-2 rounded-full"
+          style={color ? { backgroundColor: color } : undefined}
+        >
+          {!color && <span className={`block size-2 rounded-full ${dot}`} />}
+        </span>
+        <span className="truncate text-xs font-medium text-muted-foreground">
+          {label}
+        </span>
+      </div>
+      <p className="mt-2 text-xl font-bold tabular-nums text-foreground">
+        {value}
+      </p>
+    </div>
+  )
+}
+
 function StatCard({
   label,
   value,
@@ -646,6 +707,12 @@ const TXN_META: Record<
     cls: "text-violet-600 dark:text-violet-400",
     icon: PiggyBankIcon,
   },
+  salary: {
+    label: "Salary",
+    sign: "",
+    cls: "text-amber-600 dark:text-amber-400",
+    icon: BanknoteIcon,
+  },
 }
 
 function TransactionRow({ t, onDelete }: { t: TxnRow; onDelete: () => void }) {
@@ -658,7 +725,9 @@ function TransactionRow({ t, onDelete }: { t: TxnRow; onDelete: () => void }) {
         ? `${t.accountName ?? "—"} → ${t.jarName ?? "jar"}`
         : t.type === "jar_out"
           ? `${t.jarName ?? "jar"} → ${t.accountName ?? "—"}`
-          : (t.accountName ?? "—")
+          : t.type === "salary"
+            ? `${t.businessName ?? "Business"} → Personal`
+            : (t.accountName ?? "—")
   return (
     <div className="group flex items-center gap-3 px-5 py-3">
       <span
@@ -715,11 +784,18 @@ function Field({
 const selectCls =
   "h-9 w-full rounded-md border border-border bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring/30"
 
-type TxnKind = "income" | "expense" | "transfer" | "jar_in" | "jar_out"
+type TxnKind =
+  | "income"
+  | "expense"
+  | "transfer"
+  | "jar_in"
+  | "jar_out"
+  | "salary"
 const KINDS: { id: TxnKind; label: string }[] = [
   { id: "income", label: "Income" },
   { id: "expense", label: "Expense" },
   { id: "transfer", label: "Transfer" },
+  { id: "salary", label: "Salary" },
   { id: "jar_in", label: "To jar" },
   { id: "jar_out", label: "From jar" },
 ]
@@ -764,6 +840,12 @@ function TransactionDialog({
   const submit = () => {
     const amt = Number(amount)
     if (!amt || amt <= 0) return toast.error("Enter an amount")
+    if ((kind === "jar_in" || kind === "jar_out") && !jarId)
+      return toast.error("Pick a jar")
+    if (kind === "transfer" && !toAccountId)
+      return toast.error("Pick a destination account")
+    if (kind === "salary" && !businessId)
+      return toast.error("Pick a business to draw salary from")
     create.mutate({
       type: kind,
       amount: amt,
@@ -854,32 +936,42 @@ function TransactionDialog({
             </Field>
           )}
 
-          <Field
-            label={
-              kind === "jar_in" || kind === "jar_out"
-                ? `${acctLabel} (optional)`
-                : acctLabel
-            }
-          >
-            <select
-              className={selectCls}
-              value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
+          {kind !== "salary" && (
+            <Field
+              label={
+                kind === "jar_in" || kind === "jar_out"
+                  ? `${acctLabel} (optional)`
+                  : acctLabel
+              }
             >
-              <option value="">
-                {kind === "jar_in" || kind === "jar_out"
-                  ? "None (virtual)"
-                  : "Select…"}
-              </option>
-              {accounts
-                .filter((a) => !a.archived)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-            </select>
-          </Field>
+              <select
+                className={selectCls}
+                value={accountId}
+                onChange={(e) => setAccountId(e.target.value)}
+              >
+                <option value="">
+                  {kind === "jar_in" || kind === "jar_out"
+                    ? "None (virtual)"
+                    : "Select…"}
+                </option>
+                {accounts
+                  .filter((a) => !a.archived)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+          )}
+
+          {kind === "salary" && (
+            <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+              Salary moves money from a business into your Personal balance. It
+              doesn't change account balances or net worth — it just marks it as
+              your take-home.
+            </p>
+          )}
 
           {kind === "transfer" && (
             <Field label="To account">
@@ -917,15 +1009,19 @@ function TransactionDialog({
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Business">
+            <Field label={kind === "salary" ? "From business" : "Business"}>
               <select
                 className={selectCls}
                 value={businessId}
                 onChange={(e) => setBusinessId(e.target.value)}
               >
-                <option value="">None</option>
+                <option value="">
+                  {kind === "salary" ? "Select…" : "None"}
+                </option>
                 {businesses
-                  .filter((b) => !b.archived)
+                  .filter(
+                    (b) => !b.archived && (kind !== "salary" || !b.isPersonal),
+                  )
                   .map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name}

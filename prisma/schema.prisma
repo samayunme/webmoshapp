@@ -821,6 +821,7 @@ enum FinanceTxnType {
   transfer
   jar_in
   jar_out
+  salary
 }
 
 model FinanceAccount {
@@ -839,12 +840,13 @@ model FinanceAccount {
 }
 
 model FinanceBusiness {
-  id        String   @id @default(cuid())
-  ownerId   String   @map("owner_id")
-  name      String
-  color     String?
-  archived  Boolean  @default(false)
-  createdAt DateTime @default(now()) @map("created_at")
+  id         String   @id @default(cuid())
+  ownerId    String   @map("owner_id")
+  name       String
+  color      String?
+  isPersonal Boolean  @default(false) @map("is_personal")
+  archived   Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
 
   @@index([ownerId])
   @@map("finance_business")
