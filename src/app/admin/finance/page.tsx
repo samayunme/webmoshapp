@@ -332,13 +332,11 @@ export default function FinancePage() {
           }}
         >
           <PlusIcon className="size-4" />
-          {selected
-            ? `Add to ${detail?.business.name ?? "profile"}`
-            : "Add transaction"}
+          Add transaction
         </Button>
         {selected && (
           <span className="text-xs text-muted-foreground">
-            Income &amp; expense for this profile
+            Tagged to {detail?.business.name ?? "this profile"}
           </span>
         )}
       </div>
