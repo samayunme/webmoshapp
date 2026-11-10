@@ -214,7 +214,13 @@ export default function FinancePage() {
   }
 
   const accounts = data.accounts.filter((a) => !a.archived)
-  const jars = data.jars.filter((j) => !j.archived)
+  // Jars and receivables are shown per-profile when one is selected (the money
+  // belongs to that business/Personal); in Net worth view they're the totals.
+  const jars = selected
+    ? (detail?.jars ?? [])
+    : data.jars.filter((j) => !j.archived)
+  const lends = selected ? (detail?.lends ?? []) : data.lends
+  const lentTotal = selected ? (detail?.lentOut ?? 0) : data.totals.lentOut
   const curMon = MONTH_NAMES[new Date().getMonth()].slice(0, 3)
 
   // What the main area shows: the selected business, or everything.
@@ -640,7 +646,13 @@ export default function FinancePage() {
           {/* Jars */}
           <Section title="Jars" onAdd={() => setJarOpen(true)} addLabel="Jar">
             {jars.length === 0 ? (
-              <EmptyHint text="Create savings jars with targets (e.g. Taxes, Emergency)." />
+              <EmptyHint
+                text={
+                  selected
+                    ? "No jars funded from this profile yet. Use “To jar” on Add."
+                    : "Create savings jars with targets (e.g. Taxes, Emergency)."
+                }
+              />
             ) : (
               <div className="space-y-3">
                 {jars.map((j) => {
@@ -683,7 +695,7 @@ export default function FinancePage() {
           </Section>
 
           {/* Lent out */}
-          {data.lends.length > 0 && (
+          {lends.length > 0 && (
             <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -691,11 +703,11 @@ export default function FinancePage() {
                   Lent out
                 </h2>
                 <span className="text-xs text-muted-foreground">
-                  {taka(data.totals.lentOut)} total
+                  {taka(lentTotal)} total
                 </span>
               </div>
               <div className="space-y-2">
-                {data.lends.map((l) => (
+                {lends.map((l) => (
                   <div
                     key={l.person}
                     className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2"
@@ -1193,7 +1205,9 @@ function TransactionDialog({
     setAccountId(edit?.accountId ?? "")
     setToAccountId(edit?.toAccountId ?? "")
     setJarId(edit?.jarId ?? "")
-    setBusinessId(edit?.businessId ?? (scoped ? (scopeBusinessId ?? "") : ""))
+    // New rows (a scoped add, or a "Collect" preset while a profile is open)
+    // are tagged to the selected profile so jars/lends stay with it.
+    setBusinessId(edit ? (edit.businessId ?? "") : (scopeBusinessId ?? ""))
     setToBusinessId(edit?.toBusinessId ?? "")
     setCounterparty(edit?.counterparty ?? preset?.counterparty ?? "")
     setCategory(edit?.category ?? "")

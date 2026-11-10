@@ -382,16 +382,18 @@ export const financeRouter = router({
       })
       if (!biz) throw new TRPCError({ code: "NOT_FOUND" })
 
-      const [all, accounts, allBiz] = await Promise.all([
+      const [all, accounts, allBiz, jars] = await Promise.all([
         prisma.financeTransaction.findMany({
           where: { ownerId },
           orderBy: { date: "desc" },
         }),
         prisma.financeAccount.findMany({ where: { ownerId } }),
         prisma.financeBusiness.findMany({ where: { ownerId } }),
+        prisma.financeJar.findMany({ where: { ownerId } }),
       ])
       const accName = new Map(accounts.map((a) => [a.id, a.name]))
       const bizName = new Map(allBiz.map((b) => [b.id, b.name]))
+      const jarMeta = new Map(jars.map((j) => [j.id, j]))
 
       // Personal collects every salary draw; a business shows its own rows.
       // Assigns to/from this segment are included too.
@@ -423,6 +425,45 @@ export const financeRouter = router({
         assignInAmt -
         assignOutAmt
 
+      // Jars this segment has funded and people it has lent to. These sit
+      // inside the segment's balance (they don't reduce it) but are shown
+      // separately so you can see what's set aside vs. spendable.
+      const jarAgg = new Map<string, number>()
+      const lendAgg = new Map<string, number>()
+      for (const t of all) {
+        if (t.businessId !== biz.id) continue
+        if (t.type === "jar_in" && t.jarId)
+          jarAgg.set(t.jarId, (jarAgg.get(t.jarId) ?? 0) + t.amount)
+        else if (t.type === "jar_out" && t.jarId)
+          jarAgg.set(t.jarId, (jarAgg.get(t.jarId) ?? 0) - t.amount)
+        else if (t.type === "lend") {
+          const p = t.counterparty?.trim() || "Someone"
+          lendAgg.set(p, (lendAgg.get(p) ?? 0) + t.amount)
+        } else if (t.type === "lend_repay") {
+          const p = t.counterparty?.trim() || "Someone"
+          lendAgg.set(p, (lendAgg.get(p) ?? 0) - t.amount)
+        }
+      }
+      const jarsOut = [...jarAgg.entries()]
+        .map(([jarId, bal]) => {
+          const j = jarMeta.get(jarId)
+          return {
+            id: jarId,
+            name: j?.name ?? "Jar",
+            color: j?.color ?? null,
+            target: j?.target ?? 0,
+            balance: bal,
+          }
+        })
+        .filter((j) => Math.abs(j.balance) > 0.009)
+      const lends = [...lendAgg.entries()]
+        .map(([person, outstanding]) => ({ person, outstanding }))
+        .filter((l) => Math.abs(l.outstanding) > 0.009)
+        .sort((a, b) => b.outstanding - a.outstanding)
+      const inJars = jarsOut.reduce((s, j) => s + j.balance, 0)
+      const lentOut = lends.reduce((s, l) => s + l.outstanding, 0)
+      const availableSeg = balance - inJars - lentOut
+
       const catMap = new Map<string, number>()
       for (const t of rows) {
         if (t.type !== "expense") continue
@@ -439,6 +480,11 @@ export const financeRouter = router({
         expense,
         salary,
         balance,
+        available: availableSeg,
+        inJars,
+        lentOut,
+        jars: jarsOut,
+        lends,
         byCategory,
         transactions: rows.slice(0, 300).map((t) => ({
           id: t.id,
