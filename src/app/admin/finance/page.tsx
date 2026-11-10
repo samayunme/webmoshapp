@@ -107,6 +107,7 @@ export default function FinancePage() {
   const [trendMode, setTrendMode] = useState<"daily" | "weekly" | "monthly">(
     "monthly",
   )
+  const [txnMonth, setTxnMonth] = useState("all")
 
   const utils = trpc.useUtils()
   const { data, isLoading } = trpc.finance.overview.useQuery({ trendMode })
@@ -124,6 +125,7 @@ export default function FinancePage() {
   const select = (id: string | null) => {
     setSelected(id)
     setRenaming(false)
+    setTxnMonth("all")
   }
 
   const delTxn = trpc.finance.deleteTransaction.useMutation({
@@ -224,6 +226,19 @@ export default function FinancePage() {
     : data.transactions
   const cats = selected ? (detail?.byCategory ?? []) : data.byCategory
   const catTotal = selected ? (detail?.expense ?? 0) : data.month.expense
+
+  // Transactions panel month filter.
+  const ymOf = (d: Date | string) => {
+    const dd = new Date(d)
+    return `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, "0")}`
+  }
+  const fmtYm = (ym: string) => {
+    const [y, m] = ym.split("-")
+    return `${MONTH_NAMES[Number(m) - 1]} ${y}`
+  }
+  const txnMonths = [...new Set(txns.map((t) => ymOf(t.date)))].sort().reverse()
+  const shownTxns =
+    txnMonth === "all" ? txns : txns.filter((t) => ymOf(t.date) === txnMonth)
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -444,21 +459,37 @@ export default function FinancePage() {
         <div className="space-y-6 lg:col-span-2">
           {/* Transactions (first) */}
           <div className="rounded-2xl border border-border bg-card shadow-sm">
-            <div className="flex items-center justify-between border-b border-border px-5 py-3">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
               <h2 className="text-sm font-semibold text-foreground">
                 Transactions
               </h2>
-              <span className="text-xs text-muted-foreground">
-                {txns.length} shown
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {shownTxns.length} shown
+                </span>
+                <select
+                  value={txnMonth}
+                  onChange={(e) => setTxnMonth(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring/30"
+                >
+                  <option value="all">All months</option>
+                  {txnMonths.map((ym) => (
+                    <option key={ym} value={ym}>
+                      {fmtYm(ym)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            {txns.length === 0 ? (
+            {shownTxns.length === 0 ? (
               <p className="px-5 py-12 text-center text-sm text-muted-foreground">
-                No transactions yet. Add your first income or expense.
+                {txns.length === 0
+                  ? "No transactions yet. Add your first income or expense."
+                  : "No transactions in this month."}
               </p>
             ) : (
               <div className="divide-y divide-border">
-                {txns.map((t) => (
+                {shownTxns.map((t) => (
                   <TransactionRow
                     key={t.id}
                     t={t}
