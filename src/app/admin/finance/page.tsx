@@ -239,22 +239,10 @@ export default function FinancePage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={exportCsv}>
-            <DownloadIcon className="size-4" />
-            Export
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditTxn(null)
-              setTxnOpen(true)
-            }}
-          >
-            <PlusIcon className="size-4" />
-            Add transaction
-          </Button>
-        </div>
+        <Button variant="outline" size="sm" onClick={exportCsv}>
+          <DownloadIcon className="size-4" />
+          Export
+        </Button>
       </div>
 
       {/* Segment balances — click a business to see its full statistics */}
@@ -285,6 +273,27 @@ export default function FinancePage() {
           <PlusIcon className="size-4" />
           Add business
         </button>
+      </div>
+
+      {/* Add transaction — scoped to the selected profile */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          onClick={() => {
+            setEditTxn(null)
+            setTxnOpen(true)
+          }}
+        >
+          <PlusIcon className="size-4" />
+          {selected
+            ? `Add to ${detail?.business.name ?? "profile"}`
+            : "Add transaction"}
+        </Button>
+        {selected && (
+          <span className="text-xs text-muted-foreground">
+            Income &amp; expense for this profile
+          </span>
+        )}
       </div>
 
       {/* Profile header when a business/Personal is selected */}
@@ -652,6 +661,7 @@ export default function FinancePage() {
       <TransactionDialog
         open={txnOpen}
         edit={editTxn}
+        scopeBusinessId={selected}
         onClose={() => {
           setTxnOpen(false)
           setEditTxn(null)
@@ -956,6 +966,7 @@ const KINDS: { id: TxnKind; label: string }[] = [
 function TransactionDialog({
   open,
   edit,
+  scopeBusinessId,
   onClose,
   accounts,
   jars,
@@ -964,12 +975,18 @@ function TransactionDialog({
 }: {
   open: boolean
   edit: TxnRow | null
+  scopeBusinessId: string | null
   onClose: () => void
   accounts: Overview["accounts"]
   jars: Overview["jars"]
   businesses: Overview["businesses"]
   onSaved: () => void
 }) {
+  // When adding to a selected profile, restrict to income/expense for it.
+  const scoped = !edit && !!scopeBusinessId
+  const kinds = scoped
+    ? KINDS.filter((k) => k.id === "income" || k.id === "expense")
+    : KINDS
   const [kind, setKind] = useState<TxnKind>("expense")
   const [amount, setAmount] = useState("")
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
@@ -993,10 +1010,10 @@ function TransactionDialog({
     setAccountId(edit?.accountId ?? "")
     setToAccountId(edit?.toAccountId ?? "")
     setJarId(edit?.jarId ?? "")
-    setBusinessId(edit?.businessId ?? "")
+    setBusinessId(edit?.businessId ?? (scoped ? (scopeBusinessId ?? "") : ""))
     setCategory(edit?.category ?? "")
     setNote(edit?.note ?? "")
-  }, [open, edit])
+  }, [open, edit, scoped, scopeBusinessId])
 
   const done = (msg: string) => {
     onSaved()
@@ -1058,7 +1075,7 @@ function TransactionDialog({
 
         <div className="space-y-4">
           <div className="flex flex-wrap gap-1.5">
-            {KINDS.map((k) => (
+            {kinds.map((k) => (
               <button
                 key={k.id}
                 type="button"
@@ -1175,27 +1192,7 @@ function TransactionDialog({
             </Field>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={kind === "salary" ? "From business" : "Business"}>
-              <select
-                className={selectCls}
-                value={businessId}
-                onChange={(e) => setBusinessId(e.target.value)}
-              >
-                <option value="">
-                  {kind === "salary" ? "Select…" : "None"}
-                </option>
-                {businesses
-                  .filter(
-                    (b) => !b.archived && (kind !== "salary" || !b.isPersonal),
-                  )
-                  .map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-              </select>
-            </Field>
+          {scoped ? (
             <Field label="Note">
               <Input
                 value={note}
@@ -1203,7 +1200,38 @@ function TransactionDialog({
                 placeholder="Optional"
               />
             </Field>
-          </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={kind === "salary" ? "From business" : "Business"}>
+                <select
+                  className={selectCls}
+                  value={businessId}
+                  onChange={(e) => setBusinessId(e.target.value)}
+                >
+                  <option value="">
+                    {kind === "salary" ? "Select…" : "None"}
+                  </option>
+                  {businesses
+                    .filter(
+                      (b) =>
+                        !b.archived && (kind !== "salary" || !b.isPersonal),
+                    )
+                    .map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+              <Field label="Note">
+                <Input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Optional"
+                />
+              </Field>
+            </div>
+          )}
         </div>
 
         <DialogFooter>
