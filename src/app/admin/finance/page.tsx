@@ -914,6 +914,7 @@ function TransactionDialog({
   const submit = () => {
     const amt = Number(amount)
     if (!amt || amt <= 0) return toast.error("Enter an amount")
+    if (kind !== "salary" && !accountId) return toast.error("Pick an account")
     if ((kind === "jar_in" || kind === "jar_out") && !jarId)
       return toast.error("Pick a jar")
     if (kind === "transfer" && !toAccountId)
@@ -937,11 +938,7 @@ function TransactionDialog({
   }
 
   const acctLabel =
-    kind === "income" || kind === "jar_out"
-      ? "To account"
-      : kind === "transfer"
-        ? "From account"
-        : "Account"
+    kind === "income" || kind === "jar_out" ? "To account" : "From account"
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -1011,23 +1008,13 @@ function TransactionDialog({
           )}
 
           {kind !== "salary" && (
-            <Field
-              label={
-                kind === "jar_in" || kind === "jar_out"
-                  ? `${acctLabel} (optional)`
-                  : acctLabel
-              }
-            >
+            <Field label={acctLabel}>
               <select
                 className={selectCls}
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
               >
-                <option value="">
-                  {kind === "jar_in" || kind === "jar_out"
-                    ? "None (virtual)"
-                    : "Select…"}
-                </option>
+                <option value="">Select…</option>
                 {accounts
                   .filter((a) => !a.archived)
                   .map((a) => (

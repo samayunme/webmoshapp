@@ -490,7 +490,19 @@ export const financeRouter = router({
       }),
     )
     .mutation(({ ctx, input }) => {
-      // Light validation per type.
+      // Every cash movement must touch a real account so balances stay
+      // consistent; salary is a pure business↔Personal reclassification.
+      const needsAccount =
+        input.type === "income" ||
+        input.type === "expense" ||
+        input.type === "transfer" ||
+        input.type === "jar_in" ||
+        input.type === "jar_out"
+      if (needsAccount && !input.accountId)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Pick an account",
+        })
       if (input.type === "transfer" && !input.toAccountId)
         throw new TRPCError({
           code: "BAD_REQUEST",
