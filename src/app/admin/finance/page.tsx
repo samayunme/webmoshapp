@@ -225,10 +225,12 @@ export default function FinancePage() {
         toAccountId: t.toAccountId,
         jarId: t.jarId,
         businessId: t.businessId,
+        toBusinessId: t.toBusinessId,
         accountName: t.accountName,
         toAccountName: null,
         jarName: null,
-        businessName: t.sourceBusiness,
+        businessName: t.businessName,
+        toBusinessName: t.toBusinessName,
       }))
     : data.transactions
   const cats = selected ? (detail?.byCategory ?? []) : data.byCategory
@@ -958,6 +960,12 @@ const TXN_META: Record<
     cls: "text-amber-600 dark:text-amber-400",
     icon: BanknoteIcon,
   },
+  assign: {
+    label: "Assign",
+    sign: "",
+    cls: "text-indigo-600 dark:text-indigo-400",
+    icon: ArrowRightLeftIcon,
+  },
 }
 
 function TransactionRow({
@@ -980,7 +988,9 @@ function TransactionRow({
           ? `${t.jarName ?? "jar"} → ${t.accountName ?? "—"}`
           : t.type === "salary"
             ? `${t.businessName ?? "Business"} → Personal`
-            : (t.accountName ?? "—")
+            : t.type === "assign"
+              ? `${t.businessName ?? "Pool"} → ${t.toBusinessName ?? "?"}`
+              : (t.accountName ?? "—")
   return (
     <div className="group flex items-center gap-3 px-5 py-3">
       <span
@@ -1037,11 +1047,13 @@ type TxnKind =
   | "jar_in"
   | "jar_out"
   | "salary"
+  | "assign"
 const KINDS: { id: TxnKind; label: string }[] = [
   { id: "income", label: "Income" },
   { id: "expense", label: "Expense" },
   { id: "transfer", label: "Transfer" },
   { id: "salary", label: "Salary" },
+  { id: "assign", label: "Assign" },
   { id: "jar_in", label: "To jar" },
   { id: "jar_out", label: "From jar" },
 ]
@@ -1077,6 +1089,7 @@ function TransactionDialog({
   const [toAccountId, setToAccountId] = useState("")
   const [jarId, setJarId] = useState("")
   const [businessId, setBusinessId] = useState("")
+  const [toBusinessId, setToBusinessId] = useState("")
   const [category, setCategory] = useState("")
   const [note, setNote] = useState("")
 
@@ -1094,6 +1107,7 @@ function TransactionDialog({
     setToAccountId(edit?.toAccountId ?? "")
     setJarId(edit?.jarId ?? "")
     setBusinessId(edit?.businessId ?? (scoped ? (scopeBusinessId ?? "") : ""))
+    setToBusinessId(edit?.toBusinessId ?? "")
     setCategory(edit?.category ?? "")
     setNote(edit?.note ?? "")
   }, [open, edit, scoped, scopeBusinessId])
@@ -1116,21 +1130,30 @@ function TransactionDialog({
   const submit = () => {
     const amt = Number(amount)
     if (!amt || amt <= 0) return toast.error("Enter an amount")
-    if (kind !== "salary" && !accountId) return toast.error("Pick an account")
+    if (kind !== "salary" && kind !== "assign" && !accountId)
+      return toast.error("Pick an account")
     if ((kind === "jar_in" || kind === "jar_out") && !jarId)
       return toast.error("Pick a jar")
     if (kind === "transfer" && !toAccountId)
       return toast.error("Pick a destination account")
     if (kind === "salary" && !businessId)
       return toast.error("Pick a business to draw salary from")
+    if (kind === "assign" && !toBusinessId)
+      return toast.error("Pick a destination segment")
+    if (kind === "assign" && businessId && businessId === toBusinessId)
+      return toast.error("From and To must differ")
     const payload = {
       type: kind,
       amount: amt,
       date,
       note: note || undefined,
       category: category || undefined,
-      accountId: kind === "salary" ? undefined : accountId || undefined,
+      accountId:
+        kind === "salary" || kind === "assign"
+          ? undefined
+          : accountId || undefined,
       toAccountId: kind === "transfer" ? toAccountId || undefined : undefined,
+      toBusinessId: kind === "assign" ? toBusinessId || undefined : undefined,
       jarId:
         kind === "jar_in" || kind === "jar_out"
           ? jarId || undefined
@@ -1213,7 +1236,7 @@ function TransactionDialog({
             </Field>
           )}
 
-          {kind !== "salary" && (
+          {kind !== "salary" && kind !== "assign" && (
             <Field label={acctLabel}>
               <select
                 className={selectCls}
@@ -1238,6 +1261,50 @@ function TransactionDialog({
               doesn't change account balances or net worth — it just marks it as
               your take-home.
             </p>
+          )}
+
+          {kind === "assign" && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="From">
+                  <select
+                    className={selectCls}
+                    value={businessId}
+                    onChange={(e) => setBusinessId(e.target.value)}
+                  >
+                    <option value="">Unassigned pool</option>
+                    {businesses
+                      .filter((b) => !b.archived)
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+                <Field label="To">
+                  <select
+                    className={selectCls}
+                    value={toBusinessId}
+                    onChange={(e) => setToBusinessId(e.target.value)}
+                  >
+                    <option value="">Select…</option>
+                    {businesses
+                      .filter((b) => !b.archived && b.id !== businessId)
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+              </div>
+              <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                Issue funds from the unassigned pool (or a business) to a
+                business or Personal. This only re-labels ownership — it doesn't
+                change account balances or net worth.
+              </p>
+            </>
           )}
 
           {kind === "transfer" && (
@@ -1275,7 +1342,7 @@ function TransactionDialog({
             </Field>
           )}
 
-          {scoped ? (
+          {scoped || kind === "assign" ? (
             <Field label="Note">
               <Input
                 value={note}

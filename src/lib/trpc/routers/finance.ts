@@ -11,6 +11,7 @@ const TXN_TYPES = [
   "jar_in",
   "jar_out",
   "salary",
+  "assign",
 ] as const
 
 type TxnType = (typeof TXN_TYPES)[number]
@@ -146,10 +147,13 @@ export const financeRouter = router({
         .filter((j) => !j.archived)
         .reduce((s, j) => s + j.balance, 0)
 
-      // Per-segment balances. A business keeps income - expense - salary drawn.
-      // "Personal" collects all salary drawn plus its own income/expense.
+      // Per-segment balances. A business keeps income - expense - salary drawn,
+      // plus assigns in and minus assigns out. "Personal" also collects all
+      // salary drawn. Assign/salary don't touch accounts (pure reclassification).
       let totalSalary = 0
       const salaryByBiz = new Map<string, number>()
+      const assignIn = new Map<string, number>()
+      const assignOut = new Map<string, number>()
       for (const t of allTxns) {
         if (t.type === "salary" && t.businessId) {
           totalSalary += t.amount
@@ -157,6 +161,18 @@ export const financeRouter = router({
             t.businessId,
             (salaryByBiz.get(t.businessId) ?? 0) + t.amount,
           )
+        }
+        if (t.type === "assign") {
+          if (t.toBusinessId)
+            assignIn.set(
+              t.toBusinessId,
+              (assignIn.get(t.toBusinessId) ?? 0) + t.amount,
+            )
+          if (t.businessId)
+            assignOut.set(
+              t.businessId,
+              (assignOut.get(t.businessId) ?? 0) + t.amount,
+            )
         }
       }
       const incExp = (bizId: string) => {
@@ -173,9 +189,11 @@ export const financeRouter = router({
         .filter((b) => !b.archived)
         .map((b) => {
           const { income, expense } = incExp(b.id)
-          const balance = b.isPersonal
+          const base = b.isPersonal
             ? totalSalary + income - expense
             : income - expense - (salaryByBiz.get(b.id) ?? 0)
+          const balance =
+            base + (assignIn.get(b.id) ?? 0) - (assignOut.get(b.id) ?? 0)
           return {
             id: b.id,
             name: b.name,
@@ -291,6 +309,7 @@ export const financeRouter = router({
           toAccountId: t.toAccountId,
           jarId: t.jarId,
           businessId: t.businessId,
+          toBusinessId: t.toBusinessId,
           accountName: t.accountId ? (accName.get(t.accountId) ?? null) : null,
           toAccountName: t.toAccountId
             ? (accName.get(t.toAccountId) ?? null)
@@ -298,6 +317,9 @@ export const financeRouter = router({
           jarName: t.jarId ? (jarName.get(t.jarId) ?? null) : null,
           businessName: t.businessId
             ? (bizName.get(t.businessId) ?? null)
+            : null,
+          toBusinessName: t.toBusinessId
+            ? (bizName.get(t.toBusinessId) ?? null)
             : null,
         }))
 
@@ -340,10 +362,12 @@ export const financeRouter = router({
       const bizName = new Map(allBiz.map((b) => [b.id, b.name]))
 
       // Personal collects every salary draw; a business shows its own rows.
-      const rows = all.filter((t) =>
-        biz.isPersonal
-          ? t.businessId === biz.id || t.type === "salary"
-          : t.businessId === biz.id,
+      // Assigns to/from this segment are included too.
+      const rows = all.filter(
+        (t) =>
+          t.businessId === biz.id ||
+          (t.type === "assign" && t.toBusinessId === biz.id) ||
+          (biz.isPersonal && t.type === "salary"),
       )
       const income = rows
         .filter((t) => t.type === "income")
@@ -354,9 +378,18 @@ export const financeRouter = router({
       const salary = rows
         .filter((t) => t.type === "salary")
         .reduce((s, t) => s + t.amount, 0)
-      const balance = biz.isPersonal
-        ? salary + income - expense
-        : income - expense - salary
+      const assignInAmt = rows
+        .filter((t) => t.type === "assign" && t.toBusinessId === biz.id)
+        .reduce((s, t) => s + t.amount, 0)
+      const assignOutAmt = rows
+        .filter((t) => t.type === "assign" && t.businessId === biz.id)
+        .reduce((s, t) => s + t.amount, 0)
+      const balance =
+        (biz.isPersonal
+          ? salary + income - expense
+          : income - expense - salary) +
+        assignInAmt -
+        assignOutAmt
 
       const catMap = new Map<string, number>()
       for (const t of rows) {
@@ -386,11 +419,14 @@ export const financeRouter = router({
           toAccountId: t.toAccountId,
           jarId: t.jarId,
           businessId: t.businessId,
+          toBusinessId: t.toBusinessId,
           accountName: t.accountId ? (accName.get(t.accountId) ?? null) : null,
-          sourceBusiness:
-            t.type === "salary" && t.businessId
-              ? (bizName.get(t.businessId) ?? null)
-              : null,
+          businessName: t.businessId
+            ? (bizName.get(t.businessId) ?? null)
+            : null,
+          toBusinessName: t.toBusinessId
+            ? (bizName.get(t.toBusinessId) ?? null)
+            : null,
         })),
       }
     }),
@@ -529,12 +565,13 @@ export const financeRouter = router({
         accountId: z.string().nullish(),
         toAccountId: z.string().nullish(),
         businessId: z.string().nullish(),
+        toBusinessId: z.string().nullish(),
         jarId: z.string().nullish(),
       }),
     )
     .mutation(({ ctx, input }) => {
       // Every cash movement must touch a real account so balances stay
-      // consistent; salary is a pure business↔Personal reclassification.
+      // consistent; salary/assign are pure segment reclassifications.
       const needsAccount =
         input.type === "income" ||
         input.type === "expense" ||
@@ -561,6 +598,11 @@ export const financeRouter = router({
           code: "BAD_REQUEST",
           message: "Salary needs a business to draw from",
         })
+      if (input.type === "assign" && !input.toBusinessId)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Assign needs a destination segment",
+        })
       return prisma.financeTransaction.create({
         data: {
           ownerId: ctx.user.id,
@@ -572,6 +614,7 @@ export const financeRouter = router({
           accountId: input.accountId || null,
           toAccountId: input.toAccountId || null,
           businessId: input.businessId || null,
+          toBusinessId: input.toBusinessId || null,
           jarId: input.jarId || null,
         },
       })
@@ -589,6 +632,7 @@ export const financeRouter = router({
         accountId: z.string().nullish(),
         toAccountId: z.string().nullish(),
         businessId: z.string().nullish(),
+        toBusinessId: z.string().nullish(),
         jarId: z.string().nullish(),
       }),
     )
@@ -617,6 +661,11 @@ export const financeRouter = router({
           code: "BAD_REQUEST",
           message: "Salary needs a business to draw from",
         })
+      if (input.type === "assign" && !input.toBusinessId)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Assign needs a destination segment",
+        })
       return prisma.financeTransaction.update({
         where: { id: input.id },
         data: {
@@ -628,6 +677,7 @@ export const financeRouter = router({
           accountId: input.accountId || null,
           toAccountId: input.toAccountId || null,
           businessId: input.businessId || null,
+          toBusinessId: input.toBusinessId || null,
           jarId: input.jarId || null,
         },
       })

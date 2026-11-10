@@ -822,6 +822,7 @@ enum FinanceTxnType {
   jar_in
   jar_out
   salary
+  assign
 }
 
 model FinanceAccount {
@@ -876,6 +877,7 @@ model FinanceTransaction {
   accountId   String?        @map("account_id")
   toAccountId String?        @map("to_account_id")
   businessId  String?        @map("business_id")
+  toBusinessId String?       @map("to_business_id")
   jarId       String?        @map("jar_id")
   createdAt   DateTime       @default(now()) @map("created_at")
 
