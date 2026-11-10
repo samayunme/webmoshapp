@@ -121,6 +121,13 @@ export default function FinancePage() {
   const delTxn = trpc.finance.deleteTransaction.useMutation({
     onSuccess: invalidate,
   })
+  const delAccount = trpc.finance.deleteAccount.useMutation({
+    onSuccess: () => {
+      invalidate()
+      toast.success("Account deleted")
+    },
+    onError: (e) => toast.error(e.message),
+  })
   const renameBiz = trpc.finance.updateBusiness.useMutation({
     onSuccess: () => {
       invalidate()
@@ -492,7 +499,7 @@ export default function FinancePage() {
                   return (
                     <div
                       key={a.id}
-                      className="flex items-center gap-3 rounded-xl border border-border px-3 py-2.5"
+                      className="group flex items-center gap-3 rounded-xl border border-border px-3 py-2.5"
                     >
                       <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-foreground">
                         <Icon className="size-4" />
@@ -508,6 +515,21 @@ export default function FinancePage() {
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
                         {taka(a.balance)}
                       </span>
+                      <button
+                        type="button"
+                        title="Delete account"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              `Delete "${a.name}"? Its transactions will be removed too. This can't be undone.`,
+                            )
+                          )
+                            delAccount.mutate({ id: a.id })
+                        }}
+                        className="shrink-0 text-muted-foreground/40 opacity-0 transition hover:text-rose-500 group-hover:opacity-100"
+                      >
+                        <Trash2Icon className="size-4" />
+                      </button>
                     </div>
                   )
                 })}
