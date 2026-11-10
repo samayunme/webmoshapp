@@ -17,6 +17,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
   ResponsiveContainer,
   BarChart,
   Bar,
@@ -31,6 +37,7 @@ import {
   ArrowRightLeftIcon,
   Trash2Icon,
   PencilIcon,
+  EllipsisVerticalIcon,
   DownloadIcon,
   Loader2Icon,
   LandmarkIcon,
@@ -593,21 +600,12 @@ export default function FinancePage() {
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
                         {taka(a.balance)}
                       </span>
-                      <button
-                        type="button"
-                        title="Edit account"
-                        onClick={() => {
+                      <RowActions
+                        onEdit={() => {
                           setEditAcct(a)
                           setAcctOpen(true)
                         }}
-                        className="shrink-0 text-muted-foreground/40 opacity-100 transition hover:text-sky-500 sm:opacity-0 sm:group-hover:opacity-100"
-                      >
-                        <PencilIcon className="size-4" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Delete account"
-                        onClick={() => {
+                        onDelete={() => {
                           if (
                             confirm(
                               `Delete "${a.name}"? Its transactions will be removed too. This can't be undone.`,
@@ -615,10 +613,7 @@ export default function FinancePage() {
                           )
                             delAccount.mutate({ id: a.id })
                         }}
-                        className="shrink-0 text-muted-foreground/40 opacity-100 transition hover:text-rose-500 sm:opacity-0 sm:group-hover:opacity-100"
-                      >
-                        <Trash2Icon className="size-4" />
-                      </button>
+                      />
                     </div>
                   )
                 })}
@@ -861,6 +856,62 @@ function Section({
   )
 }
 
+// Edit/delete: hover icons on desktop, a 3-dot menu on mobile.
+function RowActions({
+  onEdit,
+  onDelete,
+}: {
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  return (
+    <>
+      <div className="hidden shrink-0 items-center gap-1 sm:flex">
+        <button
+          type="button"
+          onClick={onEdit}
+          title="Edit"
+          className="text-muted-foreground/40 opacity-0 transition hover:text-sky-500 group-hover:opacity-100"
+        >
+          <PencilIcon className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onDelete}
+          title="Delete"
+          className="text-muted-foreground/40 opacity-0 transition hover:text-rose-500 group-hover:opacity-100"
+        >
+          <Trash2Icon className="size-4" />
+        </button>
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="Actions"
+            className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted sm:hidden"
+          >
+            <EllipsisVerticalIcon className="size-4" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={onEdit}>
+            <PencilIcon className="size-4" />
+            Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={onDelete}
+            className="text-rose-600 focus:text-rose-600"
+          >
+            <Trash2Icon className="size-4" />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+}
+
 function EmptyHint({ text }: { text: string }) {
   return (
     <p className="py-4 text-center text-xs text-muted-foreground">{text}</p>
@@ -952,22 +1003,7 @@ function TransactionRow({
         {meta.sign}
         {taka(t.amount)}
       </span>
-      <button
-        type="button"
-        onClick={onEdit}
-        className="shrink-0 text-muted-foreground/40 opacity-100 transition hover:text-sky-500 sm:opacity-0 sm:group-hover:opacity-100"
-        title="Edit"
-      >
-        <PencilIcon className="size-4" />
-      </button>
-      <button
-        type="button"
-        onClick={onDelete}
-        className="shrink-0 text-muted-foreground/40 opacity-100 transition hover:text-rose-500 sm:opacity-0 sm:group-hover:opacity-100"
-        title="Delete"
-      >
-        <Trash2Icon className="size-4" />
-      </button>
+      <RowActions onEdit={onEdit} onDelete={onDelete} />
     </div>
   )
 }
