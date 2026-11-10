@@ -95,14 +95,47 @@ export default function FinancePage() {
   const [acctOpen, setAcctOpen] = useState(false)
   const [jarOpen, setJarOpen] = useState(false)
   const [bizOpen, setBizOpen] = useState(false)
-  const [detailBiz, setDetailBiz] = useState<string | null>(null)
+  // null = Net worth / everything; otherwise a business id (incl. Personal).
+  const [selected, setSelected] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
+  const [renameVal, setRenameVal] = useState("")
 
   const utils = trpc.useUtils()
   const { data, isLoading } = trpc.finance.overview.useQuery(undefined)
-  const invalidate = () => utils.finance.overview.invalidate()
+  const detailQ = trpc.finance.businessDetail.useQuery(
+    { businessId: selected ?? "" },
+    { enabled: !!selected },
+  )
+  const detail = selected ? detailQ.data : null
+
+  const invalidate = () => {
+    utils.finance.overview.invalidate()
+    if (selected)
+      utils.finance.businessDetail.invalidate({ businessId: selected })
+  }
+  const select = (id: string | null) => {
+    setSelected(id)
+    setRenaming(false)
+  }
 
   const delTxn = trpc.finance.deleteTransaction.useMutation({
     onSuccess: invalidate,
+  })
+  const renameBiz = trpc.finance.updateBusiness.useMutation({
+    onSuccess: () => {
+      invalidate()
+      setRenaming(false)
+      toast.success("Renamed")
+    },
+    onError: (e) => toast.error(e.message),
+  })
+  const deleteBiz = trpc.finance.deleteBusiness.useMutation({
+    onSuccess: () => {
+      invalidate()
+      select(null)
+      toast.success("Business deleted")
+    },
+    onError: (e) => toast.error(e.message),
   })
 
   const exportCsv = () => {
@@ -153,6 +186,25 @@ export default function FinancePage() {
 
   const accounts = data.accounts.filter((a) => !a.archived)
   const jars = data.jars.filter((j) => !j.archived)
+  const curMon = MONTH_NAMES[new Date().getMonth()].slice(0, 3)
+
+  // What the main area shows: the selected business, or everything.
+  const txns: TxnRow[] = selected
+    ? (detail?.transactions ?? []).map((t) => ({
+        id: t.id,
+        type: t.type,
+        amount: t.amount,
+        date: t.date,
+        note: t.note,
+        category: t.category,
+        accountName: t.accountName,
+        toAccountName: null,
+        jarName: null,
+        businessName: t.sourceBusiness,
+      }))
+    : data.transactions
+  const cats = selected ? (detail?.byCategory ?? []) : data.byCategory
+  const catTotal = selected ? (detail?.expense ?? 0) : data.month.expense
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -189,7 +241,8 @@ export default function FinancePage() {
           label="Net worth"
           value={taka(data.totals.netWorth)}
           tone="emerald"
-          primary
+          selected={selected === null}
+          onClick={() => select(null)}
         />
         {data.businessBalances.map((b) => (
           <BalanceCard
@@ -198,7 +251,8 @@ export default function FinancePage() {
             value={taka(b.balance)}
             tone={b.isPersonal ? "violet" : "sky"}
             color={b.color}
-            onClick={() => setDetailBiz(b.id)}
+            selected={selected === b.id}
+            onClick={() => select(b.id)}
           />
         ))}
         <button
@@ -211,37 +265,145 @@ export default function FinancePage() {
         </button>
       </div>
 
+      {/* Profile header when a business/Personal is selected */}
+      {selected && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {renaming ? (
+            <div className="flex items-center gap-2">
+              <Input
+                value={renameVal}
+                onChange={(e) => setRenameVal(e.target.value)}
+                className="h-8 w-48"
+              />
+              <Button
+                size="sm"
+                onClick={() =>
+                  renameVal.trim() &&
+                  renameBiz.mutate({ id: selected, name: renameVal.trim() })
+                }
+                disabled={!renameVal.trim() || renameBiz.isPending}
+              >
+                Save
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setRenaming(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-semibold text-foreground">
+                {detail?.business.name ?? "…"}
+              </h2>
+              {detail?.business.isPersonal && (
+                <span className="rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+                  Personal
+                </span>
+              )}
+            </div>
+          )}
+          {detail && !renaming && (
+            <div className="flex items-center gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setRenameVal(detail.business.name)
+                  setRenaming(true)
+                }}
+              >
+                Rename
+              </Button>
+              {!detail.business.isPersonal && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-rose-500 hover:text-rose-600"
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "Delete this business? Its transactions stay but become untagged.",
+                      )
+                    )
+                      deleteBiz.mutate({ id: selected })
+                  }}
+                >
+                  <Trash2Icon className="size-4" />
+                  Delete
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Stat cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="In jars"
-          value={taka(data.totals.inJars)}
-          hint="Set aside in jars"
-          tone="emerald"
-          icon={PiggyBankIcon}
-        />
-        <StatCard
-          label="Available"
-          value={taka(data.totals.available)}
-          hint="Across all accounts"
-          tone="sky"
-          icon={LandmarkIcon}
-        />
-        <StatCard
-          label={`Income · ${MONTH_NAMES[new Date().getMonth()].slice(0, 3)}`}
-          value={taka(data.month.income)}
-          hint="This month"
-          tone="emerald"
-          icon={TrendingUpIcon}
-        />
-        <StatCard
-          label={`Expense · ${MONTH_NAMES[new Date().getMonth()].slice(0, 3)}`}
-          value={taka(data.month.expense)}
-          hint={`Net ${taka(data.month.net)}`}
-          tone="rose"
-          icon={TrendingDownIcon}
-        />
-      </div>
+      {selected ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Balance"
+            value={taka(detail?.balance ?? 0)}
+            hint="Net position"
+            tone="emerald"
+            icon={WalletIcon}
+          />
+          <StatCard
+            label="Income"
+            value={taka(detail?.income ?? 0)}
+            hint="All time"
+            tone="emerald"
+            icon={TrendingUpIcon}
+          />
+          <StatCard
+            label="Expense"
+            value={taka(detail?.expense ?? 0)}
+            hint="All time"
+            tone="rose"
+            icon={TrendingDownIcon}
+          />
+          <StatCard
+            label={detail?.business.isPersonal ? "Salary in" : "Salary drawn"}
+            value={taka(detail?.salary ?? 0)}
+            hint="Owner draw"
+            tone="sky"
+            icon={BanknoteIcon}
+          />
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="In jars"
+            value={taka(data.totals.inJars)}
+            hint="Set aside in jars"
+            tone="emerald"
+            icon={PiggyBankIcon}
+          />
+          <StatCard
+            label="Available"
+            value={taka(data.totals.available)}
+            hint="Across all accounts"
+            tone="sky"
+            icon={LandmarkIcon}
+          />
+          <StatCard
+            label={`Income · ${curMon}`}
+            value={taka(data.month.income)}
+            hint="This month"
+            tone="emerald"
+            icon={TrendingUpIcon}
+          />
+          <StatCard
+            label={`Expense · ${curMon}`}
+            value={taka(data.month.expense)}
+            hint={`Net ${taka(data.month.net)}`}
+            tone="rose"
+            icon={TrendingDownIcon}
+          />
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left: charts + transactions */}
@@ -253,16 +415,16 @@ export default function FinancePage() {
                 Transactions
               </h2>
               <span className="text-xs text-muted-foreground">
-                {data.transactions.length} shown
+                {txns.length} shown
               </span>
             </div>
-            {data.transactions.length === 0 ? (
+            {txns.length === 0 ? (
               <p className="px-5 py-12 text-center text-sm text-muted-foreground">
                 No transactions yet. Add your first income or expense.
               </p>
             ) : (
               <div className="divide-y divide-border">
-                {data.transactions.map((t) => (
+                {txns.map((t) => (
                   <TransactionRow
                     key={t.id}
                     t={t}
@@ -403,15 +565,12 @@ export default function FinancePage() {
             <h2 className="mb-3 text-sm font-semibold text-foreground">
               Spending by category
             </h2>
-            {data.byCategory.length === 0 ? (
-              <EmptyHint text="No expenses this month." />
+            {cats.length === 0 ? (
+              <EmptyHint text="No expenses yet." />
             ) : (
               <div className="space-y-2.5">
-                {data.byCategory.slice(0, 7).map((c) => {
-                  const pct =
-                    data.month.expense > 0
-                      ? (c.amount / data.month.expense) * 100
-                      : 0
+                {cats.slice(0, 7).map((c) => {
+                  const pct = catTotal > 0 ? (c.amount / catTotal) * 100 : 0
                   return (
                     <div key={c.category}>
                       <div className="flex items-center justify-between text-xs">
@@ -458,11 +617,6 @@ export default function FinancePage() {
         onClose={() => setBizOpen(false)}
         onSaved={invalidate}
       />
-      <BusinessDetailDialog
-        businessId={detailBiz}
-        onClose={() => setDetailBiz(null)}
-        onChanged={invalidate}
-      />
     </div>
   )
 }
@@ -476,14 +630,14 @@ function BalanceCard({
   value,
   tone,
   color,
-  primary,
+  selected,
   onClick,
 }: {
   label: string
   value: string
   tone: "emerald" | "sky" | "violet"
   color?: string | null
-  primary?: boolean
+  selected?: boolean
   onClick?: () => void
 }) {
   const dot = {
@@ -496,9 +650,11 @@ function BalanceCard({
     <Tag
       type={onClick ? "button" : undefined}
       onClick={onClick}
-      className={`min-w-[160px] flex-1 rounded-2xl border bg-card p-4 text-left shadow-sm transition-colors ${
-        primary ? "border-emerald-500/40" : "border-border"
-      } ${onClick ? "hover:border-sky-400/60 hover:bg-muted/40" : ""}`}
+      className={`min-w-[160px] flex-1 rounded-2xl border bg-card p-4 text-left shadow-sm transition-all ${
+        selected
+          ? "border-sky-500 ring-2 ring-sky-500/30"
+          : "border-border hover:border-sky-400/50 hover:bg-muted/40"
+      }`}
     >
       <div className="flex items-center gap-1.5">
         <span
@@ -1202,226 +1358,5 @@ function BusinessDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function BusinessDetailDialog({
-  businessId,
-  onClose,
-  onChanged,
-}: {
-  businessId: string | null
-  onClose: () => void
-  onChanged: () => void
-}) {
-  const { data } = trpc.finance.businessDetail.useQuery(
-    { businessId: businessId ?? "" },
-    { enabled: !!businessId },
-  )
-  const [name, setName] = useState("")
-  const [editing, setEditing] = useState(false)
-
-  useEffect(() => {
-    if (data?.business.name) setName(data.business.name)
-    setEditing(false)
-  }, [data?.business.name])
-
-  const utils = trpc.useUtils()
-  const rename = trpc.finance.updateBusiness.useMutation({
-    onSuccess: () => {
-      onChanged()
-      if (businessId) utils.finance.businessDetail.invalidate({ businessId })
-      setEditing(false)
-      toast.success("Renamed")
-    },
-    onError: (e) => toast.error(e.message),
-  })
-  const remove = trpc.finance.deleteBusiness.useMutation({
-    onSuccess: () => {
-      onChanged()
-      toast.success("Business deleted")
-      onClose()
-    },
-    onError: (e) => toast.error(e.message),
-  })
-
-  return (
-    <Dialog open={!!businessId} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {data?.business.name ?? "Business"}
-            {data?.business.isPersonal && (
-              <span className="rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
-                Personal
-              </span>
-            )}
-          </DialogTitle>
-          <DialogDescription>
-            Full statistics and transactions.
-          </DialogDescription>
-        </DialogHeader>
-
-        {!data ? (
-          <div className="flex justify-center py-10">
-            <Loader2Icon className="size-5 animate-spin text-muted-foreground" />
-          </div>
-        ) : (
-          <div className="space-y-5">
-            {/* Edit name */}
-            {editing ? (
-              <div className="flex items-center gap-2">
-                <Input value={name} onChange={(e) => setName(e.target.value)} />
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    businessId &&
-                    name.trim() &&
-                    rename.mutate({ id: businessId, name: name.trim() })
-                  }
-                  disabled={rename.isPending}
-                >
-                  Save
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setEditing(false)}
-                >
-                  Cancel
-                </Button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="text-xs font-medium text-sky-600 hover:underline dark:text-sky-400"
-              >
-                Rename
-              </button>
-            )}
-
-            {/* Stats */}
-            <div className="grid grid-cols-2 gap-3">
-              <MiniStat label="Balance" value={taka(data.balance)} strong />
-              <MiniStat
-                label={data.business.isPersonal ? "Salary in" : "Salary drawn"}
-                value={taka(data.salary)}
-              />
-              <MiniStat
-                label="Income"
-                value={taka(data.income)}
-                tone="emerald"
-              />
-              <MiniStat
-                label="Expense"
-                value={taka(data.expense)}
-                tone="rose"
-              />
-            </div>
-
-            {/* Transactions */}
-            <div className="rounded-xl border border-border">
-              <p className="border-b border-border px-4 py-2 text-xs font-semibold text-muted-foreground">
-                Transactions ({data.transactions.length})
-              </p>
-              {data.transactions.length === 0 ? (
-                <p className="px-4 py-8 text-center text-xs text-muted-foreground">
-                  No transactions for this business yet.
-                </p>
-              ) : (
-                <div className="max-h-64 divide-y divide-border overflow-y-auto">
-                  {data.transactions.map((t) => {
-                    const meta = TXN_META[t.type]
-                    return (
-                      <div
-                        key={t.id}
-                        className="flex items-center justify-between gap-3 px-4 py-2.5"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm text-foreground">
-                            {t.category || t.note || meta.label}
-                          </p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {new Date(t.date).toLocaleDateString()}
-                            {t.sourceBusiness
-                              ? ` · from ${t.sourceBusiness}`
-                              : t.accountName
-                                ? ` · ${t.accountName}`
-                                : ""}
-                          </p>
-                        </div>
-                        <span
-                          className={`shrink-0 text-sm font-semibold tabular-nums ${meta.cls}`}
-                        >
-                          {meta.sign}
-                          {taka(t.amount)}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        <DialogFooter className="sm:justify-between">
-          {data && !data.business.isPersonal ? (
-            <Button
-              variant="ghost"
-              className="text-rose-500 hover:text-rose-600"
-              onClick={() => {
-                if (
-                  businessId &&
-                  confirm(
-                    "Delete this business? Its transactions stay but become untagged.",
-                  )
-                )
-                  remove.mutate({ id: businessId })
-              }}
-              disabled={remove.isPending}
-            >
-              <Trash2Icon className="size-4" />
-              Delete
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button variant="outline" onClick={onClose}>
-            Close
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function MiniStat({
-  label,
-  value,
-  tone,
-  strong,
-}: {
-  label: string
-  value: string
-  tone?: "emerald" | "rose"
-  strong?: boolean
-}) {
-  const cls =
-    tone === "emerald"
-      ? "text-emerald-600 dark:text-emerald-400"
-      : tone === "rose"
-        ? "text-rose-600 dark:text-rose-400"
-        : "text-foreground"
-  return (
-    <div className="rounded-xl border border-border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p
-        className={`mt-1 tabular-nums ${strong ? "text-lg font-bold" : "text-base font-semibold"} ${cls}`}
-      >
-        {value}
-      </p>
-    </div>
   )
 }

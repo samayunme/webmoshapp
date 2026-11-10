@@ -319,12 +319,23 @@ export const financeRouter = router({
         ? salary + income - expense
         : income - expense - salary
 
+      const catMap = new Map<string, number>()
+      for (const t of rows) {
+        if (t.type !== "expense") continue
+        const k = t.category?.trim() || "Uncategorised"
+        catMap.set(k, (catMap.get(k) ?? 0) + t.amount)
+      }
+      const byCategory = [...catMap.entries()]
+        .map(([category, amount]) => ({ category, amount }))
+        .sort((a, b) => b.amount - a.amount)
+
       return {
         business: { id: biz.id, name: biz.name, isPersonal: biz.isPersonal },
         income,
         expense,
         salary,
         balance,
+        byCategory,
         transactions: rows.slice(0, 300).map((t) => ({
           id: t.id,
           type: t.type as TxnType,
