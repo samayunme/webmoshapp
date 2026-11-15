@@ -1394,6 +1394,27 @@ function TransactionDialog({
       return toast.error("Pick a destination segment")
     if (kind === "assign" && businessId && businessId === toBusinessId)
       return toast.error("From and To must differ")
+    if (kind === "assign") {
+      const src = businessId
+        ? businessBalances.find((b) => b.id === businessId)
+        : null
+      let fromBal = businessId ? (src?.balance ?? 0) : unassigned
+      // Editing an existing assign from the same source: its own amount is
+      // already deducted, so add it back before comparing.
+      if (
+        edit?.type === "assign" &&
+        (edit.businessId ?? null) === (businessId || null)
+      )
+        fromBal += edit.amount
+      if (amt > fromBal + 0.009)
+        return toast.error(
+          businessId
+            ? "Not enough funds in that source to assign"
+            : fromBal > 0.009
+              ? `Only ${taka(fromBal)} left in the unassigned pool`
+              : "No unassigned funds left to assign",
+        )
+    }
     if ((kind === "lend" || kind === "lend_repay") && !counterparty.trim())
       return toast.error("Enter who the money is with")
     const payload = {

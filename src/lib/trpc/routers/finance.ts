@@ -150,6 +150,92 @@ const MONTHS = [
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
+// How much can still be assigned from a source: a business's current balance,
+// or (when fromBusinessId is empty) the unassigned pool = net worth minus every
+// segment's balance. excludeTxnId drops a row being edited so re-saving it works.
+async function assignableFrom(
+  ownerId: string,
+  fromBusinessId: string | null | undefined,
+  excludeTxnId?: string,
+): Promise<number> {
+  const [accounts, jars, businesses, txnsAll] = await Promise.all([
+    prisma.financeAccount.findMany({ where: { ownerId } }),
+    prisma.financeJar.findMany({ where: { ownerId } }),
+    prisma.financeBusiness.findMany({ where: { ownerId } }),
+    prisma.financeTransaction.findMany({ where: { ownerId } }),
+  ])
+  const txns = excludeTxnId
+    ? txnsAll.filter((t) => t.id !== excludeTxnId)
+    : txnsAll
+  const txRows: TxnRow[] = txns.map((t) => ({
+    type: t.type as TxnType,
+    amount: t.amount,
+    accountId: t.accountId,
+    toAccountId: t.toAccountId,
+    jarId: t.jarId,
+  }))
+  const available = accounts
+    .filter((a) => !a.archived)
+    .reduce((s, a) => s + accountBalance(a.openingBalance, a.id, txRows), 0)
+  const inJars = jars
+    .filter((j) => !j.archived)
+    .reduce((s, j) => s + jarBalance(j.id, txRows), 0)
+  let lentOut = 0
+  const salaryByBiz = new Map<string, number>()
+  const assignIn = new Map<string, number>()
+  const assignOut = new Map<string, number>()
+  const incomeByBiz = new Map<string, number>()
+  const expenseByBiz = new Map<string, number>()
+  let totalSalary = 0
+  for (const t of txns) {
+    if (t.type === "lend") lentOut += t.amount
+    else if (t.type === "lend_repay") lentOut -= t.amount
+    if (t.type === "salary" && t.businessId) {
+      totalSalary += t.amount
+      salaryByBiz.set(
+        t.businessId,
+        (salaryByBiz.get(t.businessId) ?? 0) + t.amount,
+      )
+    }
+    if (t.type === "assign") {
+      if (t.toBusinessId)
+        assignIn.set(
+          t.toBusinessId,
+          (assignIn.get(t.toBusinessId) ?? 0) + t.amount,
+        )
+      if (t.businessId)
+        assignOut.set(
+          t.businessId,
+          (assignOut.get(t.businessId) ?? 0) + t.amount,
+        )
+    }
+    if (t.businessId && t.type === "income")
+      incomeByBiz.set(
+        t.businessId,
+        (incomeByBiz.get(t.businessId) ?? 0) + t.amount,
+      )
+    if (t.businessId && t.type === "expense")
+      expenseByBiz.set(
+        t.businessId,
+        (expenseByBiz.get(t.businessId) ?? 0) + t.amount,
+      )
+  }
+  const balanceOf = (b: { id: string; isPersonal: boolean }) => {
+    const income = incomeByBiz.get(b.id) ?? 0
+    const expense = expenseByBiz.get(b.id) ?? 0
+    const base = b.isPersonal
+      ? totalSalary + income - expense
+      : income - expense - (salaryByBiz.get(b.id) ?? 0)
+    return base + (assignIn.get(b.id) ?? 0) - (assignOut.get(b.id) ?? 0)
+  }
+  if (fromBusinessId) {
+    const b = businesses.find((x) => x.id === fromBusinessId)
+    return b ? balanceOf(b) : 0
+  }
+  const assignedTotal = businesses.reduce((s, b) => s + balanceOf(b), 0)
+  return available + inJars + lentOut - assignedTotal
+}
+
 export const financeRouter = router({
   // --- Everything the dashboard needs in one round trip. ---
   overview: adminProcedure
@@ -809,7 +895,7 @@ export const financeRouter = router({
         counterparty: z.string().nullish(),
       }),
     )
-    .mutation(({ ctx, input }) => {
+    .mutation(async ({ ctx, input }) => {
       // Every cash movement must touch a real account so balances stay
       // consistent; salary/assign are pure segment reclassifications.
       const needsAccount =
@@ -853,6 +939,18 @@ export const financeRouter = router({
           code: "BAD_REQUEST",
           message: "Assign needs a destination segment",
         })
+      if (input.type === "assign") {
+        const avail = await assignableFrom(ctx.user.id, input.businessId)
+        if (input.amount > avail + 0.009)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: input.businessId
+              ? `Only ${Math.round(avail)} left in that source to assign`
+              : avail > 0.009
+                ? `Only ${Math.round(avail)} left in the unassigned pool`
+                : "No unassigned funds left to assign",
+          })
+      }
       return prisma.financeTransaction.create({
         data: {
           ownerId: ctx.user.id,
@@ -928,6 +1026,22 @@ export const financeRouter = router({
           code: "BAD_REQUEST",
           message: "Assign needs a destination segment",
         })
+      if (input.type === "assign") {
+        const avail = await assignableFrom(
+          ctx.user.id,
+          input.businessId,
+          input.id,
+        )
+        if (input.amount > avail + 0.009)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: input.businessId
+              ? `Only ${Math.round(avail)} left in that source to assign`
+              : avail > 0.009
+                ? `Only ${Math.round(avail)} left in the unassigned pool`
+                : "No unassigned funds left to assign",
+          })
+      }
       return prisma.financeTransaction.update({
         where: { id: input.id },
         data: {
