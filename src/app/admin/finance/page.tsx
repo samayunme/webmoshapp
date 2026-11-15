@@ -1450,6 +1450,26 @@ function TransactionDialog({
       ? "To account"
       : "From account"
 
+  // For Assign: how much the chosen source still has, and whether the typed
+  // amount exceeds it (drives the red glow on the Amount input).
+  const assignFromBal =
+    kind === "assign"
+      ? (() => {
+          const src = businessId
+            ? businessBalances.find((b) => b.id === businessId)
+            : null
+          let bal = businessId ? (src?.balance ?? 0) : unassigned
+          if (
+            edit?.type === "assign" &&
+            (edit.businessId ?? null) === (businessId || null)
+          )
+            bal += edit.amount
+          return bal
+        })()
+      : null
+  const assignOver =
+    assignFromBal != null && Number(amount) > assignFromBal + 0.009
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-md">
@@ -1489,6 +1509,12 @@ function TransactionDialog({
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0"
                 autoFocus
+                aria-invalid={assignOver}
+                className={
+                  assignOver
+                    ? "border-rose-500 ring-2 ring-rose-500/30 focus-visible:border-rose-500 focus-visible:ring-rose-500/40"
+                    : undefined
+                }
               />
             </Field>
             <Field label="Date">
@@ -1602,10 +1628,19 @@ function TransactionDialog({
                 const src = businessId
                   ? businessBalances.find((b) => b.id === businessId)
                   : null
-                const fromBal = businessId ? (src?.balance ?? 0) : unassigned
+                const fromBal = assignFromBal ?? 0
                 const fromName = businessId
                   ? (src?.name ?? "This source")
                   : "Unassigned pool"
+                if (assignOver)
+                  return (
+                    <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-400">
+                      That's more than {fromName} has.{" "}
+                      {fromBal > 0.009
+                        ? `Only ${taka(fromBal)} left to assign.`
+                        : "Nothing left to assign."}
+                    </p>
+                  )
                 return fromBal > 0.009 ? (
                   <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                     {fromName} has {taka(fromBal)} available to assign.
