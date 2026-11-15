@@ -1329,13 +1329,14 @@ function TransactionDialog({
   // transaction is tagged to that profile. A preset (Income/Expense button,
   // or Collect) still counts as scoped so it tags to the open profile.
   const scoped = !edit && !!scopeBusinessId
-  // Income groups the money-in moves (Income, From jar); Expense groups the
-  // money-out moves (Expense, To jar). Opening via one hides the other's pair.
+  // Income groups the money-in moves (Income, From jar, Repayment); Expense
+  // groups the money-out moves (Expense, To jar, Lend). Opening via one hides
+  // the other group.
   const hide: TxnKind[] =
     preset?.kind === "income"
-      ? ["expense", "jar_in"]
+      ? ["expense", "jar_in", "lend"]
       : preset?.kind === "expense"
-        ? ["income", "jar_out"]
+        ? ["income", "jar_out", "lend_repay"]
         : []
   const kinds = KINDS.filter(
     (k) => (!scoped || k.id !== "assign") && !hide.includes(k.id),
