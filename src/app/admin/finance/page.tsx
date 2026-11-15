@@ -860,6 +860,8 @@ export default function FinancePage() {
         accounts={data.accounts}
         jars={data.jars}
         businesses={data.businesses}
+        businessBalances={data.businessBalances}
+        unassigned={data.totals.unassigned}
         onSaved={invalidate}
       />
       <AccountDialog
@@ -1292,6 +1294,8 @@ function TransactionDialog({
   accounts,
   jars,
   businesses,
+  businessBalances,
+  unassigned,
   onSaved,
 }: {
   open: boolean
@@ -1302,6 +1306,8 @@ function TransactionDialog({
   accounts: Overview["accounts"]
   jars: Overview["jars"]
   businesses: Overview["businesses"]
+  businessBalances: Overview["businessBalances"]
+  unassigned: number
   onSaved: () => void
 }) {
   // When adding to a selected profile, allow everything except Assign; the
@@ -1571,6 +1577,28 @@ function TransactionDialog({
                   </select>
                 </Field>
               </div>
+              {(() => {
+                const src = businessId
+                  ? businessBalances.find((b) => b.id === businessId)
+                  : null
+                const fromBal = businessId ? (src?.balance ?? 0) : unassigned
+                const fromName = businessId
+                  ? (src?.name ?? "This source")
+                  : "Unassigned pool"
+                return fromBal > 0.009 ? (
+                  <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                    {fromName} has {taka(fromBal)} available to assign.
+                  </p>
+                ) : (
+                  <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-400">
+                    No{" "}
+                    {businessId
+                      ? `funds left in ${fromName}`
+                      : "unassigned funds left"}
+                    .
+                  </p>
+                )
+              })()}
               <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
                 Issue funds from the unassigned pool (or a business) to a
                 business or Personal. This only re-labels ownership — it doesn't

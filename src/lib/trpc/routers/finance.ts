@@ -291,6 +291,11 @@ export const financeRouter = router({
         })
         .sort((a, b) => Number(a.isPersonal) - Number(b.isPersonal))
 
+      // Money not yet assigned to any segment = net worth minus what every
+      // business/Personal already holds. This is the "Unassigned pool" source.
+      const assignedTotal = businessBalances.reduce((s, b) => s + b.balance, 0)
+      const unassigned = available + inJars + lentOut - assignedTotal
+
       // Month figures (optionally filtered by business).
       const bizFilter = input?.businessId
       const inMonth = allTxns.filter(
@@ -420,6 +425,7 @@ export const financeRouter = router({
           inJars,
           lentOut,
           netWorth: available + inJars + lentOut,
+          unassigned,
         },
         lends,
         businessBalances,
