@@ -372,7 +372,7 @@ export default function FinancePage() {
         <Button
           size="sm"
           variant="outline"
-          className="border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+          className="flex-1 border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 sm:flex-none dark:text-emerald-400"
           onClick={() => {
             setEditTxn(null)
             setPreset({ kind: "income" })
@@ -385,7 +385,7 @@ export default function FinancePage() {
         <Button
           size="sm"
           variant="outline"
-          className="border-rose-500/40 text-rose-700 hover:bg-rose-500/10 dark:text-rose-400"
+          className="flex-1 border-rose-500/40 text-rose-700 hover:bg-rose-500/10 sm:flex-none dark:text-rose-400"
           onClick={() => {
             setEditTxn(null)
             setPreset({ kind: "expense" })
@@ -396,7 +396,7 @@ export default function FinancePage() {
           Expense
         </Button>
         {selected && (
-          <span className="text-xs text-muted-foreground">
+          <span className="w-full text-xs text-muted-foreground sm:w-auto">
             Tagged to {detail?.business.name ?? "this profile"}
           </span>
         )}
@@ -480,7 +480,7 @@ export default function FinancePage() {
 
       {/* Stat cards */}
       {selected ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
             label="Balance"
             value={taka(detail?.balance ?? 0)}
@@ -511,7 +511,7 @@ export default function FinancePage() {
           />
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <StatCard
             label="Available"
             value={taka(data.totals.available)}
@@ -555,7 +555,7 @@ export default function FinancePage() {
         <div className="space-y-6 lg:col-span-2">
           {/* Transactions (first) */}
           <div className="rounded-2xl border border-border bg-card shadow-sm">
-            <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
               <h2 className="text-sm font-semibold text-foreground">
                 Transactions
               </h2>
@@ -578,7 +578,7 @@ export default function FinancePage() {
               </div>
             </div>
             {shownTxns.length === 0 ? (
-              <p className="px-5 py-12 text-center text-sm text-muted-foreground">
+              <p className="px-4 py-12 text-center sm:px-5 text-sm text-muted-foreground">
                 {txns.length === 0
                   ? "No transactions yet. Add your first income or expense."
                   : "No transactions in this month."}
@@ -601,7 +601,7 @@ export default function FinancePage() {
           </div>
 
           {/* Trend (under transactions) */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-foreground">
                 Income vs expense
@@ -781,7 +781,7 @@ export default function FinancePage() {
 
           {/* Lent out */}
           {lends.length > 0 && (
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                   <HandCoinsIcon className="size-4 text-rose-500" />
@@ -829,7 +829,7 @@ export default function FinancePage() {
           )}
 
           {/* Spending by category */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
             <h2 className="mb-3 text-sm font-semibold text-foreground">
               Spending by category
             </h2>
@@ -973,7 +973,7 @@ function BalanceCard({
     <Tag
       type={onClick ? "button" : undefined}
       onClick={onClick}
-      className={`min-w-[160px] flex-1 rounded-2xl border bg-card p-4 text-left shadow-sm transition-all ${
+      className={`min-w-[150px] flex-1 rounded-2xl border bg-card p-3 text-left shadow-sm transition-all sm:p-4 ${
         selected
           ? "border-sky-500 ring-2 ring-sky-500/30"
           : "border-border hover:border-sky-400/50 hover:bg-muted/40"
@@ -981,7 +981,7 @@ function BalanceCard({
     >
       <div className="flex items-center gap-1.5">
         <span
-          className="size-2 rounded-full"
+          className="size-2 shrink-0 rounded-full"
           style={color ? { backgroundColor: color } : undefined}
         >
           {!color && <span className={`block size-2 rounded-full ${dot}`} />}
@@ -990,7 +990,7 @@ function BalanceCard({
           {label}
         </span>
       </div>
-      <p className="mt-2 text-xl font-bold tabular-nums text-foreground">
+      <p className="mt-2 truncate text-lg font-bold tabular-nums text-foreground sm:text-xl">
         {value}
       </p>
     </Tag>
@@ -1016,21 +1016,21 @@ function StatCard({
     rose: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
   }[tone]
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground">
+    <div className="rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
+      <div className="flex items-center justify-between gap-1">
+        <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">
           {label}
         </span>
         <span
-          className={`flex size-7 items-center justify-center rounded-lg ${toneCls}`}
+          className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${toneCls}`}
         >
           <Icon className="size-4" />
         </span>
       </div>
-      <p className="mt-2 text-xl font-bold tabular-nums text-foreground">
+      <p className="mt-2 truncate text-lg font-bold tabular-nums text-foreground sm:text-xl">
         {value}
       </p>
-      <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
+      <p className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</p>
     </div>
   )
 }
@@ -1047,7 +1047,7 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         <button
@@ -1214,7 +1214,7 @@ function TransactionRow({
                   ? `Repaid by ${t.counterparty ?? "someone"}`
                   : (t.accountName ?? "—")
   return (
-    <div className="group flex items-center gap-3 px-5 py-3">
+    <div className="group flex items-center gap-3 px-4 py-3 sm:px-5">
       <span
         className={`flex size-8 items-center justify-center rounded-lg bg-muted ${meta.cls}`}
       >
