@@ -367,18 +367,33 @@ export default function FinancePage() {
         </button>
       </div>
 
-      {/* Add transaction — scoped to the selected profile */}
+      {/* Add income / expense — scoped to the selected profile */}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
+          variant="outline"
+          className="border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
           onClick={() => {
             setEditTxn(null)
-            setPreset(null)
+            setPreset({ kind: "income" })
             setTxnOpen(true)
           }}
         >
-          <PlusIcon className="size-4" />
-          Add transaction
+          <TrendingUpIcon className="size-4" />
+          Income
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="border-rose-500/40 text-rose-700 hover:bg-rose-500/10 dark:text-rose-400"
+          onClick={() => {
+            setEditTxn(null)
+            setPreset({ kind: "expense" })
+            setTxnOpen(true)
+          }}
+        >
+          <TrendingDownIcon className="size-4" />
+          Expense
         </Button>
         {selected && (
           <span className="text-xs text-muted-foreground">
@@ -1311,8 +1326,9 @@ function TransactionDialog({
   onSaved: () => void
 }) {
   // When adding to a selected profile, allow everything except Assign; the
-  // transaction is tagged to that profile.
-  const scoped = !edit && !preset && !!scopeBusinessId
+  // transaction is tagged to that profile. A preset (Income/Expense button,
+  // or Collect) still counts as scoped so it tags to the open profile.
+  const scoped = !edit && !!scopeBusinessId
   const kinds = scoped ? KINDS.filter((k) => k.id !== "assign") : KINDS
   const [kind, setKind] = useState<TxnKind>("expense")
   const [amount, setAmount] = useState("")
