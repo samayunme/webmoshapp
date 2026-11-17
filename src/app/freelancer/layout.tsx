@@ -2,8 +2,16 @@
 
 import { useEffect } from "react"
 import { useRouter, usePathname } from "next/navigation"
+import {
+  LayoutDashboardIcon,
+  ClipboardListIcon,
+  MessagesSquareIcon,
+  WalletIcon,
+  UserIcon,
+} from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { FreelancerSidebar } from "@/components/freelancer-sidebar"
+import { MobileTabBar, type MobileTab } from "@/components/mobile-tab-bar"
 import {
   SidebarProvider,
   SidebarInset,
@@ -26,6 +34,23 @@ function getBreadcrumb(pathname: string) {
   if (pathname === "/freelancer/profile") return "Profile"
   return "Freelancer"
 }
+
+const FREELANCER_TABS: MobileTab[] = [
+  {
+    title: "Home",
+    href: "/freelancer",
+    icon: LayoutDashboardIcon,
+    exact: true,
+  },
+  { title: "Tasks", href: "/freelancer/tasks", icon: ClipboardListIcon },
+  {
+    title: "Discussions",
+    href: "/freelancer/discussions",
+    icon: MessagesSquareIcon,
+  },
+  { title: "Payouts", href: "/freelancer/payouts", icon: WalletIcon },
+  { title: "Profile", href: "/freelancer/profile", icon: UserIcon },
+]
 
 export default function FreelancerLayout({
   children,
@@ -77,7 +102,7 @@ export default function FreelancerLayout({
         onSignOut={handleSignOut}
       />
       <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background">
           <div className="flex flex-1 items-center gap-2 px-3">
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
@@ -90,9 +115,10 @@ export default function FreelancerLayout({
             </Breadcrumb>
           </div>
         </header>
-        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip p-6">
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip px-4 pt-4 pb-24 md:px-6 md:pt-6 lg:pb-6">
           {children}
         </main>
+        <MobileTabBar items={FREELANCER_TABS} />
       </SidebarInset>
     </SidebarProvider>
   )

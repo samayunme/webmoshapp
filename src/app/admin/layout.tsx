@@ -2,8 +2,24 @@
 
 import { useEffect } from "react"
 import { useRouter, usePathname } from "next/navigation"
+import {
+  ShieldIcon,
+  Building2Icon,
+  ShoppingCartIcon,
+  WalletIcon,
+  ConciergeBellIcon,
+  LifeBuoyIcon,
+  UsersIcon,
+  UserCogIcon,
+  CreditCardIcon,
+  ArrowLeftRightIcon,
+  MailIcon,
+  SparklesIcon,
+  SettingsIcon,
+} from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { AdminSidebar } from "@/components/admin-sidebar"
+import { MobileTabBar, type MobileTab } from "@/components/mobile-tab-bar"
 import { NotificationBell } from "@/components/notification-bell"
 import {
   SidebarProvider,
@@ -34,6 +50,24 @@ const breadcrumbTitles: Record<string, string> = {
   "/admin/discussions": "Discussions",
   "/admin/settings": "Settings",
 }
+
+const ADMIN_TABS: MobileTab[] = [
+  { title: "Home", href: "/admin", icon: ShieldIcon, exact: true },
+  { title: "Formations", href: "/admin/formations", icon: Building2Icon },
+  { title: "Orders", href: "/admin/orders", icon: ShoppingCartIcon },
+  { title: "Finance", href: "/admin/finance", icon: WalletIcon },
+]
+const ADMIN_MORE: MobileTab[] = [
+  { title: "Services", href: "/admin/services", icon: ConciergeBellIcon },
+  { title: "Tickets", href: "/admin/tickets", icon: LifeBuoyIcon },
+  { title: "Clients", href: "/admin/users", icon: UsersIcon },
+  { title: "Freelancers", href: "/admin/freelancers", icon: UserCogIcon },
+  { title: "Payments", href: "/admin/payments", icon: CreditCardIcon },
+  { title: "Exchange", href: "/admin/exchange", icon: ArrowLeftRightIcon },
+  { title: "Emails", href: "/admin/emails", icon: MailIcon },
+  { title: "AI Agent", href: "/admin/ai-agent", icon: SparklesIcon },
+  { title: "Settings", href: "/admin/settings", icon: SettingsIcon },
+]
 
 export default function AdminLayout({
   children,
@@ -83,7 +117,7 @@ export default function AdminLayout({
         onSignOut={handleSignOut}
       />
       <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background">
           <div className="flex flex-1 items-center gap-2 px-3">
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
@@ -101,9 +135,10 @@ export default function AdminLayout({
             <NotificationBell />
           </div>
         </header>
-        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip p-6">
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip px-4 pt-4 pb-24 md:px-6 md:pt-6 lg:pb-6">
           {children}
         </main>
+        <MobileTabBar items={ADMIN_TABS} more={ADMIN_MORE} />
       </SidebarInset>
       <Toaster />
     </SidebarProvider>

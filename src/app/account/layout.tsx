@@ -2,9 +2,20 @@
 
 import { useEffect } from "react"
 import { useRouter, usePathname } from "next/navigation"
+import {
+  LayoutDashboardIcon,
+  FileTextIcon,
+  ShoppingCartIcon,
+  WalletIcon,
+  ConciergeBellIcon,
+  ReceiptIcon,
+  MailIcon,
+  LifeBuoyIcon,
+} from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { trpc } from "@/lib/trpc/client"
 import { UserSidebar } from "@/components/user-sidebar"
+import { MobileTabBar, type MobileTab } from "@/components/mobile-tab-bar"
 import {
   SidebarProvider,
   SidebarInset,
@@ -17,6 +28,19 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
 } from "@/components/ui/breadcrumb"
+
+const ACCOUNT_TABS: MobileTab[] = [
+  { title: "Home", href: "/dashboard", icon: LayoutDashboardIcon, exact: true },
+  { title: "Documents", href: "/account/documents", icon: FileTextIcon },
+  { title: "Orders", href: "/account/orders", icon: ShoppingCartIcon },
+  { title: "Wallet", href: "/account/wallet", icon: WalletIcon },
+]
+const ACCOUNT_MORE: MobileTab[] = [
+  { title: "Services", href: "/account/services", icon: ConciergeBellIcon },
+  { title: "Invoices", href: "/account/invoices", icon: ReceiptIcon },
+  { title: "Mail", href: "/account/mail", icon: MailIcon },
+  { title: "Support", href: "/account/tickets", icon: LifeBuoyIcon },
+]
 
 function getBreadcrumb(pathname: string) {
   if (pathname === "/account") return "My Account"
@@ -96,7 +120,7 @@ export default function AccountLayout({
         onSignOut={handleSignOut}
       />
       <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background">
           <div className="flex flex-1 items-center gap-2 px-3">
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
@@ -109,9 +133,10 @@ export default function AccountLayout({
             </Breadcrumb>
           </div>
         </header>
-        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip p-6">
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip px-4 pt-4 pb-24 md:px-6 md:pt-6 lg:pb-6">
           {children}
         </main>
+        <MobileTabBar items={ACCOUNT_TABS} more={ACCOUNT_MORE} />
       </SidebarInset>
     </SidebarProvider>
   )

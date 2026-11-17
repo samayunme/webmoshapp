@@ -3,9 +3,21 @@
 import { useEffect } from "react"
 import { useRouter, usePathname, useParams } from "next/navigation"
 import Link from "next/link"
+import {
+  LayoutDashboardIcon,
+  Building2Icon,
+  FileTextIcon,
+  ShoppingCartIcon,
+  WalletIcon,
+  ConciergeBellIcon,
+  ReceiptIcon,
+  MailIcon,
+  LifeBuoyIcon,
+} from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { trpc } from "@/lib/trpc/client"
 import { AppSidebar } from "@/components/app-sidebar"
+import { MobileTabBar, type MobileTab } from "@/components/mobile-tab-bar"
 import {
   SidebarProvider,
   SidebarInset,
@@ -93,6 +105,32 @@ export default function CompaniesLayout({
     : undefined
   const section = companyId ? sectionLabel(pathname, companyId) : null
 
+  const base = companyId ? `/companies/${companyId}` : "/account"
+  const companyTabs: MobileTab[] = companyId
+    ? [
+        { title: "Company", href: `${base}/overview`, icon: Building2Icon },
+        { title: "Documents", href: `${base}/documents`, icon: FileTextIcon },
+        { title: "Orders", href: `${base}/orders`, icon: ShoppingCartIcon },
+        { title: "Wallet", href: "/account/wallet", icon: WalletIcon },
+      ]
+    : [
+        {
+          title: "Home",
+          href: "/dashboard",
+          icon: LayoutDashboardIcon,
+          exact: true,
+        },
+        { title: "Documents", href: "/account/documents", icon: FileTextIcon },
+        { title: "Orders", href: "/account/orders", icon: ShoppingCartIcon },
+        { title: "Wallet", href: "/account/wallet", icon: WalletIcon },
+      ]
+  const companyMore: MobileTab[] = [
+    { title: "Services", href: `${base}/services`, icon: ConciergeBellIcon },
+    { title: "Invoices", href: `${base}/invoices`, icon: ReceiptIcon },
+    { title: "Mail", href: `${base}/mail`, icon: MailIcon },
+    { title: "Support", href: `${base}/tickets`, icon: LifeBuoyIcon },
+  ]
+
   return (
     <SidebarProvider>
       <AppSidebar
@@ -104,7 +142,7 @@ export default function CompaniesLayout({
         companyId={companyId}
       />
       <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background">
           <div className="flex flex-1 items-center gap-2 px-3">
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
@@ -153,9 +191,10 @@ export default function CompaniesLayout({
             </Breadcrumb>
           </div>
         </header>
-        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip p-6">
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip px-4 pt-4 pb-24 md:px-6 md:pt-6 lg:pb-6">
           {children}
         </main>
+        <MobileTabBar items={companyTabs} more={companyMore} />
       </SidebarInset>
     </SidebarProvider>
   )
