@@ -370,7 +370,7 @@ export default function AdminOrdersPage() {
                     key={order.id}
                     className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all hover:border-sky-500/30 hover:shadow-md"
                   >
-                    <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:gap-5">
+                    <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:gap-5">
                       {/* Service + company (toggles expand) */}
                       <button
                         type="button"
@@ -420,7 +420,7 @@ export default function AdminOrdersPage() {
                       </button>
 
                       {/* Status + amount + invoice */}
-                      <div className="flex items-center justify-between gap-4 lg:justify-end lg:gap-5">
+                      <div className="flex items-center gap-3 lg:justify-end lg:gap-5">
                         <Select
                           value={order.status}
                           onValueChange={(v) =>
@@ -431,7 +431,7 @@ export default function AdminOrdersPage() {
                           }
                         >
                           <SelectTrigger
-                            className={`h-8 w-[150px] font-medium ${
+                            className={`h-8 w-full font-medium lg:w-[150px] ${
                               STATUS_TRIGGER_CLS[order.status] ?? ""
                             }`}
                           >
@@ -445,7 +445,7 @@ export default function AdminOrdersPage() {
                             ))}
                           </SelectContent>
                         </Select>
-                        <div className="text-right">
+                        <div className="shrink-0 text-right">
                           <div className="text-base font-bold tabular-nums text-foreground">
                             {order.invoice?.amount != null
                               ? `$${order.invoice.amount}`
@@ -463,17 +463,12 @@ export default function AdminOrdersPage() {
                       </div>
 
                       {/* Actions */}
-                      <div className="flex flex-wrap items-center gap-1 lg:shrink-0 lg:justify-end">
-                        <Button size="sm" variant="outline" asChild>
-                          <Link href={`/admin/orders/${order.id}`}>
-                            <EyeIcon className="size-3.5" />
-                            View
-                          </Link>
-                        </Button>
+                      <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end lg:gap-1">
                         {order.status === ServiceOrderStatus.awaiting_quote && (
                           <Button
                             size="sm"
                             variant="default"
+                            className="flex-1 lg:flex-none"
                             onClick={() => {
                               setQuoteOrder(order)
                               setQuoteAmount("")
@@ -485,7 +480,19 @@ export default function AdminOrdersPage() {
                         )}
                         <Button
                           size="sm"
+                          variant="outline"
+                          className="flex-1 lg:flex-none"
+                          asChild
+                        >
+                          <Link href={`/admin/orders/${order.id}`}>
+                            <EyeIcon className="size-3.5" />
+                            View
+                          </Link>
+                        </Button>
+                        <Button
+                          size="sm"
                           variant="ghost"
+                          className="flex-1 lg:flex-none"
                           onClick={() => setEditOrder(order)}
                         >
                           <PencilIcon className="size-3.5" />
@@ -494,7 +501,7 @@ export default function AdminOrdersPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="text-destructive hover:text-destructive"
+                          className="flex-1 text-destructive hover:text-destructive lg:flex-none"
                           onClick={() => {
                             setDeleteOrder(order)
                             setAlsoDeleteInvoice(false)
@@ -507,7 +514,7 @@ export default function AdminOrdersPage() {
                     </div>
 
                     {expanded && (
-                      <div className="border-t border-border bg-muted/20 p-5">
+                      <div className="border-t border-border bg-muted/20 p-4 sm:p-5">
                         <AdminOrderDetails order={order} />
                       </div>
                     )}
