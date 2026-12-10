@@ -1,6 +1,7 @@
-import type { NextRequest } from "next/server"
 import type { Prisma } from "@/generated/prisma/client"
+import { withMcpAuth } from "better-auth/plugins"
 import { auth } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
 import { logAudit } from "@/lib/audit"
 import {
   TOOLS,
@@ -19,7 +20,6 @@ const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, Mcp-Session-Id",
-  "Access-Control-Allow-Credentials": "true",
 }
 
 // Per-admin, per-instance rate limiter.
@@ -42,14 +42,6 @@ function json(body: unknown, status = 200) {
 
 function rpcError(id: unknown, code: number, message: string) {
   return { jsonrpc: "2.0" as const, id: id ?? null, error: { code, message } }
-}
-
-// Authorize from the website's admin login session (better-auth cookie).
-// No tokens — whoever is signed in here as admin is authorized.
-async function authUser(req: NextRequest): Promise<AgentUser | null> {
-  const session = await auth.api.getSession({ headers: req.headers })
-  if (!session?.user || session.user.role !== "admin") return null
-  return session.user as AgentUser
 }
 
 async function handleRpc(
@@ -100,7 +92,6 @@ async function handleRpc(
       try {
         const args = validateArgs(name, rawArgs)
         const result = await execTool(name, args, user)
-        // Record every tool call so the admin can see what the AI did.
         await logAudit({
           actorId: user.id,
           actorEmail: user.email,
@@ -146,16 +137,16 @@ async function handleRpc(
   }
 }
 
-export async function POST(req: NextRequest) {
-  const user = await authUser(req)
-  if (!user)
+// Authorized via OAuth — the admin signs in on the website and approves the
+// connector; withMcpAuth validates the access token and returns the session.
+export const POST = withMcpAuth(auth, async (req, session) => {
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+  })
+  if (!user || user.role !== "admin")
     return json(
-      rpcError(
-        null,
-        -32001,
-        "Unauthorized: sign in to this site as an admin to use MCP.",
-      ),
-      401,
+      rpcError(null, -32001, "Unauthorized: an admin account is required."),
+      403,
     )
   if (rateLimited(user.id))
     return json(rpcError(null, -32002, "Rate limit exceeded."), 429)
@@ -175,14 +166,15 @@ export async function POST(req: NextRequest) {
   }[]
 
   const responses = (
-    await Promise.all(messages.map((m) => handleRpc(m, user)))
+    await Promise.all(
+      messages.map((m) => handleRpc(m, user as unknown as AgentUser)),
+    )
   ).filter((r): r is object => r !== null)
 
-  // All-notifications → 202 with no body, per the spec.
   if (responses.length === 0)
     return new Response(null, { status: 202, headers: CORS })
   return json(batch ? responses : responses[0])
-}
+})
 
 // MCP clients may probe GET for a server-initiated SSE stream; we're stateless.
 export function GET() {

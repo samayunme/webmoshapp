@@ -82,12 +82,12 @@ export default function McpPage() {
         <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
         <div>
           <h2 className="text-sm font-semibold text-foreground">
-            Authorized by your admin login
+            Sign in to authorize — no API key
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            No API keys or tokens. The MCP endpoint authorizes automatically
-            from your signed-in admin session on this site. Stay signed in as
-            admin to keep the connection authorized; signing out revokes access.
+            When you add the connector, it sends you here to sign in as admin
+            and approve access (OAuth). No key to paste. Revoke anytime by
+            removing the connector or signing out.
           </p>
         </div>
       </div>
@@ -112,9 +112,9 @@ export default function McpPage() {
           Connect your AI
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Point an MCP client (Claude Desktop, Cursor, etc.) at the endpoint. As
-          long as you're signed in here as admin, requests are authorized by
-          your session — no key to paste.
+          Point an MCP client (Claude Desktop, Cursor, etc.) at the endpoint.
+          The client opens this site for you to sign in as admin and approve —
+          then it's connected.
         </p>
         <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-foreground">
           <code>{configSnippet}</code>

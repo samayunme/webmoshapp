@@ -3,7 +3,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma"
 import { prisma } from "./prisma"
 import { admin } from "better-auth/plugins/admin"
 import { createAccessControl } from "better-auth/plugins/access"
-import { organization } from "better-auth/plugins"
+import { organization, mcp } from "better-auth/plugins"
 
 const ac = createAccessControl({
   user: [
@@ -95,5 +95,8 @@ export const auth = betterAuth({
       roles,
     }),
     organization(),
+    // OAuth provider for MCP clients — they send the admin to the site to log in
+    // and approve, then connect with the issued access token (no API key).
+    mcp({ loginPage: "/" }),
   ],
 })
