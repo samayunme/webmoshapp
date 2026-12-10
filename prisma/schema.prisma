@@ -727,20 +727,6 @@ model IntegrationSetting {
   @@map("integration_setting")
 }
 
-// API tokens that let an external AI client connect to the app over MCP and
-// control it. Only the SHA-256 hash is stored; the plaintext is shown once.
-model McpToken {
-  id         String    @id @default(cuid())
-  name       String
-  tokenHash  String    @unique @map("token_hash")
-  prefix     String
-  ownerId    String    @map("owner_id")
-  lastUsedAt DateTime? @map("last_used_at")
-  createdAt  DateTime  @default(now())
-
-  @@map("mcp_token")
-}
-
 // Append-only audit trail for sensitive/admin actions (key changes, AI agent
 // tool executions, etc.). Never stores secret values.
 model AuditLog {

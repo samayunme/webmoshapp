@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server"
 import type { Prisma } from "@/generated/prisma/client"
-import { prisma } from "@/lib/prisma"
+import { auth } from "@/lib/auth"
 import { logAudit } from "@/lib/audit"
-import { hashToken } from "@/lib/trpc/routers/mcp"
 import {
   TOOLS,
   CONFIRM_TOOLS,
@@ -11,7 +10,7 @@ import {
   type AgentUser,
 } from "@/lib/mcp-tools"
 
-// MCP speaks JSON-RPC 2.0; prisma needs the Node runtime.
+// MCP speaks JSON-RPC 2.0; auth/prisma need the Node runtime.
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
@@ -20,16 +19,17 @@ const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, Mcp-Session-Id",
+  "Access-Control-Allow-Credentials": "true",
 }
 
-// Per-token, per-instance rate limiter.
+// Per-admin, per-instance rate limiter.
 const hits = new Map<string, number[]>()
-function rateLimited(tokenId: string, max = 120, windowMs = 60_000): boolean {
+function rateLimited(key: string, max = 120, windowMs = 60_000): boolean {
   const now = Date.now()
-  const recent = (hits.get(tokenId) ?? []).filter((t) => now - t < windowMs)
+  const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs)
   if (recent.length >= max) return true
   recent.push(now)
-  hits.set(tokenId, recent)
+  hits.set(key, recent)
   return false
 }
 
@@ -44,23 +44,12 @@ function rpcError(id: unknown, code: number, message: string) {
   return { jsonrpc: "2.0" as const, id: id ?? null, error: { code, message } }
 }
 
-// Resolve the Bearer token to the owning admin, or null.
-async function authUser(
-  req: NextRequest,
-): Promise<{ user: AgentUser; tokenId: string } | null> {
-  const header = req.headers.get("authorization") ?? ""
-  const match = header.match(/^Bearer\s+(.+)$/i)
-  if (!match) return null
-  const row = await prisma.mcpToken.findUnique({
-    where: { tokenHash: hashToken(match[1].trim()) },
-  })
-  if (!row) return null
-  const user = await prisma.user.findUnique({ where: { id: row.ownerId } })
-  if (!user || user.role !== "admin") return null
-  prisma.mcpToken
-    .update({ where: { id: row.id }, data: { lastUsedAt: new Date() } })
-    .catch(() => {})
-  return { user: user as unknown as AgentUser, tokenId: row.id }
+// Authorize from the website's admin login session (better-auth cookie).
+// No tokens — whoever is signed in here as admin is authorized.
+async function authUser(req: NextRequest): Promise<AgentUser | null> {
+  const session = await auth.api.getSession({ headers: req.headers })
+  if (!session?.user || session.user.role !== "admin") return null
+  return session.user as AgentUser
 }
 
 async function handleRpc(
@@ -158,13 +147,17 @@ async function handleRpc(
 }
 
 export async function POST(req: NextRequest) {
-  const auth = await authUser(req)
-  if (!auth)
+  const user = await authUser(req)
+  if (!user)
     return json(
-      rpcError(null, -32001, "Unauthorized: a valid MCP token is required."),
+      rpcError(
+        null,
+        -32001,
+        "Unauthorized: sign in to this site as an admin to use MCP.",
+      ),
       401,
     )
-  if (rateLimited(auth.tokenId))
+  if (rateLimited(user.id))
     return json(rpcError(null, -32002, "Rate limit exceeded."), 429)
 
   let body: unknown
@@ -182,7 +175,7 @@ export async function POST(req: NextRequest) {
   }[]
 
   const responses = (
-    await Promise.all(messages.map((m) => handleRpc(m, auth.user)))
+    await Promise.all(messages.map((m) => handleRpc(m, user)))
   ).filter((r): r is object => r !== null)
 
   // All-notifications → 202 with no body, per the spec.

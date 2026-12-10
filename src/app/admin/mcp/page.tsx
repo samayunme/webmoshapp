@@ -4,26 +4,13 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   PlugIcon,
-  PlusIcon,
   CopyIcon,
   CheckIcon,
-  Trash2Icon,
-  KeyRoundIcon,
   Loader2Icon,
   ChevronDownIcon,
-  TriangleAlertIcon,
+  ShieldCheckIcon,
   ActivityIcon,
   RefreshCwIcon,
 } from "lucide-react"
@@ -56,41 +43,18 @@ function CopyButton({ value, label }: { value: string; label?: string }) {
 
 export default function McpPage() {
   const utils = trpc.useUtils()
-  const { data: info } = trpc.mcp.info.useQuery()
-  const { data: tokens, isLoading } = trpc.mcp.listTokens.useQuery()
+  const { data: info, isLoading: infoLoading } = trpc.mcp.info.useQuery()
   const { data: activity, isFetching: activityLoading } =
     trpc.mcp.activity.useQuery(undefined, { refetchInterval: 30_000 })
 
-  const [createOpen, setCreateOpen] = useState(false)
-  const [name, setName] = useState("")
-  const [newToken, setNewToken] = useState<string | null>(null)
-  const [revokeId, setRevokeId] = useState<string | null>(null)
   const [toolsOpen, setToolsOpen] = useState(false)
   const [openLog, setOpenLog] = useState<string | null>(null)
-
-  const create = trpc.mcp.createToken.useMutation({
-    onSuccess: (res) => {
-      setNewToken(res.token)
-      setName("")
-      utils.mcp.listTokens.invalidate()
-    },
-    onError: (e) => toast.error(e.message),
-  })
-  const revoke = trpc.mcp.revokeToken.useMutation({
-    onSuccess: () => {
-      utils.mcp.listTokens.invalidate()
-      setRevokeId(null)
-      toast.success("Token revoked")
-    },
-    onError: (e) => toast.error(e.message),
-  })
 
   const endpoint = info?.endpoint ?? ""
   const configSnippet = `{
   "mcpServers": {
     "webmosh": {
-      "url": "${endpoint}",
-      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+      "url": "${endpoint}"
     }
   }
 }`
@@ -107,8 +71,23 @@ export default function McpPage() {
             AI MCP
           </h1>
           <p className="text-sm text-muted-foreground">
-            Connect any AI client over MCP to control your app — services,
+            Connect an AI client over MCP to control your app — services,
             orders, invoices, clients, finances and more.
+          </p>
+        </div>
+      </div>
+
+      {/* Authorization */}
+      <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5">
+        <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">
+            Authorized by your admin login
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            No API keys or tokens. The MCP endpoint authorizes automatically
+            from your signed-in admin session on this site. Stay signed in as
+            admin to keep the connection authorized; signing out revokes access.
           </p>
         </div>
       </div>
@@ -117,7 +96,7 @@ export default function McpPage() {
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">MCP endpoint</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Add this URL to your AI client and authenticate with a token below.
+          Add this URL to your AI client.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-muted/40 px-3 py-2 font-mono text-sm text-foreground">
@@ -127,94 +106,19 @@ export default function McpPage() {
         </div>
       </div>
 
-      {/* Tokens */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div>
-            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <KeyRoundIcon className="size-4" />
-              Access token
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Only one AI can connect at a time — revoke the current token to
-              connect a different AI.
-            </p>
-          </div>
-          <Button
-            size="sm"
-            disabled={(tokens?.length ?? 0) > 0}
-            onClick={() => {
-              setNewToken(null)
-              setName("")
-              setCreateOpen(true)
-            }}
-          >
-            <PlusIcon className="size-4" />
-            Generate token
-          </Button>
-        </div>
-
-        {isLoading ? (
-          <div className="flex justify-center py-8">
-            <Loader2Icon className="size-5 animate-spin text-muted-foreground" />
-          </div>
-        ) : !tokens?.length ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            No tokens yet. Generate one to connect an AI client.
-          </p>
-        ) : (
-          <div className="divide-y divide-border">
-            {tokens.map((t) => (
-              <div key={t.id} className="flex items-center gap-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {t.name}
-                  </p>
-                  <p className="truncate font-mono text-xs text-muted-foreground">
-                    {t.prefix}••••••••••••••••••••••••••••••••••••
-                  </p>
-                </div>
-                <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-                  {t.lastUsedAt
-                    ? `Used ${new Date(t.lastUsedAt).toLocaleDateString()}`
-                    : "Never used"}
-                </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="shrink-0 text-destructive hover:text-destructive"
-                  onClick={() => setRevokeId(t.id)}
-                >
-                  <Trash2Icon className="size-3.5" />
-                  Revoke
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
       {/* Connect instructions */}
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">
           Connect your AI
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Most MCP clients (Claude Desktop, Cursor, etc.) accept a Streamable
-          HTTP server. Point them at the endpoint and send your token as a
-          Bearer header. Replace <code className="font-mono">YOUR_TOKEN</code>{" "}
-          with a generated token.
+          Point an MCP client (Claude Desktop, Cursor, etc.) at the endpoint. As
+          long as you're signed in here as admin, requests are authorized by
+          your session — no key to paste.
         </p>
         <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-foreground">
           <code>{configSnippet}</code>
         </pre>
-        <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
-          <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-          <span>
-            A token grants full admin control, including deletions. Keep it
-            secret and revoke any token you no longer use.
-          </span>
-        </div>
       </div>
 
       {/* Activity log — what connected AIs have done */}
@@ -306,14 +210,18 @@ export default function McpPage() {
           <h2 className="text-sm font-semibold text-foreground">
             Available tools{" "}
             <span className="text-muted-foreground">
-              ({info?.toolCount ?? 0})
+              {infoLoading ? "" : `(${info?.toolCount ?? 0})`}
             </span>
           </h2>
-          <ChevronDownIcon
-            className={`size-4 text-muted-foreground transition-transform ${
-              toolsOpen ? "rotate-180" : ""
-            }`}
-          />
+          {infoLoading ? (
+            <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+          ) : (
+            <ChevronDownIcon
+              className={`size-4 text-muted-foreground transition-transform ${
+                toolsOpen ? "rotate-180" : ""
+              }`}
+            />
+          )}
         </button>
         {toolsOpen && (
           <div className="mt-3 space-y-1.5">
@@ -333,105 +241,6 @@ export default function McpPage() {
           </div>
         )}
       </div>
-
-      {/* Generate token dialog */}
-      <Dialog
-        open={createOpen}
-        onOpenChange={(o) => {
-          if (!o) {
-            setCreateOpen(false)
-            setNewToken(null)
-          }
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {newToken ? "Token created" : "Generate MCP token"}
-            </DialogTitle>
-            <DialogDescription>
-              {newToken
-                ? "Copy it now — you won't be able to see it again."
-                : "Name this token so you can recognize it later."}
-            </DialogDescription>
-          </DialogHeader>
-
-          {newToken ? (
-            <div className="space-y-3">
-              <code className="block w-full break-all rounded-lg border border-border bg-muted/40 px-3 py-2 font-mono text-sm text-foreground">
-                {newToken}
-              </code>
-              <CopyButton value={newToken} label="Copy token" />
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <Label className="text-xs">Name</Label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Claude Desktop"
-                autoFocus
-              />
-            </div>
-          )}
-
-          <DialogFooter>
-            {newToken ? (
-              <Button
-                onClick={() => {
-                  setCreateOpen(false)
-                  setNewToken(null)
-                }}
-              >
-                Done
-              </Button>
-            ) : (
-              <>
-                <Button variant="outline" onClick={() => setCreateOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  onClick={() => name.trim() && create.mutate({ name })}
-                  disabled={!name.trim() || create.isPending}
-                >
-                  {create.isPending && (
-                    <Loader2Icon className="size-4 animate-spin" />
-                  )}
-                  Generate
-                </Button>
-              </>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Revoke confirm */}
-      <Dialog open={!!revokeId} onOpenChange={(o) => !o && setRevokeId(null)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Revoke token?</DialogTitle>
-            <DialogDescription>
-              Any AI client using this token will immediately lose access. This
-              can't be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRevokeId(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => revokeId && revoke.mutate({ id: revokeId })}
-              disabled={revoke.isPending}
-            >
-              {revoke.isPending && (
-                <Loader2Icon className="size-4 animate-spin" />
-              )}
-              Revoke
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
