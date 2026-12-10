@@ -13,6 +13,8 @@ import {
   WalletTxStatus,
 } from "@/generated/prisma/enums"
 import { getCompaniesHouseDates } from "@/lib/companies-house"
+import { allDeadlines } from "@/lib/compliance"
+import { createAdminNotification } from "@/lib/notifications"
 
 /** Bucket a date-diff (in days from now) into overdue/30/60/90. */
 function bucketByDays(days: number): "overdue" | "d30" | "d60" | "d90" {
@@ -192,6 +194,71 @@ export const adminRouter = router({
     }
     return { items, counts }
   }),
+
+  /**
+   * Full deadlines list for the Deadlines page: every live company's UK/US
+   * compliance deadlines, soonest first, filterable by country + status.
+   */
+  deadlines: adminProcedure
+    .input(
+      z
+        .object({
+          country: z.enum(["uk", "us"]).optional(),
+          status: z.enum(["overdue", "soon", "upcoming"]).optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ input }) => {
+      let items = await allDeadlines()
+      if (input?.country)
+        items = items.filter(
+          (i) => (i.country ?? "uk").toLowerCase() === input.country,
+        )
+      if (input?.status === "overdue") items = items.filter((i) => i.days < 0)
+      else if (input?.status === "soon")
+        items = items.filter((i) => i.days >= 0 && i.days <= 30)
+      else if (input?.status === "upcoming")
+        items = items.filter((i) => i.days > 30)
+      return items
+    }),
+
+  /**
+   * One-click "create order" from a deadline so a filing becomes billable work.
+   * Creates an awaiting_quote service order against a reusable "Compliance filing"
+   * service; the admin then issues a quote through the normal flow.
+   */
+  createDeadlineOrder: adminProcedure
+    .input(z.object({ organizationId: z.string(), label: z.string().min(1) }))
+    .mutation(async ({ input }) => {
+      let svc = await prisma.service.findFirst({
+        where: { title: "Compliance filing" },
+      })
+      if (!svc)
+        svc = await prisma.service.create({
+          data: {
+            title: "Compliance filing",
+            description: "Annual compliance filing handled by Webmosh.",
+            features: ["Filing prepared and submitted"],
+            price: 0,
+            type: "general",
+          },
+        })
+      const order = await prisma.serviceOrder.create({
+        data: {
+          organizationId: input.organizationId,
+          serviceId: svc.id,
+          status: ServiceOrderStatus.awaiting_quote,
+          requirementValues: [{ label: "Filing", value: input.label }],
+        },
+      })
+      await createAdminNotification({
+        kind: "order.placed",
+        title: `Filing order: ${input.label}`,
+        body: "Created from a compliance deadline — issue a quote to bill it.",
+        link: "/admin/orders",
+      })
+      return { id: order.id }
+    }),
 
   /** Documents awaiting admin review (status = submitted). */
   docsToReview: adminProcedure.query(async () => {

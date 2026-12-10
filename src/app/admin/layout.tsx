@@ -16,6 +16,7 @@ import {
   MailIcon,
   SparklesIcon,
   SettingsIcon,
+  CalendarClockIcon,
 } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { AdminSidebar } from "@/components/admin-sidebar"
@@ -44,6 +45,7 @@ const breadcrumbTitles: Record<string, string> = {
   "/admin/tickets": "Tickets",
   "/admin/emails": "Emails",
   "/admin/mcp": "AI MCP",
+  "/admin/deadlines": "Deadlines",
   "/admin/wallet": "Wallet",
   "/admin/payments": "Payments",
   "/admin/finance": "Finance",
@@ -61,6 +63,7 @@ const ADMIN_MORE: MobileTab[] = [
   { title: "Services", href: "/admin/services", icon: ConciergeBellIcon },
   { title: "Tickets", href: "/admin/tickets", icon: LifeBuoyIcon },
   { title: "Clients", href: "/admin/users", icon: UsersIcon },
+  { title: "Deadlines", href: "/admin/deadlines", icon: CalendarClockIcon },
   { title: "Freelancers", href: "/admin/freelancers", icon: UserCogIcon },
   { title: "Payments", href: "/admin/payments", icon: CreditCardIcon },
   { title: "Exchange", href: "/admin/exchange", icon: ArrowLeftRightIcon },

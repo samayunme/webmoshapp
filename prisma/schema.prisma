@@ -163,6 +163,7 @@ model Organization {
   ein               String? @map("ein")
   type           OrganizationType @default(company) @map("type")
   deletedAt      DateTime? @map("deleted_at")
+  incorporatedOn           DateTime? @map("incorporated_on")
   confirmationStatementDue DateTime? @map("confirmation_statement_due")
   accountsFilingDue        DateTime? @map("accounts_filing_due")
   stateFilingDue           DateTime? @map("state_filing_due")
@@ -760,6 +761,22 @@ model IntegrationSetting {
   updatedAt      DateTime @updatedAt
 
   @@map("integration_setting")
+}
+
+// A reminder sent for a specific compliance deadline at a specific lead time.
+// The unique key makes the reminder job idempotent (never send the same one twice).
+model ComplianceReminder {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  kind           String // confirmation | accounts | us_annual_report | registered_agent | boi
+  dueDate        DateTime @map("due_date")
+  offsetDays     Int      @map("offset_days") // 30 | 14 | 7
+  sentAt         DateTime @default(now()) @map("sent_at")
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, kind, dueDate, offsetDays])
+  @@index([organizationId])
+  @@map("compliance_reminder")
 }
 
 // --- OAuth provider tables for MCP (better-auth mcp/oidc plugin) ---

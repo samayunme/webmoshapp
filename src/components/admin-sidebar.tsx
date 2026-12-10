@@ -47,6 +47,7 @@ import {
   SparklesIcon,
   ChevronRightIcon,
   Settings,
+  CalendarClockIcon,
 } from "lucide-react"
 import { trpc } from "@/lib/trpc/client"
 import { Badge } from "@/components/ui/badge"
@@ -104,6 +105,7 @@ const links: {
     badge: "tickets",
   },
   { title: "Clients", href: "/admin/users", icon: UsersIcon },
+  { title: "Deadlines", href: "/admin/deadlines", icon: CalendarClockIcon },
   {
     title: "Freelancers",
     href: "/admin/freelancers",

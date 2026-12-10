@@ -523,6 +523,48 @@ export async function emailAdminNewOrder(
   })
 }
 
+// Compliance deadline reminder (admin, and optionally the client). Template-free
+// so it works without seeding a DB template.
+export async function emailComplianceReminder(opts: {
+  organizationId: string
+  orgName: string
+  label: string
+  due: Date
+  days: number
+  toClient?: boolean
+}) {
+  const dueStr = opts.due.toLocaleDateString()
+  const when =
+    opts.days < 0
+      ? `${Math.abs(opts.days)} day(s) overdue`
+      : `due in ${opts.days} day(s)`
+  const details = [
+    { label: "Company", value: opts.orgName },
+    { label: "Filing", value: opts.label },
+    { label: "Due", value: dueStr },
+  ]
+  await notifyAdmin(`Reminder: ${opts.label} ${when} — ${opts.orgName}`, {
+    heading: `Compliance deadline ${when}`,
+    intro: `${opts.label} for ${opts.orgName} is ${when} (${dueStr}).`,
+    details,
+    cta: { label: "View deadlines", url: appUrl("/admin/deadlines") },
+  })
+  if (opts.toClient) {
+    const owner = await orgOwner(opts.organizationId)
+    if (owner?.email)
+      await sendMail(owner.email, `${opts.label} ${when}`, {
+        heading: `${opts.label} ${when}`,
+        greeting: `Hi ${owner.name ?? "there"},`,
+        intro: `A compliance filing for ${opts.orgName} is ${when} (${dueStr}). We'll be in touch; reply if you have questions.`,
+        details,
+        cta: {
+          label: "View company",
+          url: appUrl(`/companies/${opts.organizationId}/overview`),
+        },
+      })
+  }
+}
+
 export async function emailAdminPaymentSubmitted(
   orgName: string,
   amount: number,
