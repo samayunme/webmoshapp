@@ -130,12 +130,19 @@ export default function McpPage() {
       {/* Tokens */}
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <KeyRoundIcon className="size-4" />
-            Access tokens
-          </h2>
+          <div>
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+              <KeyRoundIcon className="size-4" />
+              Access token
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Only one AI can connect at a time — revoke the current token to
+              connect a different AI.
+            </p>
+          </div>
           <Button
             size="sm"
+            disabled={(tokens?.length ?? 0) > 0}
             onClick={() => {
               setNewToken(null)
               setName("")

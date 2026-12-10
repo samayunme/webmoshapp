@@ -77,6 +77,14 @@ export const mcpRouter = router({
   createToken: adminProcedure
     .input(z.object({ name: z.string().min(1).max(60) }))
     .mutation(async ({ ctx, input }) => {
+      // Only one AI may connect at a time — a single token is allowed.
+      const existing = await prisma.mcpToken.count()
+      if (existing > 0)
+        throw new TRPCError({
+          code: "CONFLICT",
+          message:
+            "Only one AI connection is allowed. Revoke the current token to connect a different AI.",
+        })
       const token = `mcp_${randomBytes(24).toString("hex")}`
       const prefix = token.slice(0, 12)
       await prisma.mcpToken.create({
