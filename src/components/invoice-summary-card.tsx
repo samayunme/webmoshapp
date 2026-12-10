@@ -5,15 +5,16 @@ import type { AppRouter } from "@/lib/trpc/routers"
 import { Badge } from "@/components/ui/badge"
 import { formatInvoiceNumber } from "@/lib/invoice-number"
 
-type Invoice = NonNullable<
-  inferRouterOutputs<AppRouter>["invoices"]["getById"]
->
+type Invoice = NonNullable<inferRouterOutputs<AppRouter>["invoices"]["getById"]>
 
 type LineItem = { title: string; amount: number }
 
 const statusMeta: Record<
   string,
-  { label: string; variant: "outline" | "secondary" | "default" | "destructive" }
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
 > = {
   unpaid: { label: "Unpaid", variant: "outline" },
   partially_paid: { label: "Partially paid", variant: "secondary" },
@@ -49,9 +50,13 @@ export function InvoiceSummaryCard({
   const itemsSubtotal = lineItems.reduce((s, i) => s + i.amount, 0)
   const discount = invoice.discountAmount ?? 0
   const subtotal =
-    invoice.originalAmount ?? (lineItems.length ? itemsSubtotal : invoice.amount)
+    invoice.originalAmount ??
+    (lineItems.length ? itemsSubtotal : invoice.amount)
   const amountPaid = invoice.amountPaid ?? 0
-  const remaining = Math.max(0, Math.round((invoice.amount - amountPaid) * 100) / 100)
+  const remaining = Math.max(
+    0,
+    Math.round((invoice.amount - amountPaid) * 100) / 100,
+  )
   const isPaid = invoice.status === "paid"
   const hasBreakdown = lineItems.length > 0 || discount > 0 || amountPaid > 0
   const dueAmount = isPaid ? invoice.amount : remaining
@@ -161,7 +166,11 @@ export function InvoiceSummaryCard({
           )}
           <div className="flex items-baseline justify-between pt-1">
             <span className="text-sm font-semibold text-foreground">
-              {isPaid ? "Amount paid" : amountPaid > 0 ? "Balance due" : "Amount due"}
+              {isPaid
+                ? "Amount paid"
+                : amountPaid > 0
+                  ? "Balance due"
+                  : "Amount due"}
             </span>
             <div className="text-right">
               <p className="text-2xl font-bold text-foreground">

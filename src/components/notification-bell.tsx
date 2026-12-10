@@ -144,9 +144,7 @@ export function NotificationBell() {
           <div>
             <p className="text-sm font-semibold">Notifications</p>
             {count > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {count} unread
-              </p>
+              <p className="text-xs text-muted-foreground">{count} unread</p>
             )}
           </div>
           {count > 0 && (

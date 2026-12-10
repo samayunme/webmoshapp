@@ -29,7 +29,13 @@ import {
 } from "@/components/ui/dialog"
 import { LifeBuoyIcon, PlusIcon, PaperclipIcon, XIcon } from "lucide-react"
 
-const statusBadge: Record<string, { label: string; variant: "outline" | "secondary" | "default" | "destructive" }> = {
+const statusBadge: Record<
+  string,
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
+> = {
   open: { label: "Open", variant: "default" },
   pending: { label: "Awaiting reply", variant: "secondary" },
   closed: { label: "Closed", variant: "outline" },
@@ -38,7 +44,8 @@ const statusBadge: Record<string, { label: string; variant: "outline" | "seconda
 export default function TicketsPage() {
   const router = useRouter()
   const params = useParams()
-  const companyId = typeof params?.companyId === "string" ? params.companyId : ""
+  const companyId =
+    typeof params?.companyId === "string" ? params.companyId : ""
   const utils = trpc.useUtils()
   const { data: tickets, isLoading } = trpc.tickets.list.useQuery(
     { organizationId: companyId },
@@ -165,7 +172,11 @@ export default function TicketsPage() {
                         <span className="max-w-[12rem] truncate">{f.name}</span>
                         <button
                           type="button"
-                          onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                          onClick={() =>
+                            setFiles((prev) =>
+                              prev.filter((_, idx) => idx !== i),
+                            )
+                          }
                           className="text-muted-foreground hover:text-foreground"
                         >
                           <XIcon className="size-3" />
@@ -213,7 +224,9 @@ export default function TicketsPage() {
                   <TableRow
                     key={t.id}
                     className="cursor-pointer"
-                    onClick={() => router.push(`/companies/${companyId}/tickets/${t.id}`)}
+                    onClick={() =>
+                      router.push(`/companies/${companyId}/tickets/${t.id}`)
+                    }
                   >
                     <TableCell className="font-medium">{t.subject}</TableCell>
                     <TableCell className="text-muted-foreground">

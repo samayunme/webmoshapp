@@ -60,11 +60,16 @@ type EmailRow = inferRouterOutputs<AppRouter>["emails"]["list"][number]
 
 const audienceMeta: Record<
   string,
-  { title: string; description: string; icon: React.ComponentType<{ className?: string }> }
+  {
+    title: string
+    description: string
+    icon: React.ComponentType<{ className?: string }>
+  }
 > = {
   customer: {
     title: "Customer emails",
-    description: "Sent to your clients when something happens on their account.",
+    description:
+      "Sent to your clients when something happens on their account.",
     icon: UserIcon,
   },
   freelancer: {
@@ -149,7 +154,11 @@ export default function AdminEmailsPage() {
   })
 
   const grouped = useMemo(() => {
-    const groups: Record<string, EmailRow[]> = { customer: [], freelancer: [], admin: [] }
+    const groups: Record<string, EmailRow[]> = {
+      customer: [],
+      freelancer: [],
+      admin: [],
+    }
     for (const row of rows ?? []) {
       ;(groups[row.audience] ??= []).push(row)
     }
@@ -157,7 +166,8 @@ export default function AdminEmailsPage() {
   }, [rows])
 
   const customizedCount = rows?.filter((r) => r.custom).length ?? 0
-  const disabledCount = rows?.filter((r) => r.custom && !r.custom.enabled).length ?? 0
+  const disabledCount =
+    rows?.filter((r) => r.custom && !r.custom.enabled).length ?? 0
 
   const openEditor = (row: EmailRow) => {
     setEditing(row)
@@ -191,7 +201,14 @@ export default function AdminEmailsPage() {
   }
 
   const insertVariable = (name: string) => {
-    setDraft((d) => (d ? { ...d, intro: `${d.intro}${d.intro.endsWith(" ") || !d.intro ? "" : " "}{{${name}}}` } : d))
+    setDraft((d) =>
+      d
+        ? {
+            ...d,
+            intro: `${d.intro}${d.intro.endsWith(" ") || !d.intro ? "" : " "}{{${name}}}`,
+          }
+        : d,
+    )
   }
 
   return (
@@ -200,8 +217,8 @@ export default function AdminEmailsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Email templates</h1>
           <p className="text-sm text-muted-foreground">
-            Every email the platform sends, grouped by who receives it. Edit the copy,
-            disable an email, or reset it to the default.
+            Every email the platform sends, grouped by who receives it. Edit the
+            copy, disable an email, or reset it to the default.
           </p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
@@ -260,7 +277,9 @@ export default function AdminEmailsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Email</TableHead>
-                    <TableHead className="hidden md:table-cell">Subject</TableHead>
+                    <TableHead className="hidden md:table-cell">
+                      Subject
+                    </TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -270,7 +289,10 @@ export default function AdminEmailsPage() {
                     const current = row.custom ?? row.defaults
                     const disabled = row.custom ? !row.custom.enabled : false
                     return (
-                      <TableRow key={row.event} className={disabled ? "opacity-60" : ""}>
+                      <TableRow
+                        key={row.event}
+                        className={disabled ? "opacity-60" : ""}
+                      >
                         <TableCell>
                           <p className="font-medium">{row.label}</p>
                           <p className="mt-0.5 max-w-xs text-xs text-muted-foreground">
@@ -306,7 +328,9 @@ export default function AdminEmailsPage() {
                               className="size-8"
                               title="Send test email to me"
                               disabled={sendTest.isPending}
-                              onClick={() => sendTest.mutate({ event: row.event })}
+                              onClick={() =>
+                                sendTest.mutate({ event: row.event })
+                              }
                             >
                               <SendIcon className="size-4" />
                             </Button>
@@ -314,7 +338,11 @@ export default function AdminEmailsPage() {
                               variant="ghost"
                               size="icon"
                               className={`size-8 ${disabled ? "text-emerald-500 hover:text-emerald-500" : "text-amber-500 hover:text-amber-500"}`}
-                              title={disabled ? "Resume this email" : "Pause this email"}
+                              title={
+                                disabled
+                                  ? "Resume this email"
+                                  : "Pause this email"
+                              }
                               disabled={setEnabled.isPending}
                               onClick={() =>
                                 setEnabled.mutate({
@@ -375,8 +403,8 @@ export default function AdminEmailsPage() {
           <DialogHeader>
             <DialogTitle>New email template</DialogTitle>
             <DialogDescription>
-              Pick the event this template is for. You&apos;ll start from the current
-              copy and can change everything.
+              Pick the event this template is for. You&apos;ll start from the
+              current copy and can change everything.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -455,7 +483,9 @@ export default function AdminEmailsPage() {
                   <Input
                     id="tpl-subject"
                     value={draft.subject}
-                    onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
+                    onChange={(e) =>
+                      setDraft({ ...draft, subject: e.target.value })
+                    }
                   />
                 </div>
 
@@ -464,7 +494,9 @@ export default function AdminEmailsPage() {
                   <Input
                     id="tpl-heading"
                     value={draft.heading}
-                    onChange={(e) => setDraft({ ...draft, heading: e.target.value })}
+                    onChange={(e) =>
+                      setDraft({ ...draft, heading: e.target.value })
+                    }
                   />
                   <p className="text-xs text-muted-foreground">
                     The bold title shown at the top of the email body.
@@ -477,7 +509,9 @@ export default function AdminEmailsPage() {
                     id="tpl-intro"
                     rows={5}
                     value={draft.intro}
-                    onChange={(e) => setDraft({ ...draft, intro: e.target.value })}
+                    onChange={(e) =>
+                      setDraft({ ...draft, intro: e.target.value })
+                    }
                   />
                 </div>
 
@@ -486,11 +520,16 @@ export default function AdminEmailsPage() {
                   <Input
                     id="tpl-cta"
                     value={draft.ctaLabel}
-                    onChange={(e) => setDraft({ ...draft, ctaLabel: e.target.value })}
-                    placeholder={editing.defaults.ctaLabel ?? "e.g. View Dashboard"}
+                    onChange={(e) =>
+                      setDraft({ ...draft, ctaLabel: e.target.value })
+                    }
+                    placeholder={
+                      editing.defaults.ctaLabel ?? "e.g. View Dashboard"
+                    }
                   />
                   <p className="text-xs text-muted-foreground">
-                    The button link destination is set automatically for each event.
+                    The button link destination is set automatically for each
+                    event.
                   </p>
                 </div>
 
@@ -503,10 +542,12 @@ export default function AdminEmailsPage() {
                     className="mt-0.5"
                   />
                   <span>
-                    <span className="block text-sm font-medium">Send this email</span>
+                    <span className="block text-sm font-medium">
+                      Send this email
+                    </span>
                     <span className="block text-xs text-muted-foreground">
-                      Uncheck to stop sending this email entirely. You can re-enable it
-                      any time.
+                      Uncheck to stop sending this email entirely. You can
+                      re-enable it any time.
                     </span>
                   </span>
                 </label>
@@ -546,7 +587,11 @@ export default function AdminEmailsPage() {
                     </Button>
                   )}
                 </div>
-                <Button type="button" onClick={submitSave} disabled={save.isPending}>
+                <Button
+                  type="button"
+                  onClick={submitSave}
+                  disabled={save.isPending}
+                >
                   {save.isPending ? "Saving…" : "Save template"}
                 </Button>
               </DialogFooter>

@@ -27,7 +27,10 @@ export async function GET(
   const isAdmin = session.user?.role === "admin"
   if (!isAdmin) {
     const member = await prisma.member.findFirst({
-      where: { organizationId: invoice.organizationId, userId: session.user.id },
+      where: {
+        organizationId: invoice.organizationId,
+        userId: session.user.id,
+      },
       select: { id: true },
     })
     if (!member) return new Response("Forbidden", { status: 403 })
@@ -51,7 +54,9 @@ export async function GET(
     let features: string[] = []
     const order = await prisma.serviceOrder.findFirst({ where: { invoiceId } })
     if (order) {
-      const svc = await prisma.service.findUnique({ where: { id: order.serviceId } })
+      const svc = await prisma.service.findUnique({
+        where: { id: order.serviceId },
+      })
       if (svc) {
         title = svc.title
         features = svc.features
@@ -62,7 +67,9 @@ export async function GET(
         select: { packageId: true },
       })
       if (org?.packageId) {
-        const pkg = await prisma.package.findUnique({ where: { id: org.packageId } })
+        const pkg = await prisma.package.findUnique({
+          where: { id: org.packageId },
+        })
         if (pkg) {
           title = pkg.title
           features = pkg.features
@@ -112,11 +119,20 @@ export async function GET(
   const qrDataUrl =
     invoice.status === "paid"
       ? undefined
-      : await QRCode.toDataURL(QR_CONTENT, { margin: 1, width: 300 }).catch(() => undefined)
+      : await QRCode.toDataURL(QR_CONTENT, { margin: 1, width: 300 }).catch(
+          () => undefined,
+        )
 
   const settingRows = await prisma.setting.findMany({
     where: {
-      key: { in: ["invoice_from_name", "invoice_from_address", "invoice_from_phone", "invoice_from_email"] },
+      key: {
+        in: [
+          "invoice_from_name",
+          "invoice_from_address",
+          "invoice_from_phone",
+          "invoice_from_email",
+        ],
+      },
     },
   })
   const settings: Record<string, string> = {}

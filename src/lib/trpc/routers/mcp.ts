@@ -1,0 +1,70 @@
+import { createHash, randomBytes } from "node:crypto"
+import { z } from "zod"
+import { TRPCError } from "@trpc/server"
+import { adminProcedure, router } from "../server"
+import { prisma } from "@/lib/prisma"
+import { TOOLS, CONFIRM_TOOLS } from "@/lib/mcp-tools"
+
+export function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex")
+}
+
+function endpointUrl(): string {
+  const base = (process.env.BETTER_AUTH_URL ?? "https://webmosh.com").replace(
+    /\/$/,
+    "",
+  )
+  return `${base}/api/mcp`
+}
+
+export const mcpRouter = router({
+  // Endpoint + the full tool surface this MCP exposes.
+  info: adminProcedure.query(() => ({
+    endpoint: endpointUrl(),
+    toolCount: TOOLS.length,
+    tools: TOOLS.map((t) => ({
+      name: t.name,
+      description: t.description,
+      destructive: CONFIRM_TOOLS.has(t.name),
+    })),
+  })),
+
+  listTokens: adminProcedure.query(async () => {
+    const rows = await prisma.mcpToken.findMany({
+      orderBy: { createdAt: "desc" },
+    })
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      prefix: r.prefix,
+      lastUsedAt: r.lastUsedAt,
+      createdAt: r.createdAt,
+    }))
+  }),
+
+  // Generates a token, stores only its hash, and returns the plaintext ONCE.
+  createToken: adminProcedure
+    .input(z.object({ name: z.string().min(1).max(60) }))
+    .mutation(async ({ ctx, input }) => {
+      const token = `mcp_${randomBytes(24).toString("hex")}`
+      const prefix = token.slice(0, 12)
+      await prisma.mcpToken.create({
+        data: {
+          name: input.name.trim(),
+          tokenHash: hashToken(token),
+          prefix,
+          ownerId: ctx.user.id,
+        },
+      })
+      return { token }
+    }),
+
+  revokeToken: adminProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ input }) => {
+      const row = await prisma.mcpToken.findUnique({ where: { id: input.id } })
+      if (!row) throw new TRPCError({ code: "NOT_FOUND" })
+      await prisma.mcpToken.delete({ where: { id: input.id } })
+      return { ok: true }
+    }),
+})

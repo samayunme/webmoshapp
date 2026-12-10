@@ -43,7 +43,7 @@ const breadcrumbTitles: Record<string, string> = {
   "/admin/documents": "Documents",
   "/admin/tickets": "Tickets",
   "/admin/emails": "Emails",
-  "/admin/ai-agent": "AI Agent",
+  "/admin/mcp": "AI MCP",
   "/admin/wallet": "Wallet",
   "/admin/payments": "Payments",
   "/admin/finance": "Finance",
@@ -65,7 +65,7 @@ const ADMIN_MORE: MobileTab[] = [
   { title: "Payments", href: "/admin/payments", icon: CreditCardIcon },
   { title: "Exchange", href: "/admin/exchange", icon: ArrowLeftRightIcon },
   { title: "Emails", href: "/admin/emails", icon: MailIcon },
-  { title: "AI Agent", href: "/admin/ai-agent", icon: SparklesIcon },
+  { title: "AI MCP", href: "/admin/mcp", icon: SparklesIcon },
   { title: "Settings", href: "/admin/settings", icon: SettingsIcon },
 ]
 

@@ -60,7 +60,8 @@ const statusStyles: Record<string, string> = {
 }
 
 function StatusPill({ status }: { status: string }) {
-  const cls = statusStyles[status] ?? "bg-muted text-muted-foreground ring-border"
+  const cls =
+    statusStyles[status] ?? "bg-muted text-muted-foreground ring-border"
   return (
     <span
       className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold capitalize ring-1 ring-inset ${cls}`}
@@ -195,17 +196,51 @@ export default function AdminClientProfilePage({
     },
   ]
 
-  const tabs: { key: Tab; label: string; count: number; icon: typeof Building2Icon }[] = [
-    { key: "companies", label: "Companies", count: totals.companies, icon: Building2Icon },
-    { key: "documents", label: "Documents", count: totals.documents, icon: FileTextIcon },
-    { key: "payments", label: "Invoices", count: totals.invoices, icon: ReceiptIcon },
-    { key: "orders", label: "Orders", count: totals.orders, icon: ShoppingCartIcon },
-    { key: "tickets", label: "Tickets", count: totals.tickets, icon: LifeBuoyIcon },
+  const tabs: {
+    key: Tab
+    label: string
+    count: number
+    icon: typeof Building2Icon
+  }[] = [
+    {
+      key: "companies",
+      label: "Companies",
+      count: totals.companies,
+      icon: Building2Icon,
+    },
+    {
+      key: "documents",
+      label: "Documents",
+      count: totals.documents,
+      icon: FileTextIcon,
+    },
+    {
+      key: "payments",
+      label: "Invoices",
+      count: totals.invoices,
+      icon: ReceiptIcon,
+    },
+    {
+      key: "orders",
+      label: "Orders",
+      count: totals.orders,
+      icon: ShoppingCartIcon,
+    },
+    {
+      key: "tickets",
+      label: "Tickets",
+      count: totals.tickets,
+      icon: LifeBuoyIcon,
+    },
   ]
 
   return (
     <div className="space-y-6">
-      <Button variant="outline" size="sm" onClick={() => router.push("/admin/users")}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => router.push("/admin/users")}
+      >
         <ArrowLeftIcon className="size-4" />
         Back to Clients
       </Button>
@@ -319,10 +354,7 @@ export default function AdminClientProfilePage({
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {stats.map((s) => (
-          <div
-            key={s.label}
-            className="rounded-xl border border-border p-4"
-          >
+          <div key={s.label} className="rounded-xl border border-border p-4">
             <div className="flex size-9 items-center justify-center rounded-lg bg-sky-500/10">
               <s.icon className="size-4 text-sky-500" />
             </div>

@@ -136,7 +136,9 @@ export default function AccountDocumentsPage() {
           <div className="flex size-12 items-center justify-center rounded-2xl border border-border bg-muted/40">
             <FileTextIcon className="size-6 text-muted-foreground/60" />
           </div>
-          <p className="text-sm font-medium text-foreground">No documents yet.</p>
+          <p className="text-sm font-medium text-foreground">
+            No documents yet.
+          </p>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border">
@@ -220,7 +222,8 @@ function DocumentRow({
             )}
             {doc.status === "requested" && (
               <p className="truncate text-xs text-amber-600 dark:text-amber-400">
-                {doc.requestReason ?? "Requested — please upload this document."}
+                {doc.requestReason ??
+                  "Requested — please upload this document."}
               </p>
             )}
           </div>

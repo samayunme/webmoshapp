@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
-import { PayoutStatus } from "@/generated/prisma/enums"
+import type { PayoutStatus } from "@/generated/prisma/enums"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -47,7 +47,11 @@ type BankDetails = {
 
 const statusMeta: Record<
   PayoutStatus,
-  { label: string; className: string; icon: React.ComponentType<{ className?: string }> }
+  {
+    label: string
+    className: string
+    icon: React.ComponentType<{ className?: string }>
+  }
 > = {
   pending: {
     label: "Pending",
@@ -124,7 +128,9 @@ export default function AdminPayoutsPage() {
   const pending = payouts?.filter((p) => p.status === "pending") ?? []
   const totalPending = pending.reduce((sum, p) => sum + p.amount, 0)
   const totalApproved =
-    payouts?.filter((p) => p.status === "approved").reduce((s, p) => s + p.amount, 0) ?? 0
+    payouts
+      ?.filter((p) => p.status === "approved")
+      .reduce((s, p) => s + p.amount, 0) ?? 0
 
   if (isLoading) {
     return (
@@ -219,7 +225,9 @@ export default function AdminPayoutsPage() {
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <Avatar className="size-8">
-                            <AvatarImage src={p.freelancer?.image ?? undefined} />
+                            <AvatarImage
+                              src={p.freelancer?.image ?? undefined}
+                            />
                             <AvatarFallback className="text-xs">
                               {initials}
                             </AvatarFallback>
@@ -301,13 +309,32 @@ export default function AdminPayoutsPage() {
                                 Bank / payout details
                               </p>
                               <dl className="grid grid-cols-2 gap-2 text-sm">
-                                <DetailRow label="Account name" value={bank.accountName} />
-                                <DetailRow label="Account #" value={bank.accountNumber} mono />
+                                <DetailRow
+                                  label="Account name"
+                                  value={bank.accountName}
+                                />
+                                <DetailRow
+                                  label="Account #"
+                                  value={bank.accountNumber}
+                                  mono
+                                />
                                 <DetailRow label="Bank" value={bank.bankName} />
                                 <DetailRow label="Branch" value={bank.branch} />
-                                <DetailRow label="Routing" value={bank.routingNumber} mono />
-                                <DetailRow label="SWIFT" value={bank.swift} mono />
-                                <DetailRow label="IBAN" value={bank.iban} mono />
+                                <DetailRow
+                                  label="Routing"
+                                  value={bank.routingNumber}
+                                  mono
+                                />
+                                <DetailRow
+                                  label="SWIFT"
+                                  value={bank.swift}
+                                  mono
+                                />
+                                <DetailRow
+                                  label="IBAN"
+                                  value={bank.iban}
+                                  mono
+                                />
                               </dl>
                             </div>
                             <div className="space-y-3">
@@ -381,10 +408,7 @@ export default function AdminPayoutsPage() {
             </FieldContent>
           </Field>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDecisionTarget(null)}
-            >
+            <Button variant="outline" onClick={() => setDecisionTarget(null)}>
               Cancel
             </Button>
             <Button
@@ -397,8 +421,8 @@ export default function AdminPayoutsPage() {
               {approve.isPending || reject.isPending
                 ? "Submitting…"
                 : decisionTarget?.action === "approve"
-                ? "Approve payout"
-                : "Reject"}
+                  ? "Approve payout"
+                  : "Reject"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -445,9 +469,7 @@ function DetailRow({
   return (
     <div className="col-span-1">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd
-        className={`break-all text-sm ${mono ? "font-mono text-xs" : ""}`}
-      >
+      <dd className={`break-all text-sm ${mono ? "font-mono text-xs" : ""}`}>
         {value}
       </dd>
     </div>

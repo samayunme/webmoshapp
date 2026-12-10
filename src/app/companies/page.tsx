@@ -8,7 +8,8 @@ import { CompaniesTable } from "@/components/companies-table"
 import { Building2Icon, PlusIcon } from "lucide-react"
 
 export default function CompaniesPage() {
-  const { data: allCompanies, isLoading } = trpc.companies.myCompanies.useQuery()
+  const { data: allCompanies, isLoading } =
+    trpc.companies.myCompanies.useQuery()
   const companies = useMemo(
     () => (allCompanies ?? []).filter((c) => c.type !== "personal"),
     [allCompanies],
@@ -46,7 +47,9 @@ export default function CompaniesPage() {
           <div className="flex size-12 items-center justify-center rounded-2xl border border-border bg-muted/40">
             <Building2Icon className="size-6 text-muted-foreground/60" />
           </div>
-          <p className="text-sm font-medium text-foreground">No companies yet.</p>
+          <p className="text-sm font-medium text-foreground">
+            No companies yet.
+          </p>
           <p className="max-w-xs text-xs text-muted-foreground">
             Form your first UK or US company in a few minutes.
           </p>

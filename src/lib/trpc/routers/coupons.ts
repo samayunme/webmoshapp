@@ -45,7 +45,8 @@ function computeDiscount(
     coupon.discountType === CouponDiscountType.percent
       ? (subtotal * coupon.discountValue) / 100
       : coupon.discountValue
-  if (coupon.maxDiscount != null) discount = Math.min(discount, coupon.maxDiscount)
+  if (coupon.maxDiscount != null)
+    discount = Math.min(discount, coupon.maxDiscount)
   discount = Math.min(discount, subtotal)
   return round2(Math.max(0, discount))
 }
@@ -189,7 +190,10 @@ export const couponsRouter = router({
       }),
     ])
     const countMap = new Map(counts.map((c) => [c.couponId, c._count._all]))
-    return coupons.map((c) => ({ ...c, redemptionCount: countMap.get(c.id) ?? 0 }))
+    return coupons.map((c) => ({
+      ...c,
+      redemptionCount: countMap.get(c.id) ?? 0,
+    }))
   }),
 
   create: adminProcedure.input(couponInput).mutation(async ({ input }) => {
@@ -283,7 +287,10 @@ export const couponsRouter = router({
         where: { id: input.invoiceId },
       })
       if (!invoice || invoice.deletedAt) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." })
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Invoice not found.",
+        })
       }
       await assertOrgMember(ctx.user.id, invoice.organizationId)
       if (invoice.status !== PaymentStatus.unpaid) {
@@ -323,7 +330,9 @@ export const couponsRouter = router({
 
       const updated = await prisma.$transaction(async (db) => {
         // Replace any earlier redemption for this invoice.
-        await db.couponRedemption.deleteMany({ where: { invoiceId: invoice.id } })
+        await db.couponRedemption.deleteMany({
+          where: { invoiceId: invoice.id },
+        })
         await db.couponRedemption.create({
           data: {
             couponId: coupon.id,
@@ -360,7 +369,10 @@ export const couponsRouter = router({
         where: { id: input.invoiceId },
       })
       if (!invoice || invoice.deletedAt) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." })
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Invoice not found.",
+        })
       }
       await assertOrgMember(ctx.user.id, invoice.organizationId)
       if (invoice.status !== PaymentStatus.unpaid) {
@@ -372,7 +384,9 @@ export const couponsRouter = router({
       if (invoice.originalAmount == null) return { ok: true }
 
       await prisma.$transaction(async (db) => {
-        await db.couponRedemption.deleteMany({ where: { invoiceId: invoice.id } })
+        await db.couponRedemption.deleteMany({
+          where: { invoiceId: invoice.id },
+        })
         await db.invoice.update({
           where: { id: invoice.id },
           data: {

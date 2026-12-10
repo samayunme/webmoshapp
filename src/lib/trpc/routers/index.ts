@@ -20,7 +20,7 @@ import { couponsRouter } from "./coupons"
 import { exchangeRouter } from "./exchange"
 import { adminRouter } from "./admin"
 import { adminTasksRouter } from "./admin-tasks"
-import { aiAgentRouter } from "./ai-agent"
+import { mcpRouter } from "./mcp"
 import { favoritesRouter } from "./favorites"
 import { financeRouter } from "./finance"
 
@@ -46,7 +46,7 @@ export const appRouter = router({
   exchange: exchangeRouter,
   admin: adminRouter,
   adminTasks: adminTasksRouter,
-  aiAgent: aiAgentRouter,
+  mcp: mcpRouter,
   favorites: favoritesRouter,
   finance: financeRouter,
 })

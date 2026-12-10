@@ -1,11 +1,11 @@
-"use client";
+"use client"
 
-import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
-import { trpc } from "@/lib/trpc/client";
-import { Button } from "@/components/ui/button";
+import { useEffect, useRef, useState } from "react"
+import Image from "next/image"
+import { useRouter } from "next/navigation"
+import { authClient } from "@/lib/auth-client"
+import { trpc } from "@/lib/trpc/client"
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -13,57 +13,57 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Building2, FileCheck, Sparkles, Code2 } from "lucide-react";
+} from "@/components/ui/card"
+import { Building2, FileCheck, Sparkles, Code2 } from "lucide-react"
 
 export default function LoginPage() {
-  const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
-  const [signingIn, setSigningIn] = useState(false);
-  const claimInvite = trpc.freelancers.claimMyInvite.useMutation();
-  const claimedRef = useRef(false);
+  const router = useRouter()
+  const { data: session, isPending } = authClient.useSession()
+  const [signingIn, setSigningIn] = useState(false)
+  const claimInvite = trpc.freelancers.claimMyInvite.useMutation()
+  const claimedRef = useRef(false)
 
   useEffect(() => {
-    if (isPending || !session) return;
-    const role = session.user?.role;
+    if (isPending || !session) return
+    const role = session.user?.role
     if (role === "admin") {
-      router.push("/admin");
-      return;
+      router.push("/admin")
+      return
     }
     if (role === "freelancer") {
-      router.push("/freelancer");
-      return;
+      router.push("/freelancer")
+      return
     }
-    if (claimedRef.current) return;
-    claimedRef.current = true;
+    if (claimedRef.current) return
+    claimedRef.current = true
     // Existing user signing in for the first time after being invited —
     // upgrade their role, then route based on what came back.
     claimInvite.mutate(undefined, {
       onSuccess: (result) => {
         if (result.role === "freelancer") {
-          router.push("/freelancer");
+          router.push("/freelancer")
         } else {
-          router.push("/dashboard");
+          router.push("/dashboard")
         }
       },
       onError: () => router.push("/dashboard"),
-    });
-  }, [session, isPending, router, claimInvite]);
+    })
+  }, [session, isPending, router, claimInvite])
 
   const handleGoogleSignIn = async () => {
-    setSigningIn(true);
-    await authClient.signIn.social({ provider: "google" });
-  };
+    setSigningIn(true)
+    await authClient.signIn.social({ provider: "google" })
+  }
 
   if (isPending) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background">
         <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
       </div>
-    );
+    )
   }
 
-  if (session) return null;
+  if (session) return null
 
   return (
     <div className="flex min-h-dvh flex-col bg-background lg:flex-row">
@@ -224,9 +224,7 @@ export default function LoginPage() {
           {/* Mobile trust line */}
           <p className="mt-6 text-center text-xs text-muted-foreground/60 lg:hidden">
             Trusted by founders —{" "}
-            <span className="text-muted-foreground">
-              400+ companies formed
-            </span>
+            <span className="text-muted-foreground">400+ companies formed</span>
           </p>
         </div>
       </div>
@@ -248,5 +246,5 @@ export default function LoginPage() {
         }
       `}</style>
     </div>
-  );
+  )
 }

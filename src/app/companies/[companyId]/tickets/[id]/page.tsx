@@ -11,6 +11,9 @@ export default function TicketDetailPage({
 }) {
   const { id } = use(params)
   const routeParams = useParams()
-  const companyId = typeof routeParams?.companyId === "string" ? routeParams.companyId : ""
-  return <TicketThread ticketId={id} backHref={`/companies/${companyId}/tickets`} />
+  const companyId =
+    typeof routeParams?.companyId === "string" ? routeParams.companyId : ""
+  return (
+    <TicketThread ticketId={id} backHref={`/companies/${companyId}/tickets`} />
+  )
 }

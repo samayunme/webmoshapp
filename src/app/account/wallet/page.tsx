@@ -63,18 +63,29 @@ const QR_CONTENT =
 
 const statusBadge: Record<string, { label: string; className: string }> = {
   pending: { label: "Pending", className: "bg-amber-500/15 text-amber-500" },
-  approved: { label: "Approved", className: "bg-emerald-500/15 text-emerald-500" },
+  approved: {
+    label: "Approved",
+    className: "bg-emerald-500/15 text-emerald-500",
+  },
   rejected: { label: "Rejected", className: "bg-red-500/15 text-red-500" },
 }
 
 const typeMeta: Record<
   string,
-  { label: string; icon: React.ComponentType<{ className?: string }>; sign: string }
+  {
+    label: string
+    icon: React.ComponentType<{ className?: string }>
+    sign: string
+  }
 > = {
   topup: { label: "Add money", icon: ArrowDownLeftIcon, sign: "+" },
   payout: { label: "Payout", icon: ArrowUpRightIcon, sign: "−" },
   invoice_payment: { label: "Invoice payment", icon: ReceiptIcon, sign: "−" },
-  external_payment: { label: "Invoice payment (Bangla QR)", icon: ReceiptIcon, sign: "−" },
+  external_payment: {
+    label: "Invoice payment (Bangla QR)",
+    icon: ReceiptIcon,
+    sign: "−",
+  },
 }
 
 export default function WalletPage() {
@@ -82,7 +93,9 @@ export default function WalletPage() {
   const { data: balance } = trpc.wallet.myBalance.useQuery()
   const { data: transactions } = trpc.wallet.myTransactions.useQuery()
   const { data: settings } = trpc.settings.getAll.useQuery()
-  const rate = settings?.usd_to_bdt_rate ? parseFloat(settings.usd_to_bdt_rate) : null
+  const rate = settings?.usd_to_bdt_rate
+    ? parseFloat(settings.usd_to_bdt_rate)
+    : null
 
   const [topupOpen, setTopupOpen] = useState(false)
   const [topupAmount, setTopupAmount] = useState("")
@@ -232,7 +245,8 @@ export default function WalletPage() {
         <CardHeader>
           <CardTitle className="text-base">Transactions</CardTitle>
           <CardDescription>
-            Top-ups are added after verification; payouts are deducted once approved.
+            Top-ups are added after verification; payouts are deducted once
+            approved.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -249,7 +263,9 @@ export default function WalletPage() {
                 <TableRow>
                   <TableHead>Type</TableHead>
                   <TableHead>Amount</TableHead>
-                  <TableHead className="hidden sm:table-cell">Details</TableHead>
+                  <TableHead className="hidden sm:table-cell">
+                    Details
+                  </TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="hidden md:table-cell">Date</TableHead>
                   <TableHead className="text-right" />
@@ -260,7 +276,7 @@ export default function WalletPage() {
                   const isRefund = tx.type === "topup" && tx.method === "refund"
                   const meta = isRefund
                     ? { ...typeMeta.topup, label: "Refund" }
-                    : typeMeta[tx.type] ?? typeMeta.topup
+                    : (typeMeta[tx.type] ?? typeMeta.topup)
                   const st = statusBadge[tx.status] ?? statusBadge.pending
                   const cancellable =
                     tx.status === "pending" &&
@@ -284,7 +300,7 @@ export default function WalletPage() {
                         <p className="truncate text-sm text-muted-foreground">
                           {tx.type === "invoice_payment" && tx.invoice
                             ? `Invoice #${tx.invoice.number}`
-                            : tx.method ?? "—"}
+                            : (tx.method ?? "—")}
                           {tx.transactionId ? ` · ${tx.transactionId}` : ""}
                         </p>
                         {tx.adminNote && (
@@ -294,7 +310,9 @@ export default function WalletPage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge className={`${st.className} hover:${st.className}`}>
+                        <Badge
+                          className={`${st.className} hover:${st.className}`}
+                        >
                           {st.label}
                         </Badge>
                       </TableCell>
@@ -347,7 +365,9 @@ export default function WalletPage() {
                 onChange={(e) => setTopupAmount(e.target.value)}
               />
               {topupBdt && (
-                <p className="text-xs text-muted-foreground">≈ ৳{topupBdt} BDT</p>
+                <p className="text-xs text-muted-foreground">
+                  ≈ ৳{topupBdt} BDT
+                </p>
               )}
             </div>
 
@@ -356,8 +376,9 @@ export default function WalletPage() {
                 <QRCodeSVG value={QR_CONTENT} size={180} level="M" />
               </div>
               <p className="text-center text-xs text-muted-foreground">
-                Scan with any Bangla QR enabled app (bKash, Nagad, Rocket, bank app)
-                and pay {topupBdt ? <strong>৳{topupBdt}</strong> : "the amount"}
+                Scan with any Bangla QR enabled app (bKash, Nagad, Rocket, bank
+                app) and pay{" "}
+                {topupBdt ? <strong>৳{topupBdt}</strong> : "the amount"}
               </p>
             </div>
 
@@ -388,7 +409,10 @@ export default function WalletPage() {
             <Button
               className="w-full"
               disabled={
-                !topupNum || topupNum <= 0 || !topupTrx.trim() || topup.isPending
+                !topupNum ||
+                topupNum <= 0 ||
+                !topupTrx.trim() ||
+                topup.isPending
               }
               onClick={() =>
                 topup.mutate({
@@ -411,8 +435,8 @@ export default function WalletPage() {
             <DialogTitle>Request payout</DialogTitle>
             <DialogDescription>
               Withdraw from your available balance ($
-              {(balance?.available ?? 0).toFixed(2)}). The amount is deducted once
-              the payout is approved.
+              {(balance?.available ?? 0).toFixed(2)}). The amount is deducted
+              once the payout is approved.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">

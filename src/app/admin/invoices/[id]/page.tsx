@@ -128,7 +128,9 @@ export default function AdminInvoiceDetailPage({
           <h1 className="truncate text-xl font-semibold text-foreground">
             Invoice {formatInvoiceNumber(invoice.number)}
           </h1>
-          <p className="font-mono text-xs text-muted-foreground">{invoice.id}</p>
+          <p className="font-mono text-xs text-muted-foreground">
+            {invoice.id}
+          </p>
         </div>
         <Button variant="outline" asChild>
           <a

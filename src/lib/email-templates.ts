@@ -31,13 +31,17 @@ export interface EmailEventDef {
   }
 }
 
-const v = (name: string, description: string, sample: string): EmailVariable => ({
+const v = (
+  name: string,
+  description: string,
+  sample: string,
+): EmailVariable => ({
   name,
   description,
   sample,
 })
 
-const NAME = v("name", "Recipient's first name (or \"there\")", "John")
+const NAME = v("name", 'Recipient\'s first name (or "there")', "John")
 
 export const EMAIL_EVENTS: EmailEventDef[] = [
   // ---------- CUSTOMER ----------
@@ -62,7 +66,8 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
   {
     event: "user.invoice_reminder",
     label: "Invoice reminder",
-    description: "Sent when the admin nudges the client about an unpaid invoice.",
+    description:
+      "Sent when the admin nudges the client about an unpaid invoice.",
     audience: "customer",
     variables: [
       NAME,
@@ -82,11 +87,15 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
     label: "Document requested",
     description: "Sent when the admin requests a document from the client.",
     audience: "customer",
-    variables: [NAME, v("documentName", "Name of the requested document", "Passport copy")],
+    variables: [
+      NAME,
+      v("documentName", "Name of the requested document", "Passport copy"),
+    ],
     defaults: {
       subject: "Document requested",
       heading: "We need a document from you",
-      intro: "Our team has requested a document to continue processing your company.",
+      intro:
+        "Our team has requested a document to continue processing your company.",
       ctaLabel: "Upload Document",
     },
   },
@@ -95,7 +104,10 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
     label: "Document approved",
     description: "Sent when an uploaded document is approved.",
     audience: "customer",
-    variables: [NAME, v("documentName", "Name of the document", "Passport copy")],
+    variables: [
+      NAME,
+      v("documentName", "Name of the document", "Passport copy"),
+    ],
     defaults: {
       subject: "Document approved",
       heading: "Your document was approved",
@@ -116,7 +128,8 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
     defaults: {
       subject: "Document needs attention",
       heading: "Your document was rejected",
-      intro: 'Your document "{{documentName}}" was rejected and needs to be re-uploaded.',
+      intro:
+        'Your document "{{documentName}}" was rejected and needs to be re-uploaded.',
       ctaLabel: "View Documents",
     },
   },
@@ -155,7 +168,10 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
     label: "New mail received",
     description: "Sent when new scanned mail is added to a company account.",
     audience: "customer",
-    variables: [NAME, v("mailSubject", "Subject of the mail item", "HMRC letter")],
+    variables: [
+      NAME,
+      v("mailSubject", "Subject of the mail item", "HMRC letter"),
+    ],
     defaults: {
       subject: "New mail received",
       heading: "You have new mail",
@@ -184,12 +200,17 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
     variables: [
       NAME,
       v("amount", "Payment amount in USD", "149"),
-      v("reason", "Rejection reason given by the admin", "Transaction ID not found"),
+      v(
+        "reason",
+        "Rejection reason given by the admin",
+        "Transaction ID not found",
+      ),
     ],
     defaults: {
       subject: "Payment could not be verified",
       heading: "Payment rejected",
-      intro: "We couldn't verify your payment of ${{amount}}. Please try again.",
+      intro:
+        "We couldn't verify your payment of ${{amount}}. Please try again.",
       ctaLabel: "View Payments",
     },
   },
@@ -215,7 +236,10 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
     label: "Ticket reply",
     description: "Sent when support replies to a client's ticket.",
     audience: "customer",
-    variables: [NAME, v("ticketSubject", "Ticket subject", "Question about my invoice")],
+    variables: [
+      NAME,
+      v("ticketSubject", "Ticket subject", "Question about my invoice"),
+    ],
     defaults: {
       subject: "Re: {{ticketSubject}}",
       heading: "Support replied to your ticket",
@@ -280,7 +304,7 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
       NAME,
       v("taskTitle", "Title of the assigned task", "Build landing page"),
       v("priority", "Task priority", "High"),
-      v("deadline", "Task deadline (or \"No deadline\")", "31 Aug 2026"),
+      v("deadline", 'Task deadline (or "No deadline")', "31 Aug 2026"),
     ],
     defaults: {
       subject: "New task assigned: {{taskTitle}}",
@@ -376,7 +400,8 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
   {
     event: "admin.payment_submitted",
     label: "Payment submitted",
-    description: "Alerts the admin when a customer submits a payment for verification.",
+    description:
+      "Alerts the admin when a customer submits a payment for verification.",
     audience: "admin",
     variables: [
       v("companyName", "Company name", "Acme Ltd"),
@@ -410,7 +435,8 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
   {
     event: "admin.document_submitted",
     label: "Document uploaded",
-    description: "Alerts the admin when a customer uploads a document for review.",
+    description:
+      "Alerts the admin when a customer uploads a document for review.",
     audience: "admin",
     variables: [
       v("companyName", "Company name", "Acme Ltd"),
@@ -512,7 +538,11 @@ export async function resolveTemplate(
       },
     })
   } catch (err) {
-    console.error("[email-templates] lookup failed, using defaults:", event, err)
+    console.error(
+      "[email-templates] lookup failed, using defaults:",
+      event,
+      err,
+    )
   }
 
   if (custom && !custom.enabled) return null
@@ -522,6 +552,8 @@ export async function resolveTemplate(
     subject: renderTemplate(t.subject, vars),
     heading: renderTemplate(t.heading, vars),
     intro: renderTemplate(t.intro, vars),
-    ctaLabel: t.ctaLabel ? renderTemplate(t.ctaLabel, vars) : def.defaults.ctaLabel,
+    ctaLabel: t.ctaLabel
+      ? renderTemplate(t.ctaLabel, vars)
+      : def.defaults.ctaLabel,
   }
 }

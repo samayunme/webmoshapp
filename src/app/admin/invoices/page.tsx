@@ -82,7 +82,9 @@ export default function AdminInvoicesPage() {
   const [rejectReason, setRejectReason] = useState("")
 
   const utils = trpc.useUtils()
-  const { data: invoices, isLoading } = trpc.invoices.listAll.useQuery({ status })
+  const { data: invoices, isLoading } = trpc.invoices.listAll.useQuery({
+    status,
+  })
   const { data: clientOptions } = trpc.admin.clientsWithCompanies.useQuery()
   const approve = trpc.invoices.approve.useMutation({
     onSuccess: () => utils.invoices.listAll.invalidate(),
@@ -181,7 +183,8 @@ export default function AdminInvoicesPage() {
     onError: (e) => toast.error(e.message),
   })
 
-  const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
+  const isValidEmail = (v: string) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
   const canCreate =
     parsedItems.length > 0 &&
     total > 0 &&
@@ -193,7 +196,10 @@ export default function AdminInvoicesPage() {
     !create.isPending &&
     !createForNewClient.isPending
 
-  const updateItem = (idx: number, patch: Partial<{ title: string; amount: string }>) => {
+  const updateItem = (
+    idx: number,
+    patch: Partial<{ title: string; amount: string }>,
+  ) => {
     setNewInvoice((s) => ({
       ...s,
       items: s.items.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
@@ -416,7 +422,9 @@ export default function AdminInvoicesPage() {
                                   sendReminder.isPending &&
                                   sendReminder.variables?.id === inv.id
                                 }
-                                onClick={() => sendReminder.mutate({ id: inv.id })}
+                                onClick={() =>
+                                  sendReminder.mutate({ id: inv.id })
+                                }
                               >
                                 <BellIcon className="size-4" />
                               </Button>
@@ -497,12 +505,20 @@ export default function AdminInvoicesPage() {
               onChange={(e) => setRejectReason(e.target.value)}
             />
             <div className="mt-4 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setRejecting(null); setRejectReason("") }}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setRejecting(null)
+                  setRejectReason("")
+                }}
+              >
                 Cancel
               </Button>
               <Button
                 variant="destructive"
-                onClick={() => reject.mutate({ id: rejecting.id, reason: rejectReason })}
+                onClick={() =>
+                  reject.mutate({ id: rejecting.id, reason: rejectReason })
+                }
                 disabled={!rejectReason || reject.isPending}
               >
                 {reject.isPending ? "Rejecting…" : "Reject"}
@@ -674,9 +690,9 @@ export default function AdminInvoicesPage() {
                     }
                   />
                   <p className="text-xs text-muted-foreground">
-                    A client account will be created under this email. When
-                    they sign in with the matching Google account, the invoice
-                    will appear on their dashboard.
+                    A client account will be created under this email. When they
+                    sign in with the matching Google account, the invoice will
+                    appear on their dashboard.
                   </p>
                 </div>
               </div>
@@ -687,8 +703,8 @@ export default function AdminInvoicesPage() {
               <div className="flex items-center justify-between">
                 <Label>Line items</Label>
                 <span className="text-xs text-muted-foreground">
-                  {parsedItems.length} item{parsedItems.length === 1 ? "" : "s"} · $
-                  {total.toFixed(2)}
+                  {parsedItems.length} item{parsedItems.length === 1 ? "" : "s"}{" "}
+                  · ${total.toFixed(2)}
                 </span>
               </div>
               <div className="space-y-2 rounded-lg border border-border p-3">
@@ -698,7 +714,9 @@ export default function AdminInvoicesPage() {
                       className="flex-1"
                       placeholder={`Service ${idx + 1} (e.g. Annual filing)`}
                       value={it.title}
-                      onChange={(e) => updateItem(idx, { title: e.target.value })}
+                      onChange={(e) =>
+                        updateItem(idx, { title: e.target.value })
+                      }
                     />
                     <Input
                       className="w-32"
@@ -707,7 +725,9 @@ export default function AdminInvoicesPage() {
                       min="0"
                       placeholder="Amount"
                       value={it.amount}
-                      onChange={(e) => updateItem(idx, { amount: e.target.value })}
+                      onChange={(e) =>
+                        updateItem(idx, { amount: e.target.value })
+                      }
                     />
                     <Button
                       type="button"
@@ -746,11 +766,11 @@ export default function AdminInvoicesPage() {
                 }
               />
             </div>
-
           </div>
           <DialogFooter className="items-center sm:justify-between">
             <span className="text-sm font-medium">
-              Total: <span className="text-lg font-bold">${total.toFixed(2)}</span>
+              Total:{" "}
+              <span className="text-lg font-bold">${total.toFixed(2)}</span>
             </span>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setCreateOpen(false)}>

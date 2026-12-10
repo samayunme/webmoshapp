@@ -6,33 +6,33 @@ import {
   Image,
   StyleSheet,
   renderToBuffer,
-} from "@react-pdf/renderer";
+} from "@react-pdf/renderer"
 
 export interface InvoicePdfData {
-  invoiceNumber: string;
-  date: string;
-  status: "paid" | "unpaid" | "partially_paid" | "processing" | "rejected";
-  amount: number;
-  amountPaid?: number;
-  logoUrl?: string;
+  invoiceNumber: string
+  date: string
+  status: "paid" | "unpaid" | "partially_paid" | "processing" | "rejected"
+  amount: number
+  amountPaid?: number
+  logoUrl?: string
   billTo: {
-    name: string;
-    phone?: string | null;
-    email?: string | null;
-    address?: string | null;
-  };
+    name: string
+    phone?: string | null
+    email?: string | null
+    address?: string | null
+  }
   items: {
-    title: string;
-    amount: number;
-    features?: string[];
-  }[];
+    title: string
+    amount: number
+    features?: string[]
+  }[]
   from?: {
-    name?: string | null;
-    address?: string | null;
-    phone?: string | null;
-    email?: string | null;
-  };
-  qrDataUrl?: string;
+    name?: string | null
+    address?: string | null
+    phone?: string | null
+    email?: string | null
+  }
+  qrDataUrl?: string
 }
 
 const COMPANY_DEFAULT = {
@@ -40,12 +40,12 @@ const COMPANY_DEFAULT = {
   phone: "+8801608534154",
   email: "info@webmosh.com",
   address: "House# 322, Nayanogor Road, Turag, Uttara, Dhaka 1230",
-};
+}
 
-const BRAND = "#0EA5E9";
-const INK = "#0f172a";
-const MUTED = "#64748b";
-const LINE = "#e2e8f0";
+const BRAND = "#0EA5E9"
+const INK = "#0f172a"
+const MUTED = "#64748b"
+const LINE = "#e2e8f0"
 
 const statusStyle: Record<
   string,
@@ -56,7 +56,7 @@ const statusStyle: Record<
   partially_paid: { label: "PARTIALLY PAID", color: "#1d4ed8", bg: "#dbeafe" },
   processing: { label: "PROCESSING", color: "#1d4ed8", bg: "#dbeafe" },
   rejected: { label: "REJECTED", color: "#b91c1c", bg: "#fee2e2" },
-};
+}
 
 const s = StyleSheet.create({
   page: {
@@ -237,25 +237,25 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
   },
   footerText: { fontSize: 8, color: MUTED },
-});
+})
 
 function money(n: number) {
-  return `$${n.toFixed(2)}`;
+  return `$${n.toFixed(2)}`
 }
 
 function InvoiceDocument({ data }: { data: InvoicePdfData }) {
-  const paid = data.status === "paid";
-  const amountPaid = paid ? data.amount : (data.amountPaid ?? 0);
+  const paid = data.status === "paid"
+  const amountPaid = paid ? data.amount : (data.amountPaid ?? 0)
   const totalDue = paid
     ? 0
-    : Math.max(0, Math.round((data.amount - amountPaid) * 100) / 100);
-  const st = statusStyle[data.status] ?? statusStyle.unpaid;
+    : Math.max(0, Math.round((data.amount - amountPaid) * 100) / 100)
+  const st = statusStyle[data.status] ?? statusStyle.unpaid
   const company = {
     name: data.from?.name || COMPANY_DEFAULT.name,
     address: data.from?.address || COMPANY_DEFAULT.address,
     phone: data.from?.phone || COMPANY_DEFAULT.phone,
     email: data.from?.email || COMPANY_DEFAULT.email,
-  };
+  }
 
   return (
     <Document
@@ -392,9 +392,9 @@ function InvoiceDocument({ data }: { data: InvoicePdfData }) {
         </View>
       </Page>
     </Document>
-  );
+  )
 }
 
 export function renderInvoicePdf(data: InvoicePdfData): Promise<Buffer> {
-  return renderToBuffer(<InvoiceDocument data={data} />);
+  return renderToBuffer(<InvoiceDocument data={data} />)
 }

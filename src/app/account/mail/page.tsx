@@ -10,7 +10,12 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet"
-import { MailIcon, MailOpenIcon, DownloadIcon, PaperclipIcon } from "lucide-react"
+import {
+  MailIcon,
+  MailOpenIcon,
+  DownloadIcon,
+  PaperclipIcon,
+} from "lucide-react"
 import type { inferRouterOutputs } from "@trpc/server"
 import type { AppRouter } from "@/lib/trpc/routers"
 
@@ -152,15 +157,21 @@ export default function AccountMailPage() {
         </div>
       )}
 
-      <Sheet open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+      <Sheet
+        open={!!selected}
+        onOpenChange={(open) => !open && setSelected(null)}
+      >
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           {selected && (
             <>
               <SheetHeader>
                 <SheetTitle>{selected.subject}</SheetTitle>
                 <SheetDescription>
-                  {selected.organization?.name ? `${selected.organization.name} · ` : ""}
-                  From: {selected.from} · {new Date(selected.createdAt).toLocaleDateString()}
+                  {selected.organization?.name
+                    ? `${selected.organization.name} · `
+                    : ""}
+                  From: {selected.from} ·{" "}
+                  {new Date(selected.createdAt).toLocaleDateString()}
                 </SheetDescription>
               </SheetHeader>
               <div className="space-y-6 px-4 pb-6">
@@ -178,7 +189,9 @@ export default function AccountMailPage() {
                           key={url}
                           variant="outline"
                           className="w-full justify-start"
-                          onClick={() => downloadFile(url, `attachment-${i + 1}`)}
+                          onClick={() =>
+                            downloadFile(url, `attachment-${i + 1}`)
+                          }
                         >
                           <DownloadIcon className="size-4" />
                           Attachment {i + 1}

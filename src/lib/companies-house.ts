@@ -44,7 +44,15 @@ export interface CompaniesHouseProfile {
 
 function formatAddress(a: Record<string, string> | undefined): string | null {
   if (!a) return null
-  return [a.premises, a.address_line_1, a.address_line_2, a.locality, a.region, a.postal_code, a.country]
+  return [
+    a.premises,
+    a.address_line_1,
+    a.address_line_2,
+    a.locality,
+    a.region,
+    a.postal_code,
+    a.country,
+  ]
     .filter(Boolean)
     .join(", ")
 }
@@ -73,8 +81,18 @@ export async function getCompaniesHouseProfile(
   const d: any = await res.json()
 
   const MONTHS = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
   ]
   let officers: CompaniesHouseProfile["officers"] = []
   let officerCount = 0
@@ -97,7 +115,9 @@ export async function getCompaniesHouseProfile(
       officers = (od.items ?? []).map((o: any) => {
         const dob = o.date_of_birth
         const dobStr =
-          dob?.year && dob?.month ? `${MONTHS[dob.month - 1]} ${dob.year}` : null
+          dob?.year && dob?.month
+            ? `${MONTHS[dob.month - 1]} ${dob.year}`
+            : null
         return {
           name: o.name,
           role: o.officer_role ?? null,
@@ -163,9 +183,7 @@ export async function getCompaniesHouseProfile(
 }
 
 /** Lightweight fetch of filing due-dates + basics from Companies House. */
-export async function getCompaniesHouseDates(
-  number: string,
-): Promise<{
+export async function getCompaniesHouseDates(number: string): Promise<{
   accountsNextDue: string | null
   confirmationNextDue: string | null
   incorporationDate: string | null

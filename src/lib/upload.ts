@@ -1,4 +1,7 @@
-export async function uploadFiles(files: File[], key = "attachment"): Promise<string[]> {
+export async function uploadFiles(
+  files: File[],
+  key = "attachment",
+): Promise<string[]> {
   if (files.length === 0) return []
   const fd = new FormData()
   files.forEach((f) => fd.append(key, f))

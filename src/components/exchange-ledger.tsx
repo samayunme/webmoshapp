@@ -236,7 +236,8 @@ export function ExchangeLedger({
     const amount = parseFloat(f.amount)
     const rate = parseFloat(f.rate)
     if (!f.date) return toast.error("Pick a date."), null
-    if (!amount || amount <= 0) return toast.error("Enter a valid amount."), null
+    if (!amount || amount <= 0)
+      return toast.error("Enter a valid amount."), null
     if (!rate || rate <= 0) return toast.error("Enter a valid rate."), null
     if (!f.fromAccount.trim()) return toast.error("Enter a From account."), null
     if (!f.toAccount.trim()) return toast.error("Enter a To account."), null
@@ -393,7 +394,8 @@ export function ExchangeLedger({
                 <span className="font-semibold text-foreground">
                   ৳
                   {money(
-                    (parseFloat(form.amount) || 0) * (parseFloat(form.rate) || 0),
+                    (parseFloat(form.amount) || 0) *
+                      (parseFloat(form.rate) || 0),
                   )}
                 </span>
               </>
@@ -735,9 +737,7 @@ export function ExchangeLedger({
             <Labeled label="From account">
               <AutoInput
                 value={editForm.fromAccount}
-                onChange={(v) =>
-                  setEditForm((f) => ({ ...f, fromAccount: v }))
-                }
+                onChange={(v) => setEditForm((f) => ({ ...f, fromAccount: v }))}
                 options={accounts?.from ?? []}
               />
             </Labeled>
@@ -874,7 +874,9 @@ function Labeled({
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-xs font-medium text-muted-foreground">{label}</label>
+      <label className="text-xs font-medium text-muted-foreground">
+        {label}
+      </label>
       {children}
     </div>
   )

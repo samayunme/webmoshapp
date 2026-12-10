@@ -160,7 +160,10 @@ export default function AdminFreelancersPage() {
     const payoutAmount = assignForm.payout.trim()
       ? parseFloat(assignForm.payout)
       : null
-    if (payoutAmount !== null && (Number.isNaN(payoutAmount) || payoutAmount < 0)) {
+    if (
+      payoutAmount !== null &&
+      (Number.isNaN(payoutAmount) || payoutAmount < 0)
+    ) {
       toast.error("Please enter a valid payment amount")
       return
     }
@@ -229,7 +232,9 @@ export default function AdminFreelancersPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Freelancers</h1>
+          <h1 className="text-2xl font-semibold text-foreground">
+            Freelancers
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Invite freelancers by email. They sign in with Google — no password
             required.
@@ -251,8 +256,8 @@ export default function AdminFreelancersPage() {
           <div className="border-b border-border px-4 py-2.5">
             <p className="text-sm font-semibold">Pending invites</p>
             <p className="text-xs text-muted-foreground">
-              They'll join automatically the first time they sign in with
-              Google using this email.
+              They'll join automatically the first time they sign in with Google
+              using this email.
             </p>
           </div>
           <Table>
@@ -320,8 +325,8 @@ export default function AdminFreelancersPage() {
                     {o.theme?.title
                       ? `Demo: ${o.theme.title}`
                       : o.customDesignUrl
-                      ? "Custom design"
-                      : "—"}
+                        ? "Custom design"
+                        : "—"}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {new Date(o.createdAt).toLocaleDateString()}
@@ -465,9 +470,7 @@ export default function AdminFreelancersPage() {
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16">
             <UserCogIcon className="size-10 text-muted-foreground/40" />
-            <p className="text-sm text-muted-foreground">
-              No freelancers yet.
-            </p>
+            <p className="text-sm text-muted-foreground">No freelancers yet.</p>
           </CardContent>
         </Card>
       ) : (
@@ -535,9 +538,8 @@ export default function AdminFreelancersPage() {
           <DialogHeader>
             <DialogTitle>Invite freelancer</DialogTitle>
             <DialogDescription>
-              We'll email them a link. When they sign in with Google using
-              this email address, their freelancer account is created
-              automatically.
+              We'll email them a link. When they sign in with Google using this
+              email address, their freelancer account is created automatically.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -576,7 +578,9 @@ export default function AdminFreelancersPage() {
                 <UserCogIcon className="size-5" />
               </div>
               <div className="min-w-0">
-                <DialogTitle className="text-lg">Assign to a freelancer</DialogTitle>
+                <DialogTitle className="text-lg">
+                  Assign to a freelancer
+                </DialogTitle>
                 <DialogDescription className="mt-0.5">
                   {assignTarget?.service?.title} —{" "}
                   <span className="font-medium text-foreground">
@@ -600,7 +604,9 @@ export default function AdminFreelancersPage() {
                   <UserCogIcon className="size-4" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold leading-tight">Assignment</p>
+                  <p className="text-sm font-semibold leading-tight">
+                    Assignment
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     Who works on it, and what they see.
                   </p>
@@ -608,128 +614,129 @@ export default function AdminFreelancersPage() {
               </div>
               <Field>
                 <FieldLabel>Freelancer</FieldLabel>
-              <FieldContent>
-                {!freelancers?.length ? (
-                  <p className="text-sm text-muted-foreground">
-                    No freelancers yet. Invite one first.
-                  </p>
-                ) : (
-                  <Select
-                    value={assignForm.freelancerId || undefined}
-                    onValueChange={(v) =>
-                      setAssignForm({ ...assignForm, freelancerId: v })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Pick a freelancer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {freelancers.map((f) => (
-                        <SelectItem key={f.id} value={f.id}>
-                          {f.name} · {f.tasks.open} open
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </FieldContent>
-            </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field>
-                <FieldLabel>Priority</FieldLabel>
                 <FieldContent>
-                  <Select
-                    value={assignForm.priority}
-                    onValueChange={(v) =>
-                      setAssignForm({
-                        ...assignForm,
-                        priority: v as TaskPriority,
-                      })
+                  {!freelancers?.length ? (
+                    <p className="text-sm text-muted-foreground">
+                      No freelancers yet. Invite one first.
+                    </p>
+                  ) : (
+                    <Select
+                      value={assignForm.freelancerId || undefined}
+                      onValueChange={(v) =>
+                        setAssignForm({ ...assignForm, freelancerId: v })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Pick a freelancer" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {freelancers.map((f) => (
+                          <SelectItem key={f.id} value={f.id}>
+                            {f.name} · {f.tasks.open} open
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </FieldContent>
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field>
+                  <FieldLabel>Priority</FieldLabel>
+                  <FieldContent>
+                    <Select
+                      value={assignForm.priority}
+                      onValueChange={(v) =>
+                        setAssignForm({
+                          ...assignForm,
+                          priority: v as TaskPriority,
+                        })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="low">Low</SelectItem>
+                        <SelectItem value="medium">Medium</SelectItem>
+                        <SelectItem value="high">High</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FieldContent>
+                </Field>
+                <Field>
+                  <FieldLabel>Deadline (optional)</FieldLabel>
+                  <FieldContent>
+                    <Input
+                      type="date"
+                      value={assignForm.deadline}
+                      onChange={(e) =>
+                        setAssignForm({
+                          ...assignForm,
+                          deadline: e.target.value,
+                        })
+                      }
+                    />
+                  </FieldContent>
+                </Field>
+              </div>
+              <Field>
+                <FieldLabel>Job payment (USD)</FieldLabel>
+                <FieldContent>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="e.g. 150.00"
+                    value={assignForm.payout}
+                    onChange={(e) =>
+                      setAssignForm({ ...assignForm, payout: e.target.value })
                     }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="low">Low</SelectItem>
-                      <SelectItem value="medium">Medium</SelectItem>
-                      <SelectItem value="high">High</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    What you'll pay the freelancer for this job. Added to their
+                    balance when they mark the task done. Leave empty for
+                    unpaid.
+                  </p>
                 </FieldContent>
               </Field>
               <Field>
-                <FieldLabel>Deadline (optional)</FieldLabel>
+                <div className="flex items-center justify-between">
+                  <FieldLabel>Description</FieldLabel>
+                  {assignTarget && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAssignForm({
+                          ...assignForm,
+                          description: DEFAULT_DESCRIPTION,
+                        })
+                      }
+                      className="text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      Reset to default
+                    </button>
+                  )}
+                </div>
                 <FieldContent>
-                  <Input
-                    type="date"
-                    value={assignForm.deadline}
+                  <Textarea
+                    className="min-h-28"
+                    placeholder="What the freelancer should do — deliverables, tone, gotchas…"
+                    value={assignForm.description}
                     onChange={(e) =>
                       setAssignForm({
                         ...assignForm,
-                        deadline: e.target.value,
+                        description: e.target.value,
                       })
                     }
                   />
+                  <p className="text-xs text-muted-foreground">
+                    This is what the freelancer sees on their task page. Theme,
+                    custom design URL and hosting credentials are attached
+                    automatically.
+                  </p>
                 </FieldContent>
               </Field>
-            </div>
-            <Field>
-              <FieldLabel>Job payment (USD)</FieldLabel>
-              <FieldContent>
-                <Input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  placeholder="e.g. 150.00"
-                  value={assignForm.payout}
-                  onChange={(e) =>
-                    setAssignForm({ ...assignForm, payout: e.target.value })
-                  }
-                />
-                <p className="text-xs text-muted-foreground">
-                  What you'll pay the freelancer for this job. Added to their
-                  balance when they mark the task done. Leave empty for unpaid.
-                </p>
-              </FieldContent>
-            </Field>
-            <Field>
-              <div className="flex items-center justify-between">
-                <FieldLabel>Description</FieldLabel>
-                {assignTarget && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAssignForm({
-                        ...assignForm,
-                        description: DEFAULT_DESCRIPTION,
-                      })
-                    }
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    Reset to default
-                  </button>
-                )}
-              </div>
-              <FieldContent>
-                <Textarea
-                  className="min-h-28"
-                  placeholder="What the freelancer should do — deliverables, tone, gotchas…"
-                  value={assignForm.description}
-                  onChange={(e) =>
-                    setAssignForm({
-                      ...assignForm,
-                      description: e.target.value,
-                    })
-                  }
-                />
-                <p className="text-xs text-muted-foreground">
-                  This is what the freelancer sees on their task page. Theme,
-                  custom design URL and hosting credentials are attached
-                  automatically.
-                </p>
-              </FieldContent>
-            </Field>
             </div>
           </div>
           <DialogFooter>

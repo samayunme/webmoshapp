@@ -15,7 +15,6 @@ import {
   FieldError,
   FieldLabel,
 } from "@/components/ui/field"
-import { AiAgentSettings } from "@/components/ai-agent-settings"
 
 const schema = z.object({
   usdToBdtRate: z.string(),
@@ -106,7 +105,9 @@ export default function AdminSettingsPage() {
           />
 
           <div className="border-t border-border pt-5">
-            <span className="text-sm font-semibold">Invoice Details (FROM)</span>
+            <span className="text-sm font-semibold">
+              Invoice Details (FROM)
+            </span>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Shown as the sender on downloadable invoices.
             </p>
@@ -161,7 +162,11 @@ export default function AdminSettingsPage() {
               <Field>
                 <FieldLabel>Address</FieldLabel>
                 <FieldContent>
-                  <Textarea rows={2} placeholder="Street, City, Postcode, Country" {...field} />
+                  <Textarea
+                    rows={2}
+                    placeholder="Street, City, Postcode, Country"
+                    {...field}
+                  />
                   <FieldError errors={[fieldState.error]} />
                 </FieldContent>
               </Field>
@@ -173,8 +178,6 @@ export default function AdminSettingsPage() {
           </Button>
         </form>
       </div>
-
-      <AiAgentSettings />
     </div>
   )
 }

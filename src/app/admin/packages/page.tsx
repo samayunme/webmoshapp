@@ -14,12 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  PlusIcon,
-  PencilIcon,
-  Trash2Icon,
-  Package,
-} from "lucide-react"
+import { PlusIcon, PencilIcon, Trash2Icon, Package } from "lucide-react"
 
 export default function AdminPackagesPage() {
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -69,7 +64,7 @@ export default function AdminPackagesPage() {
         </Card>
       ) : (
         <div className="rounded-lg border border-border">
-        <Table>
+          <Table>
             <TableHeader className="bg-muted/50">
               <TableRow>
                 <TableHead>Title</TableHead>
@@ -82,18 +77,28 @@ export default function AdminPackagesPage() {
               {packages?.map((pkg) => (
                 <TableRow key={pkg.id}>
                   <TableCell className="font-medium">{pkg.title}</TableCell>
-                  <TableCell>
-                    {pkg.country === "uk" ? "UK" : "US"}
-                  </TableCell>
+                  <TableCell>{pkg.country === "uk" ? "UK" : "US"}</TableCell>
                   <TableCell>${pkg.price}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
-                      <Button variant="outline" size="icon" className="size-8" asChild>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="size-8"
+                        asChild
+                      >
                         <Link href={`/admin/packages/${pkg.id}/edit`}>
                           <PencilIcon className="size-4" />
                         </Link>
                       </Button>
-                      <Button variant="outline" size="icon" className="size-8 text-red-500" onClick={() => setDeleteTarget({ id: pkg.id, title: pkg.title })}>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="size-8 text-red-500"
+                        onClick={() =>
+                          setDeleteTarget({ id: pkg.id, title: pkg.title })
+                        }
+                      >
                         <Trash2Icon className="size-4" />
                       </Button>
                     </div>
@@ -114,7 +119,9 @@ export default function AdminPackagesPage() {
             ? `Are you sure you want to delete "${deleteTarget.title}"? This action cannot be undone.`
             : ""
         }
-        onConfirm={() => deleteTarget && deletePkg.mutate({ id: deleteTarget.id })}
+        onConfirm={() =>
+          deleteTarget && deletePkg.mutate({ id: deleteTarget.id })
+        }
         loading={deletePkg.isPending}
       />
     </div>

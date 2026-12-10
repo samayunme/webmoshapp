@@ -77,8 +77,15 @@ export function InvoicePayPanel({
 
   if (!state) return null
 
-  const { amount: total, paid, pending, remaining, payableNow, isFirst, minPayment } =
-    state
+  const {
+    amount: total,
+    paid,
+    pending,
+    remaining,
+    payableNow,
+    isFirst,
+    minPayment,
+  } = state
   const available = walletBalance?.available ?? 0
   const amt = parseFloat(amount) || 0
   const bdt = bdtRate ? (amt * bdtRate).toFixed(2) : null
@@ -123,7 +130,9 @@ export function InvoicePayPanel({
       </div>
 
       <div className="space-y-5 px-5 py-4">
-        {paid > 0 && <PaidProgress paid={paid} total={total} pct={progressPct} />}
+        {paid > 0 && (
+          <PaidProgress paid={paid} total={total} pct={progressPct} />
+        )}
 
         {pending > 0 && (
           <div className="flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-2.5 text-xs text-amber-600 dark:text-amber-400">
@@ -138,9 +147,7 @@ export function InvoicePayPanel({
             <Label htmlFor="pay-amount">Amount to pay (USD)</Label>
             <span className="text-xs text-muted-foreground">
               {money(remaining)} remaining
-              {isFirst && (
-                <> · min {money(minPayment)}</>
-              )}
+              {isFirst && <> · min {money(minPayment)}</>}
             </span>
           </div>
           <div className="flex gap-2">
@@ -162,9 +169,7 @@ export function InvoicePayPanel({
               </Button>
             )}
           </div>
-          {amountError && (
-            <p className="text-xs text-red-500">{amountError}</p>
-          )}
+          {amountError && <p className="text-xs text-red-500">{amountError}</p>}
           {isFirst && !amountError && (
             <p className="text-xs text-muted-foreground">
               The first payment must be at least 50% of the total.
@@ -192,7 +197,9 @@ export function InvoicePayPanel({
               </Button>
             ) : (
               <Button
-                disabled={!amountValid || amt > available || payWallet.isPending}
+                disabled={
+                  !amountValid || amt > available || payWallet.isPending
+                }
                 onClick={() => payWallet.mutate({ invoiceId, amount: amt })}
               >
                 {payWallet.isPending ? "Paying…" : `Pay ${money(amt)}`}
@@ -244,7 +251,9 @@ export function InvoicePayPanel({
               })
             }
           >
-            {submitQr.isPending ? "Submitting…" : `Submit payment of ${money(amt)}`}
+            {submitQr.isPending
+              ? "Submitting…"
+              : `Submit payment of ${money(amt)}`}
           </Button>
         </div>
       </div>

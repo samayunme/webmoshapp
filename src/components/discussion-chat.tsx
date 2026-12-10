@@ -108,7 +108,9 @@ export function DiscussionChat({
     if (!body.trim() && files.length === 0) return
     setSending(true)
     try {
-      const attachments = files.length ? await uploadFiles(files, "discussion") : []
+      const attachments = files.length
+        ? await uploadFiles(files, "discussion")
+        : []
       await send.mutateAsync({
         taskId,
         body: body.trim() || "(sent an attachment)",
@@ -152,8 +154,7 @@ export function DiscussionChat({
               Beginning of the conversation
             </p>
             {messages.map((m, i) => {
-              const mine =
-                perspective === "admin" ? m.fromAdmin : !m.fromAdmin
+              const mine = perspective === "admin" ? m.fromAdmin : !m.fromAdmin
               const prev = messages[i - 1]
               const showDay =
                 !prev ||
@@ -205,7 +206,7 @@ export function DiscussionChat({
                         <p className="px-1 text-[11px] font-medium text-muted-foreground">
                           {m.fromAdmin
                             ? "Admin"
-                            : m.sender?.name ?? "Freelancer"}
+                            : (m.sender?.name ?? "Freelancer")}
                         </p>
                       )}
                       {m.body !== "(sent an attachment)" && (

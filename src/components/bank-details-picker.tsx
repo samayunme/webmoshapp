@@ -13,12 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  BanknoteIcon,
-  PlusIcon,
-  Trash2Icon,
-  CheckIcon,
-} from "lucide-react"
+import { BanknoteIcon, PlusIcon, Trash2Icon, CheckIcon } from "lucide-react"
 
 export type PayoutMethodOption = { value: string; label: string }
 
@@ -93,8 +88,7 @@ export function BankDetailsPicker({
   const { data: accounts } = trpc.bankAccounts.list.useQuery()
   const didInit = useRef(false)
 
-  const labelFor = (m: string) =>
-    methods.find((x) => x.value === m)?.label ?? m
+  const labelFor = (m: string) => methods.find((x) => x.value === m)?.label ?? m
 
   const del = trpc.bankAccounts.delete.useMutation({
     onSuccess: () => {
@@ -133,9 +127,11 @@ export function BankDetailsPicker({
     if (a) onChange(fromSaved(a))
   }
 
-  const useNew = () => onChange(emptyBankForm(methods[0]?.value ?? value.method))
+  const useNew = () =>
+    onChange(emptyBankForm(methods[0]?.value ?? value.method))
 
-  const set = (patch: Partial<BankFormValue>) => onChange({ ...value, ...patch })
+  const set = (patch: Partial<BankFormValue>) =>
+    onChange({ ...value, ...patch })
 
   const hasSaved = (accounts?.length ?? 0) > 0
   const bkash = isBkash(value.method)

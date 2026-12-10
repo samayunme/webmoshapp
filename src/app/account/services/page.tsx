@@ -95,20 +95,19 @@ export default function AccountServicesPage() {
     onError: (e) => toast.error(e.message),
   })
 
-  const purchaseAsPersonal =
-    trpc.serviceOrders.purchaseAsPersonal.useMutation({
-      onSuccess: (order) => {
-        setWpFor(null)
-        setPicking(null)
-        if (!order.invoice) {
-          toast.success(
-            "Submitted for quote — we'll review your design and send an invoice.",
-          )
-        }
-        router.push(`/account/orders/${order.id}`)
-      },
-      onError: (e) => toast.error(e.message),
-    })
+  const purchaseAsPersonal = trpc.serviceOrders.purchaseAsPersonal.useMutation({
+    onSuccess: (order) => {
+      setWpFor(null)
+      setPicking(null)
+      if (!order.invoice) {
+        toast.success(
+          "Submitted for quote — we'll review your design and send an invoice.",
+        )
+      }
+      router.push(`/account/orders/${order.id}`)
+    },
+    onError: (e) => toast.error(e.message),
+  })
 
   const eligibleCompanies = picking
     ? (companies ?? []).filter(
@@ -148,7 +147,9 @@ export default function AccountServicesPage() {
     }
     setOrgId("")
     setRdp(EMPTY_RDP)
-    setReqValues(Object.fromEntries((svc.requirements ?? []).map((l) => [l, ""])))
+    setReqValues(
+      Object.fromEntries((svc.requirements ?? []).map((l) => [l, ""])),
+    )
     setPicking(svc)
   }
 
@@ -226,7 +227,10 @@ export default function AccountServicesPage() {
             title="Web development"
             subtitle="Available worldwide — no company required"
           />
-          <ServiceGrid services={wordpressServices} onPurchase={startPurchase} />
+          <ServiceGrid
+            services={wordpressServices}
+            onPurchase={startPurchase}
+          />
         </section>
       )}
 

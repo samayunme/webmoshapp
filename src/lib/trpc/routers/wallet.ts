@@ -46,7 +46,8 @@ async function computeWalletBalance(userId: string) {
     _sum: { amount: true },
   })
   const sum = (type: WalletTxType, status: WalletTxStatus) =>
-    grouped.find((g) => g.type === type && g.status === status)?._sum.amount ?? 0
+    grouped.find((g) => g.type === type && g.status === status)?._sum.amount ??
+    0
 
   const added = sum(WalletTxType.topup, WalletTxStatus.approved)
   const pendingTopup = sum(WalletTxType.topup, WalletTxStatus.pending)
@@ -98,7 +99,12 @@ export const walletRouter = router({
         decidedAt: true,
         createdAt: true,
         invoice: {
-          select: { id: true, number: true, amount: true, organizationId: true },
+          select: {
+            id: true,
+            number: true,
+            amount: true,
+            organizationId: true,
+          },
         },
       },
     }),
@@ -216,7 +222,10 @@ export const walletRouter = router({
         where: { id: input.invoiceId },
       })
       if (!invoice || invoice.deletedAt) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found." })
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Invoice not found.",
+        })
       }
       await assertOrgMember(ctx.user.id, invoice.organizationId)
       if (invoice.status === PaymentStatus.paid) {
@@ -271,8 +280,15 @@ export const walletRouter = router({
         select: { name: true },
       })
       if (next.fullyPaid) {
-        await emailAdminInvoicePaid(org?.name ?? "a company", invoice.amount).catch(() => {})
-        await emailUserPayment(invoice.organizationId, true, invoice.amount).catch(() => {})
+        await emailAdminInvoicePaid(
+          org?.name ?? "a company",
+          invoice.amount,
+        ).catch(() => {})
+        await emailUserPayment(
+          invoice.organizationId,
+          true,
+          invoice.amount,
+        ).catch(() => {})
       }
       await createAdminNotification({
         kind: "invoice.paid",
@@ -300,7 +316,10 @@ export const walletRouter = router({
         where: { id: { in: ids }, deletedAt: null },
       })
       if (!invoices.length) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "No invoices found." })
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "No invoices found.",
+        })
       }
       for (const inv of invoices) {
         await assertOrgMember(ctx.user.id, inv.organizationId)
@@ -417,7 +436,8 @@ export const walletRouter = router({
         where: { id: input.userId },
         select: { id: true, name: true, email: true, image: true },
       })
-      if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." })
+      if (!user)
+        throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." })
       const balance = await computeWalletBalance(input.userId)
       return { user, balance }
     }),
@@ -499,7 +519,8 @@ export const walletRouter = router({
         where: { id: input.userId },
         select: { id: true },
       })
-      if (!user) throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." })
+      if (!user)
+        throw new TRPCError({ code: "NOT_FOUND", message: "Client not found." })
 
       if (input.direction === "remove") {
         const balance = await computeWalletBalance(input.userId)
@@ -585,8 +606,15 @@ export const walletRouter = router({
             where: { id: invoice.organizationId },
             select: { name: true },
           })
-          await emailAdminInvoicePaid(org?.name ?? "a company", invoice.amount).catch(() => {})
-          await emailUserPayment(invoice.organizationId, true, invoice.amount).catch(() => {})
+          await emailAdminInvoicePaid(
+            org?.name ?? "a company",
+            invoice.amount,
+          ).catch(() => {})
+          await emailUserPayment(
+            invoice.organizationId,
+            true,
+            invoice.amount,
+          ).catch(() => {})
         }
         return updatedTx
       }

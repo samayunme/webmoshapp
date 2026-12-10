@@ -41,10 +41,26 @@ const STATUS_PILL: Record<string, { label: string; cls: string }> = {
 }
 
 const STATUS_META: { key: string; label: string; accent: string }[] = [
-  { key: "pending", label: "Pending", accent: "text-amber-600 dark:text-amber-400" },
-  { key: "processing", label: "Processing", accent: "text-sky-600 dark:text-sky-400" },
-  { key: "completed", label: "Completed", accent: "text-emerald-600 dark:text-emerald-400" },
-  { key: "rejected", label: "Rejected", accent: "text-red-600 dark:text-red-400" },
+  {
+    key: "pending",
+    label: "Pending",
+    accent: "text-amber-600 dark:text-amber-400",
+  },
+  {
+    key: "processing",
+    label: "Processing",
+    accent: "text-sky-600 dark:text-sky-400",
+  },
+  {
+    key: "completed",
+    label: "Completed",
+    accent: "text-emerald-600 dark:text-emerald-400",
+  },
+  {
+    key: "rejected",
+    label: "Rejected",
+    accent: "text-red-600 dark:text-red-400",
+  },
 ]
 
 const COUNTRIES = [
@@ -113,7 +129,9 @@ export default function AdminFormationsPage() {
     key === "all" ? base.length : base.filter((c) => c.status === key).length
 
   const filtered =
-    statusFilter === "all" ? base : base.filter((c) => c.status === statusFilter)
+    statusFilter === "all"
+      ? base
+      : base.filter((c) => c.status === statusFilter)
 
   const presentStatuses = STATUS_META.filter((s) =>
     list.some((c) => c.status === s.key),
@@ -233,7 +251,9 @@ export default function AdminFormationsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">From date</Label>
+                <Label className="text-xs text-muted-foreground">
+                  From date
+                </Label>
                 <Input
                   type="date"
                   value={dateFrom}

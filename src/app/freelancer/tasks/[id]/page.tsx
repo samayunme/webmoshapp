@@ -4,7 +4,7 @@ import { use, useState, useEffect } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
-import { TaskPriority, TaskStatus } from "@/generated/prisma/enums"
+import type { TaskPriority, TaskStatus } from "@/generated/prisma/enums"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -253,8 +253,8 @@ export default function FreelancerTaskDetailPage({
                     deadline.tone === "red"
                       ? "text-red-500"
                       : deadline.tone === "amber"
-                      ? "text-amber-500"
-                      : ""
+                        ? "text-amber-500"
+                        : ""
                   }`}
                 >
                   <ClockIcon className="size-4" />
@@ -451,8 +451,8 @@ export default function FreelancerTaskDetailPage({
                 {task.status === "done"
                   ? "Task status"
                   : task.status === "in_review"
-                  ? "Awaiting approval"
-                  : "Update status"}
+                    ? "Awaiting approval"
+                    : "Update status"}
               </h2>
 
               {task.status === "done" ? (
@@ -675,7 +675,9 @@ export default function FreelancerTaskDetailPage({
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {task.revisionNote ? "Resubmit for approval" : "Submit for approval"}
+              {task.revisionNote
+                ? "Resubmit for approval"
+                : "Submit for approval"}
             </DialogTitle>
             <DialogDescription>
               Review what you&apos;re sending to the admin. Payment is credited
@@ -905,8 +907,8 @@ function CredRow({
   const displayValue = !value
     ? "—"
     : secret && !revealed
-    ? "•".repeat(Math.min(value.length, 12))
-    : value
+      ? "•".repeat(Math.min(value.length, 12))
+      : value
   return (
     <div className="flex items-center gap-3">
       <div className="w-20 shrink-0 text-xs uppercase tracking-wider text-muted-foreground">

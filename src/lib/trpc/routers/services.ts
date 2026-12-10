@@ -21,11 +21,13 @@ export const servicesRouter = router({
 
   getById: adminProcedure
     .input(z.object({ id: z.string() }))
-    .query(({ input }) => prisma.service.findUnique({ where: { id: input.id } })),
+    .query(({ input }) =>
+      prisma.service.findUnique({ where: { id: input.id } }),
+    ),
 
-  create: adminProcedure.input(serviceSchema).mutation(({ input }) =>
-    prisma.service.create({ data: input }),
-  ),
+  create: adminProcedure
+    .input(serviceSchema)
+    .mutation(({ input }) => prisma.service.create({ data: input })),
 
   update: adminProcedure
     .input(z.object({ id: z.string() }).merge(serviceSchema.partial()))
@@ -35,5 +37,7 @@ export const servicesRouter = router({
 
   delete: adminProcedure
     .input(z.object({ id: z.string() }))
-    .mutation(({ input }) => prisma.service.delete({ where: { id: input.id } })),
+    .mutation(({ input }) =>
+      prisma.service.delete({ where: { id: input.id } }),
+    ),
 })

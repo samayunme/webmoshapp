@@ -91,7 +91,10 @@ export async function emailUserNewInvoice(
   })
 }
 
-export async function emailUserDocumentRequested(organizationId: string, docName: string) {
+export async function emailUserDocumentRequested(
+  organizationId: string,
+  docName: string,
+) {
   const owner = await orgOwner(organizationId)
   if (!owner?.email) return
   const t = await resolveTemplate("user.document_requested", {
@@ -132,7 +135,8 @@ export async function emailUserDocumentReviewed(
     heading: t.heading,
     greeting: `Hi ${owner.name ?? "there"},`,
     intro: t.intro,
-    details: !approved && reason ? [{ label: "Reason", value: reason }] : undefined,
+    details:
+      !approved && reason ? [{ label: "Reason", value: reason }] : undefined,
     cta: {
       label: t.ctaLabel ?? "View Documents",
       url: appUrl(`/companies/${organizationId}/documents`),
@@ -140,7 +144,10 @@ export async function emailUserDocumentReviewed(
   })
 }
 
-export async function emailUserStatusUpdate(organizationId: string, status: string) {
+export async function emailUserStatusUpdate(
+  organizationId: string,
+  status: string,
+) {
   const owner = await orgOwner(organizationId)
   if (!owner?.email) return
   const name = await orgName(organizationId)
@@ -193,7 +200,10 @@ export async function emailUserCompanyCompleted(organizationId: string) {
   })
 }
 
-export async function emailUserNewMail(organizationId: string, subject: string) {
+export async function emailUserNewMail(
+  organizationId: string,
+  subject: string,
+) {
   const owner = await orgOwner(organizationId)
   if (!owner?.email) return
   const t = await resolveTemplate("user.mail_received", {
@@ -234,7 +244,8 @@ export async function emailUserPayment(
     heading: t.heading,
     greeting: `Hi ${owner.name ?? "there"},`,
     intro: t.intro,
-    details: !approved && reason ? [{ label: "Reason", value: reason }] : undefined,
+    details:
+      !approved && reason ? [{ label: "Reason", value: reason }] : undefined,
     cta: {
       label: t.ctaLabel ?? "View Payments",
       url: appUrl(`/companies/${organizationId}/invoices`),
@@ -289,7 +300,10 @@ export async function emailUserTicketReply(
     heading: t.heading,
     greeting: `Hi ${toName ?? "there"},`,
     intro: t.intro,
-    cta: { label: t.ctaLabel ?? "View Ticket", url: ticketUrl(organizationId, ticketId) },
+    cta: {
+      label: t.ctaLabel ?? "View Ticket",
+      url: ticketUrl(organizationId, ticketId),
+    },
   })
 }
 
@@ -311,7 +325,10 @@ export async function emailUserTicketStatus(
     heading: t.heading,
     greeting: `Hi ${toName ?? "there"},`,
     intro: t.intro,
-    cta: { label: t.ctaLabel ?? "View Ticket", url: ticketUrl(organizationId, ticketId) },
+    cta: {
+      label: t.ctaLabel ?? "View Ticket",
+      url: ticketUrl(organizationId, ticketId),
+    },
   })
 }
 
@@ -391,7 +408,10 @@ export async function emailAdminNewTicket(
       { label: "From", value: `${userName ?? "—"} (${userEmail})` },
       { label: "Subject", value: subject },
     ],
-    cta: { label: t.ctaLabel ?? "View Ticket", url: appUrl(`/admin/tickets/${ticketId}`) },
+    cta: {
+      label: t.ctaLabel ?? "View Ticket",
+      url: appUrl(`/admin/tickets/${ticketId}`),
+    },
   })
 }
 
@@ -432,7 +452,10 @@ export async function emailAdminTicketReply(
   await notifyAdmin(t.subject, {
     heading: t.heading,
     intro: t.intro,
-    cta: { label: t.ctaLabel ?? "View Ticket", url: appUrl(`/admin/tickets/${ticketId}`) },
+    cta: {
+      label: t.ctaLabel ?? "View Ticket",
+      url: appUrl(`/admin/tickets/${ticketId}`),
+    },
   })
 }
 
@@ -449,11 +472,18 @@ export async function emailAdminTicketClosed(
   await notifyAdmin(t.subject, {
     heading: t.heading,
     intro: t.intro,
-    cta: { label: t.ctaLabel ?? "View Ticket", url: appUrl(`/admin/tickets/${ticketId}`) },
+    cta: {
+      label: t.ctaLabel ?? "View Ticket",
+      url: appUrl(`/admin/tickets/${ticketId}`),
+    },
   })
 }
 
-export async function emailAdminNewFormation(orgId: string, companyName: string, country: string) {
+export async function emailAdminNewFormation(
+  orgId: string,
+  companyName: string,
+  country: string,
+) {
   const t = await resolveTemplate("admin.formation_created", {
     companyName,
     country: country.toUpperCase(),
@@ -466,11 +496,17 @@ export async function emailAdminNewFormation(orgId: string, companyName: string,
       { label: "Company", value: companyName },
       { label: "Country", value: country.toUpperCase() },
     ],
-    cta: { label: t.ctaLabel ?? "Review Formation", url: appUrl(`/admin/formations/${orgId}`) },
+    cta: {
+      label: t.ctaLabel ?? "Review Formation",
+      url: appUrl(`/admin/formations/${orgId}`),
+    },
   })
 }
 
-export async function emailAdminNewOrder(serviceTitle: string, orgName: string) {
+export async function emailAdminNewOrder(
+  serviceTitle: string,
+  orgName: string,
+) {
   const t = await resolveTemplate("admin.order_placed", {
     serviceTitle,
     companyName: orgName,
@@ -509,7 +545,10 @@ export async function emailAdminPaymentSubmitted(
       { label: "Method", value: method },
       { label: "Transaction ID", value: transactionId },
     ],
-    cta: { label: t.ctaLabel ?? "Review Invoices", url: appUrl("/admin/invoices") },
+    cta: {
+      label: t.ctaLabel ?? "Review Invoices",
+      url: appUrl("/admin/invoices"),
+    },
   })
 }
 
@@ -526,11 +565,18 @@ export async function emailAdminInvoicePaid(orgName: string, amount: number) {
       { label: "Company", value: orgName },
       { label: "Amount", value: `$${amount}` },
     ],
-    cta: { label: t.ctaLabel ?? "View Invoices", url: appUrl("/admin/invoices") },
+    cta: {
+      label: t.ctaLabel ?? "View Invoices",
+      url: appUrl("/admin/invoices"),
+    },
   })
 }
 
-export async function emailAdminDocumentResubmitted(orgId: string, docName: string, orgName: string) {
+export async function emailAdminDocumentResubmitted(
+  orgId: string,
+  docName: string,
+  orgName: string,
+) {
   const t = await resolveTemplate("admin.document_submitted", {
     companyName: orgName,
     documentName: docName,
@@ -543,11 +589,17 @@ export async function emailAdminDocumentResubmitted(orgId: string, docName: stri
       { label: "Company", value: orgName },
       { label: "Document", value: docName },
     ],
-    cta: { label: t.ctaLabel ?? "Review Formation", url: appUrl(`/admin/formations/${orgId}`) },
+    cta: {
+      label: t.ctaLabel ?? "Review Formation",
+      url: appUrl(`/admin/formations/${orgId}`),
+    },
   })
 }
 
-export async function emailAdminNewUser(userName: string | null, userEmail: string) {
+export async function emailAdminNewUser(
+  userName: string | null,
+  userEmail: string,
+) {
   const t = await resolveTemplate("admin.user_signup", {
     userName: userName ?? "—",
     userEmail,

@@ -17,11 +17,17 @@ export type AdminOrder =
   inferRouterOutputs<AppRouter>["serviceOrders"]["listAll"][number]
 
 type CredentialSection = { url?: string; username?: string; password?: string }
-type OrderCredentials = { cpanel?: CredentialSection; wpAdmin?: CredentialSection }
+type OrderCredentials = {
+  cpanel?: CredentialSection
+  wpAdmin?: CredentialSection
+}
 
 const statusBadge: Record<
   string,
-  { label: string; variant: "outline" | "secondary" | "default" | "destructive" }
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
 > = {
   pending: { label: "Pending", variant: "outline" },
   processing: { label: "Processing", variant: "secondary" },
@@ -47,7 +53,9 @@ function KV({
       <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
-      <p className={`mt-0.5 break-words text-sm ${mono ? "font-mono text-xs" : ""}`}>
+      <p
+        className={`mt-0.5 break-words text-sm ${mono ? "font-mono text-xs" : ""}`}
+      >
         {value || "—"}
       </p>
     </div>
@@ -66,7 +74,9 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <div className={`rounded-xl border border-border bg-card p-4 ${className ?? ""}`}>
+    <div
+      className={`rounded-xl border border-border bg-card p-4 ${className ?? ""}`}
+    >
       <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-foreground">
         <Icon className="size-3.5 text-sky-500" />
         {title}
@@ -120,7 +130,12 @@ export function AdminOrderDetails({ order }: { order: AdminOrder }) {
     order.rdpPort
   )
 
-  const stats: { label: string; value?: string; node?: React.ReactNode; mono?: boolean }[] = [
+  const stats: {
+    label: string
+    value?: string
+    node?: React.ReactNode
+    mono?: boolean
+  }[] = [
     {
       label: "Company",
       value: order.organization?.name ?? order.contactCompany ?? "—",
@@ -129,7 +144,10 @@ export function AdminOrderDetails({ order }: { order: AdminOrder }) {
       label: "Amount",
       value: order.invoice?.amount != null ? `$${order.invoice.amount}` : "—",
     },
-    { label: "Order status", node: <Badge variant={sb.variant}>{sb.label}</Badge> },
+    {
+      label: "Order status",
+      node: <Badge variant={sb.variant}>{sb.label}</Badge>,
+    },
     {
       label: "Invoice",
       mono: true,
@@ -219,7 +237,9 @@ export function AdminOrderDetails({ order }: { order: AdminOrder }) {
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No design specified.</p>
+              <p className="text-sm text-muted-foreground">
+                No design specified.
+              </p>
             )}
           </Section>
 

@@ -8,7 +8,13 @@ import { Badge } from "@/components/ui/badge"
 import { ReceiptIcon, ArrowRightIcon } from "lucide-react"
 import { formatInvoiceNumber } from "@/lib/invoice-number"
 
-const statusLabel: Record<string, { label: string; variant: "outline" | "secondary" | "default" | "destructive" }> = {
+const statusLabel: Record<
+  string,
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
+> = {
   unpaid: { label: "Unpaid", variant: "outline" },
   partially_paid: { label: "Partially paid", variant: "secondary" },
   processing: { label: "Processing", variant: "secondary" },
@@ -18,7 +24,8 @@ const statusLabel: Record<string, { label: string; variant: "outline" | "seconda
 
 export default function InvoicesPage() {
   const params = useParams()
-  const companyId = typeof params?.companyId === "string" ? params.companyId : ""
+  const companyId =
+    typeof params?.companyId === "string" ? params.companyId : ""
   const { data: invoices, isLoading } = trpc.invoices.list.useQuery(
     { organizationId: companyId },
     { enabled: !!companyId },
@@ -76,7 +83,8 @@ export default function InvoicesPage() {
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {inv.description || (item ? item.title : "Formation")} — {new Date(inv.createdAt).toLocaleDateString()}
+                      {inv.description || (item ? item.title : "Formation")} —{" "}
+                      {new Date(inv.createdAt).toLocaleDateString()}
                     </p>
                   </div>
                 </div>

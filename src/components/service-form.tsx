@@ -58,14 +58,10 @@ function parseForm(data: Schema) {
     title: data.title,
     description: data.description,
     features: data.features.map((f) => f.value),
-    requirements: data.requirements
-      .map((r) => r.value.trim())
-      .filter(Boolean),
+    requirements: data.requirements.map((r) => r.value.trim()).filter(Boolean),
     price: parseFloat(data.price),
     country:
-      data.type === "wordpress" || data.country === "any"
-        ? null
-        : data.country,
+      data.type === "wordpress" || data.country === "any" ? null : data.country,
     type: data.type,
     category: data.category === "none" ? null : data.category,
     // WordPress collects its own hosting access, so RDP only applies elsewhere.
@@ -159,7 +155,9 @@ export function ServiceForm({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="general">General</SelectItem>
-                  <SelectItem value="wordpress">WordPress development</SelectItem>
+                  <SelectItem value="wordpress">
+                    WordPress development
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
@@ -207,12 +205,7 @@ export function ServiceForm({
                   WordPress service offers the same catalog.
                 </p>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                asChild
-              >
+              <Button type="button" variant="outline" size="sm" asChild>
                 <Link href="/admin/wordpress-demo">Manage demo themes</Link>
               </Button>
             </div>
@@ -283,10 +276,7 @@ export function ServiceForm({
                 name={`features.${index}.value`}
                 render={({ field, fieldState }) => (
                   <div className="flex items-center gap-2">
-                    <Input
-                      placeholder={`Feature ${index + 1}`}
-                      {...field}
-                    />
+                    <Input placeholder={`Feature ${index + 1}`} {...field} />
                     {fields.length > 1 && (
                       <Button
                         type="button"

@@ -69,15 +69,17 @@ export function NoteEditor({
     })
   }
 
-  const wrap = (marker: string) => (v: string, s: number, e: number): Edit => {
-    const sel = v.slice(s, e) || "text"
-    const text = v.slice(0, s) + marker + sel + marker + v.slice(e)
-    return {
-      text,
-      selStart: s + marker.length,
-      selEnd: s + marker.length + sel.length,
+  const wrap =
+    (marker: string) =>
+    (v: string, s: number, e: number): Edit => {
+      const sel = v.slice(s, e) || "text"
+      const text = v.slice(0, s) + marker + sel + marker + v.slice(e)
+      return {
+        text,
+        selStart: s + marker.length,
+        selEnd: s + marker.length + sel.length,
+      }
     }
-  }
 
   const toggleList =
     (kind: "bullet" | "number" | "check") =>
@@ -86,7 +88,8 @@ export function NoteEditor({
       let lineEnd = v.indexOf("\n", e)
       if (lineEnd === -1) lineEnd = v.length
       const lines = v.slice(lineStart, lineEnd).split("\n")
-      const re = kind === "bullet" ? bulletRe : kind === "number" ? numRe : checkRe
+      const re =
+        kind === "bullet" ? bulletRe : kind === "number" ? numRe : checkRe
       const allHave = lines.every((l) => re.test(l))
 
       let out: string[]
@@ -156,7 +159,10 @@ function renderInline(text: string, keyBase: string) {
   return parts.map((p, i) => {
     if (p.length > 4 && p.startsWith("**") && p.endsWith("**")) {
       return (
-        <strong key={`${keyBase}-${i}`} className="font-semibold text-foreground">
+        <strong
+          key={`${keyBase}-${i}`}
+          className="font-semibold text-foreground"
+        >
           {p.slice(2, -2)}
         </strong>
       )
@@ -209,7 +215,11 @@ export function NoteView({
               >
                 {it.checked && <CheckIcon className="size-3" />}
               </span>
-              <span className={it.checked ? "text-muted-foreground line-through" : ""}>
+              <span
+                className={
+                  it.checked ? "text-muted-foreground line-through" : ""
+                }
+              >
                 {renderInline(it.text, `c${key}-${idx}`)}
               </span>
             </li>

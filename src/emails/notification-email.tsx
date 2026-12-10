@@ -35,11 +35,31 @@ const container = {
   maxWidth: "560px",
   borderRadius: "12px",
 }
-const brand = { color: "#0EA5E9", fontSize: "20px", fontWeight: "bold" as const, margin: "0 0 24px" }
+const brand = {
+  color: "#0EA5E9",
+  fontSize: "20px",
+  fontWeight: "bold" as const,
+  margin: "0 0 24px",
+}
 const logo = { height: "36px", width: "auto", margin: "0 0 24px" }
-const h1 = { fontSize: "18px", fontWeight: "bold" as const, color: "#111827", margin: "0 0 12px" }
-const text = { fontSize: "14px", lineHeight: "22px", color: "#374151", margin: "0 0 12px" }
-const detailRow = { fontSize: "14px", lineHeight: "20px", color: "#374151", margin: "0 0 6px" }
+const h1 = {
+  fontSize: "18px",
+  fontWeight: "bold" as const,
+  color: "#111827",
+  margin: "0 0 12px",
+}
+const text = {
+  fontSize: "14px",
+  lineHeight: "22px",
+  color: "#374151",
+  margin: "0 0 12px",
+}
+const detailRow = {
+  fontSize: "14px",
+  lineHeight: "20px",
+  color: "#374151",
+  margin: "0 0 6px",
+}
 const label = { color: "#6b7280" }
 const button = {
   backgroundColor: "#0EA5E9",
@@ -52,7 +72,12 @@ const button = {
   display: "inline-block",
   margin: "12px 0",
 }
-const footer = { fontSize: "12px", color: "#9ca3af", margin: "16px 0 0", lineHeight: "18px" }
+const footer = {
+  fontSize: "12px",
+  color: "#9ca3af",
+  margin: "16px 0 0",
+  lineHeight: "18px",
+}
 const footerBrand = {
   fontSize: "13px",
   color: "#374151",
@@ -145,8 +170,7 @@ export function NotificationEmail({
   qrDataUrl,
   qrCaption,
 }: NotificationEmailProps) {
-  const computedTotal =
-    total ?? (items?.reduce((s, i) => s + i.amount, 0) ?? 0)
+  const computedTotal = total ?? items?.reduce((s, i) => s + i.amount, 0) ?? 0
   return (
     <Html>
       <Head />

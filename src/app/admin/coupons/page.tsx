@@ -195,7 +195,8 @@ function conditionChips(c: Coupon): string[] {
   if (c.usageLimit != null) chips.push(`${c.usageLimit} total uses`)
   if (c.perUserLimit != null) chips.push(`${c.perUserLimit}/customer`)
   if (c.firstOrderOnly) chips.push("First order only")
-  if (c.startsAt) chips.push(`From ${new Date(c.startsAt).toLocaleDateString()}`)
+  if (c.startsAt)
+    chips.push(`From ${new Date(c.startsAt).toLocaleDateString()}`)
   if (c.expiresAt)
     chips.push(`Until ${new Date(c.expiresAt).toLocaleDateString()}`)
   return chips
@@ -532,7 +533,9 @@ export default function AdminCouponsPage() {
                       step="0.01"
                       value={form.discountValue}
                       onChange={(e) => set({ discountValue: e.target.value })}
-                      placeholder={form.discountType === "percent" ? "20" : "10"}
+                      placeholder={
+                        form.discountType === "percent" ? "20" : "10"
+                      }
                     />
                   </FieldContent>
                 </Field>
@@ -599,11 +602,7 @@ export default function AdminCouponsPage() {
               Cancel
             </Button>
             <Button onClick={submit} disabled={saving}>
-              {saving
-                ? "Saving…"
-                : form?.id
-                  ? "Save changes"
-                  : "Create coupon"}
+              {saving ? "Saving…" : form?.id ? "Save changes" : "Create coupon"}
             </Button>
           </DialogFooter>
         </DialogContent>

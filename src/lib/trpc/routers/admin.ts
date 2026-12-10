@@ -130,7 +130,9 @@ export const adminRouter = router({
         ) {
           return o
         }
-        const dates = await getCompaniesHouseDates(o.companyId).catch(() => null)
+        const dates = await getCompaniesHouseDates(o.companyId).catch(
+          () => null,
+        )
         if (!dates) return o
         return {
           ...o,
@@ -269,8 +271,7 @@ export const adminRouter = router({
         owner: inv.organization?.members?.[0]?.user ?? null,
       }))
       .sort((a, b) => {
-        const diff =
-          (priority[a.status] ?? 9) - (priority[b.status] ?? 9)
+        const diff = (priority[a.status] ?? 9) - (priority[b.status] ?? 9)
         if (diff !== 0) return diff
         return b.createdAt.getTime() - a.createdAt.getTime()
       })
@@ -633,7 +634,7 @@ export const adminRouter = router({
         where: { id: input.userId },
         data: {
           banned: input.suspended,
-          banReason: input.suspended ? input.reason ?? null : null,
+          banReason: input.suspended ? (input.reason ?? null) : null,
           banExpires: null,
         },
         select: { id: true, banned: true, banReason: true },

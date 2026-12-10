@@ -1,9 +1,9 @@
-import { betterAuth } from "better-auth";
-import { prismaAdapter } from "better-auth/adapters/prisma";
-import { prisma } from "./prisma";
-import { admin } from "better-auth/plugins/admin";
-import { createAccessControl } from "better-auth/plugins/access";
-import { organization } from "better-auth/plugins";
+import { betterAuth } from "better-auth"
+import { prismaAdapter } from "better-auth/adapters/prisma"
+import { prisma } from "./prisma"
+import { admin } from "better-auth/plugins/admin"
+import { createAccessControl } from "better-auth/plugins/access"
+import { organization } from "better-auth/plugins"
 
 const ac = createAccessControl({
   user: [
@@ -18,7 +18,7 @@ const ac = createAccessControl({
     "update",
   ],
   session: ["list", "revoke", "delete"],
-});
+})
 
 const roles = {
   user: ac.newRole({
@@ -43,7 +43,7 @@ const roles = {
     ],
     session: ["list", "revoke", "delete"],
   }),
-};
+}
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
@@ -57,28 +57,32 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
-          const count = await prisma.user.count();
+          const count = await prisma.user.count()
           if (count === 0) {
-            return { data: { ...user, role: "admin" } };
+            return { data: { ...user, role: "admin" } }
           }
           const invite = await prisma.freelancerInvite.findFirst({
             where: { email: user.email, acceptedAt: null },
             select: { id: true },
-          });
+          })
           if (invite) {
-            return { data: { ...user, role: "freelancer" } };
+            return { data: { ...user, role: "freelancer" } }
           }
         },
         after: async (user) => {
-          const { emailUserWelcome, emailAdminNewUser } = await import("./notify");
+          const { emailUserWelcome, emailAdminNewUser } = await import(
+            "./notify"
+          )
           if (user.role === "freelancer") {
-            await prisma.freelancerInvite.updateMany({
-              where: { email: user.email, acceptedAt: null },
-              data: { acceptedAt: new Date() },
-            }).catch(() => {});
+            await prisma.freelancerInvite
+              .updateMany({
+                where: { email: user.email, acceptedAt: null },
+                data: { acceptedAt: new Date() },
+              })
+              .catch(() => {})
           }
-          await emailUserWelcome(user.email, user.name).catch(() => {});
-          await emailAdminNewUser(user.name, user.email).catch(() => {});
+          await emailUserWelcome(user.email, user.name).catch(() => {})
+          await emailAdminNewUser(user.name, user.email).catch(() => {})
         },
       },
     },
@@ -92,4 +96,4 @@ export const auth = betterAuth({
     }),
     organization(),
   ],
-});
+})

@@ -105,7 +105,9 @@ export default function AdminServicesPage() {
                         WordPress
                       </span>
                     ) : (
-                      <span className="text-xs text-muted-foreground">General</span>
+                      <span className="text-xs text-muted-foreground">
+                        General
+                      </span>
                     )}
                   </TableCell>
                   <TableCell>
@@ -123,18 +125,30 @@ export default function AdminServicesPage() {
                     {svc.country === "uk"
                       ? "UK"
                       : svc.country === "us"
-                      ? "US"
-                      : "Any"}
+                        ? "US"
+                        : "Any"}
                   </TableCell>
                   <TableCell>${svc.price}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
-                      <Button variant="outline" size="icon" className="size-8" asChild>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="size-8"
+                        asChild
+                      >
                         <Link href={`/admin/services/${svc.id}/edit`}>
                           <PencilIcon className="size-4" />
                         </Link>
                       </Button>
-                      <Button variant="outline" size="icon" className="size-8 text-red-500" onClick={() => setDeleteTarget({ id: svc.id, title: svc.title })}>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="size-8 text-red-500"
+                        onClick={() =>
+                          setDeleteTarget({ id: svc.id, title: svc.title })
+                        }
+                      >
                         <Trash2Icon className="size-4" />
                       </Button>
                     </div>
@@ -155,7 +169,9 @@ export default function AdminServicesPage() {
             ? `Are you sure you want to delete "${deleteTarget.title}"? This action cannot be undone.`
             : ""
         }
-        onConfirm={() => deleteTarget && deleteSvc.mutate({ id: deleteTarget.id })}
+        onConfirm={() =>
+          deleteTarget && deleteSvc.mutate({ id: deleteTarget.id })
+        }
         loading={deleteSvc.isPending}
       />
     </div>

@@ -33,7 +33,9 @@ export function decryptSecret(payload: string): string {
   const enc = buf.subarray(28)
   const decipher = crypto.createDecipheriv("aes-256-gcm", deriveKey(), iv)
   decipher.setAuthTag(tag)
-  return Buffer.concat([decipher.update(enc), decipher.final()]).toString("utf8")
+  return Buffer.concat([decipher.update(enc), decipher.final()]).toString(
+    "utf8",
+  )
 }
 
 /** A safe-to-display preview like "sk-ant-••••••••1234" — never the real key. */

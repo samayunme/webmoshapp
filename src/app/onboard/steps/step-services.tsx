@@ -65,7 +65,10 @@ export function StepServices({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    onNext({ serviceIds: selectedIds, wordpressOrders: Object.values(wpOrders) })
+    onNext({
+      serviceIds: selectedIds,
+      wordpressOrders: Object.values(wpOrders),
+    })
   }
 
   if (!country) {
@@ -102,8 +105,8 @@ export function StepServices({
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-border px-5 py-8 text-center text-sm text-muted-foreground">
           No additional services available for{" "}
-          {country === "uk" ? "United Kingdom" : "United States"} yet. You can skip
-          this step.
+          {country === "uk" ? "United Kingdom" : "United States"} yet. You can
+          skip this step.
         </div>
       ) : (
         <div className="space-y-8">
@@ -114,8 +117,8 @@ export function StepServices({
                   Web development
                 </h3>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Configure your requirements now — each website is placed as its
-                  own separate order.
+                  Configure your requirements now — each website is placed as
+                  its own separate order.
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">

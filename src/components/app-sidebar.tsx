@@ -81,7 +81,9 @@ export function AppSidebar({
     trpc.companies.pendingDocCountForUser.useQuery(undefined, {
       enabled: !companyId,
     })
-  const pendingDocCount = companyId ? scopedPendingDocCount : userPendingDocCount
+  const pendingDocCount = companyId
+    ? scopedPendingDocCount
+    : userPendingDocCount
 
   const { data: scopedUnreadMailCount } = trpc.mails.unreadCount.useQuery(
     { organizationId: companyId ?? "" },
@@ -91,7 +93,9 @@ export function AppSidebar({
     undefined,
     { enabled: !companyId },
   )
-  const unreadMailCount = companyId ? scopedUnreadMailCount : userUnreadMailCount
+  const unreadMailCount = companyId
+    ? scopedUnreadMailCount
+    : userUnreadMailCount
 
   const { data: pendingTicketCount } = trpc.tickets.pendingCount.useQuery(
     companyId ? { organizationId: companyId } : undefined,

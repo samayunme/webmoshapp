@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { authClient } from "@/lib/auth-client"
 import { trpc } from "@/lib/trpc/client"
-import { TaskStatus } from "@/generated/prisma/enums"
+import type { TaskStatus } from "@/generated/prisma/enums"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,8 +23,7 @@ import {
 
 const statusStyles: Record<TaskStatus, string> = {
   todo: "bg-muted text-muted-foreground ring-border",
-  in_progress:
-    "bg-sky-500/10 text-sky-600 dark:text-sky-400 ring-sky-500/20",
+  in_progress: "bg-sky-500/10 text-sky-600 dark:text-sky-400 ring-sky-500/20",
   in_review:
     "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20",
   blocked: "bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20",
@@ -61,9 +60,7 @@ export default function FreelancerDashboardPage() {
   })
 
   const recentTasks = (tasks ?? []).slice(0, 5)
-  const recentThreads = (threads ?? [])
-    .filter((t) => t.lastMessage)
-    .slice(0, 5)
+  const recentThreads = (threads ?? []).filter((t) => t.lastMessage).slice(0, 5)
 
   const statCards: {
     label: string

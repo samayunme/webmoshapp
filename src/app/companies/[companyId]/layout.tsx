@@ -11,7 +11,8 @@ export default function CompanyScopedLayout({
 }) {
   const router = useRouter()
   const params = useParams()
-  const companyId = typeof params?.companyId === "string" ? params.companyId : undefined
+  const companyId =
+    typeof params?.companyId === "string" ? params.companyId : undefined
   const { data: companies, isLoading } = trpc.companies.myCompanies.useQuery()
 
   const notAMember =

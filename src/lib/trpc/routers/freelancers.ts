@@ -235,7 +235,10 @@ export const freelancersRouter = router({
         select: { id: true },
       })
       if (!user) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Freelancer not found." })
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Freelancer not found.",
+        })
       }
       await prisma.user.delete({ where: { id: user.id } })
       return { ok: true }

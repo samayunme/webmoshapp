@@ -4,7 +4,7 @@ import { use, useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
-import { TaskPriority, TaskStatus } from "@/generated/prisma/enums"
+import { TaskPriority, type TaskStatus } from "@/generated/prisma/enums"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -70,7 +70,13 @@ const statusLabels: Record<TaskStatus, string> = {
   done: "Approved",
 }
 
-function Pill({ className, children }: { className: string; children: React.ReactNode }) {
+function Pill({
+  className,
+  children,
+}: {
+  className: string
+  children: React.ReactNode
+}) {
   return (
     <span
       className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold capitalize ring-1 ring-inset ${className}`}
@@ -108,7 +114,9 @@ export default function FreelancerDetailPage({
   const { id } = use(params)
   const utils = trpc.useUtils()
 
-  const { data: freelancer, isLoading } = trpc.freelancers.getById.useQuery({ id })
+  const { data: freelancer, isLoading } = trpc.freelancers.getById.useQuery({
+    id,
+  })
   const { data: tasks, isLoading: tasksLoading } = trpc.tasks.listAll.useQuery({
     assignedToId: id,
   })
@@ -224,7 +232,10 @@ export default function FreelancerDetailPage({
       return
     }
     const payoutAmount = form.payout.trim() ? parseFloat(form.payout) : null
-    if (payoutAmount !== null && (Number.isNaN(payoutAmount) || payoutAmount < 0)) {
+    if (
+      payoutAmount !== null &&
+      (Number.isNaN(payoutAmount) || payoutAmount < 0)
+    ) {
       toast.error("Please enter a valid payment amount")
       return
     }
@@ -385,8 +396,7 @@ export default function FreelancerDetailPage({
                           {tx.label}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {kindLabel} ·{" "}
-                          {new Date(tx.date).toLocaleDateString()}
+                          {kindLabel} · {new Date(tx.date).toLocaleDateString()}
                           {tx.status === "pending" && (
                             <span className="ml-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
                               Pending
@@ -646,7 +656,9 @@ export default function FreelancerDetailPage({
         onOpenChange={(open) => !open && setDeleteTaskId(null)}
         title="Delete task"
         description="This action cannot be undone."
-        onConfirm={() => deleteTaskId && deleteTask.mutate({ id: deleteTaskId })}
+        onConfirm={() =>
+          deleteTaskId && deleteTask.mutate({ id: deleteTaskId })
+        }
         loading={deleteTask.isPending}
       />
 
@@ -780,9 +792,10 @@ function BalanceStat({
   valueClass?: string
   signed?: boolean
 }) {
-  const display = signed && value !== 0
-    ? `${value > 0 ? "+" : "−"}$${Math.abs(value).toFixed(2)}`
-    : `$${value.toFixed(2)}`
+  const display =
+    signed && value !== 0
+      ? `${value > 0 ? "+" : "−"}$${Math.abs(value).toFixed(2)}`
+      : `$${value.toFixed(2)}`
   return (
     <div className="bg-card p-4">
       <p className="text-xs uppercase tracking-wider text-muted-foreground">

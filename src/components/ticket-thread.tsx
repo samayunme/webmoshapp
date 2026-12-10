@@ -18,7 +18,13 @@ import {
 } from "@/components/ui/multi-select"
 import { ArrowLeftIcon, PaperclipIcon, XIcon } from "lucide-react"
 
-const statusBadge: Record<string, { label: string; variant: "outline" | "secondary" | "default" | "destructive" }> = {
+const statusBadge: Record<
+  string,
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
+> = {
   open: { label: "Open", variant: "default" },
   pending: { label: "Awaiting reply", variant: "secondary" },
   closed: { label: "Closed", variant: "outline" },
@@ -34,7 +40,9 @@ export function TicketThread({
   backHref: string
 }) {
   const utils = trpc.useUtils()
-  const { data: ticket, isLoading } = trpc.tickets.getById.useQuery({ id: ticketId })
+  const { data: ticket, isLoading } = trpc.tickets.getById.useQuery({
+    id: ticketId,
+  })
   const [body, setBody] = useState("")
   const [files, setFiles] = useState<File[]>([])
   const [uploading, setUploading] = useState(false)
@@ -134,11 +142,15 @@ export function TicketThread({
           </Link>
         </Button>
         <div className="flex-1">
-          <h1 className="text-xl font-semibold text-foreground">{ticket.subject}</h1>
+          <h1 className="text-xl font-semibold text-foreground">
+            {ticket.subject}
+          </h1>
           {admin && (
             <p className="text-xs text-muted-foreground">
               {ticket.user?.name ?? "—"} · {ticket.user?.email}
-              {ticket.organization?.name ? ` · ${ticket.organization.name}` : ""}
+              {ticket.organization?.name
+                ? ` · ${ticket.organization.name}`
+                : ""}
             </p>
           )}
         </div>
@@ -233,7 +245,9 @@ export function TicketThread({
                   <span className="max-w-[12rem] truncate">{f.name}</span>
                   <button
                     type="button"
-                    onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                    onClick={() =>
+                      setFiles((prev) => prev.filter((_, idx) => idx !== i))
+                    }
                     className="text-muted-foreground hover:text-foreground"
                   >
                     <XIcon className="size-3" />

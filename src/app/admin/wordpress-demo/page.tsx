@@ -17,11 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  Field,
-  FieldContent,
-  FieldLabel,
-} from "@/components/ui/field"
+import { Field, FieldContent, FieldLabel } from "@/components/ui/field"
 import {
   PlusIcon,
   PencilIcon,
@@ -383,8 +379,8 @@ export default function AdminThemesPage() {
               {createTheme.isPending || updateTheme.isPending
                 ? "Saving…"
                 : editing
-                ? "Save changes"
-                : "Create theme"}
+                  ? "Save changes"
+                  : "Create theme"}
             </Button>
           </DialogFooter>
         </DialogContent>

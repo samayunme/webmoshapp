@@ -64,10 +64,7 @@ export function InvoiceCoupon({
               <p className="text-xs text-muted-foreground">
                 You saved ${(discountAmount ?? 0).toFixed(2)}
                 {originalAmount != null && (
-                  <>
-                    {" "}
-                    off the original ${originalAmount.toFixed(2)}
-                  </>
+                  <> off the original ${originalAmount.toFixed(2)}</>
                 )}
               </p>
             </div>

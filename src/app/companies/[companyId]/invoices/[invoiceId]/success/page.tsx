@@ -5,7 +5,12 @@ import Link from "next/link"
 import { useParams } from "next/navigation"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
-import { Loader2Icon, CheckCircleIcon, XCircleIcon, ArrowLeftIcon } from "lucide-react"
+import {
+  Loader2Icon,
+  CheckCircleIcon,
+  XCircleIcon,
+  ArrowLeftIcon,
+} from "lucide-react"
 
 export default function InvoiceSuccessPage({
   params,
@@ -14,7 +19,8 @@ export default function InvoiceSuccessPage({
 }) {
   const { invoiceId } = use(params)
   const routeParams = useParams()
-  const companyId = typeof routeParams?.companyId === "string" ? routeParams.companyId : ""
+  const companyId =
+    typeof routeParams?.companyId === "string" ? routeParams.companyId : ""
   const utils = trpc.useUtils()
 
   const sessionId =
@@ -62,10 +68,14 @@ export default function InvoiceSuccessPage({
             </p>
             <div className="flex justify-center gap-3 pt-2">
               <Button asChild>
-                <Link href={`/companies/${companyId}/invoices/${invoiceId}`}>View Payment</Link>
+                <Link href={`/companies/${companyId}/invoices/${invoiceId}`}>
+                  View Payment
+                </Link>
               </Button>
               <Button variant="outline" asChild>
-                <Link href={`/companies/${companyId}/invoices`}>All Invoices</Link>
+                <Link href={`/companies/${companyId}/invoices`}>
+                  All Invoices
+                </Link>
               </Button>
             </div>
           </div>
@@ -76,7 +86,8 @@ export default function InvoiceSuccessPage({
             <XCircleIcon className="mx-auto size-10 text-red-500" />
             <h1 className="text-xl font-semibold">Verification Failed</h1>
             <p className="text-sm text-muted-foreground">
-              {verify.error?.message ?? "Could not verify payment. Please contact support."}
+              {verify.error?.message ??
+                "Could not verify payment. Please contact support."}
             </p>
             <div className="flex justify-center gap-3 pt-2">
               <Button variant="outline" asChild>

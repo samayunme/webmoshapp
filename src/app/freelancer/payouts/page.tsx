@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
-import { PayoutStatus } from "@/generated/prisma/enums"
+import type { PayoutStatus } from "@/generated/prisma/enums"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -45,7 +45,11 @@ import {
 
 const statusMeta: Record<
   PayoutStatus,
-  { label: string; className: string; icon: React.ComponentType<{ className?: string }> }
+  {
+    label: string
+    className: string
+    icon: React.ComponentType<{ className?: string }>
+  }
 > = {
   pending: {
     label: "Pending",

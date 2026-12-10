@@ -35,7 +35,11 @@ export const settingsRouter = router({
       ]
       for (const { key, value } of guarded) {
         if (!value) continue
-        await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } })
+        await prisma.setting.upsert({
+          where: { key },
+          create: { key, value },
+          update: { value },
+        })
       }
 
       // Always upserted (empty allowed) when provided

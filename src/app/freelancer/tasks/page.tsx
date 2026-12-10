@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { trpc } from "@/lib/trpc/client"
-import { TaskPriority, TaskStatus } from "@/generated/prisma/enums"
+import type { TaskPriority, TaskStatus } from "@/generated/prisma/enums"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Table,

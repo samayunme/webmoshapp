@@ -53,7 +53,10 @@ function Labeled({
 }
 
 type CredentialSection = { url?: string; username?: string; password?: string }
-type OrderCredentials = { cpanel?: CredentialSection; wpAdmin?: CredentialSection }
+type OrderCredentials = {
+  cpanel?: CredentialSection
+  wpAdmin?: CredentialSection
+}
 
 export type EditableOrder = {
   id: string
@@ -66,7 +69,12 @@ export type EditableOrder = {
   contactEmail: string | null
   contactPhone: string | null
   credentials: unknown
-  invoice?: { id: string; number: number; amount: number; status: string } | null
+  invoice?: {
+    id: string
+    number: number
+    amount: number
+    status: string
+  } | null
 }
 
 const STATUS_OPTIONS: { value: ServiceOrderStatus; label: string }[] = [

@@ -22,7 +22,13 @@ const tabs = [
   { label: "Closed", value: TicketStatus.closed },
 ] as const
 
-const statusBadge: Record<string, { label: string; variant: "outline" | "secondary" | "default" | "destructive" }> = {
+const statusBadge: Record<
+  string,
+  {
+    label: string
+    variant: "outline" | "secondary" | "default" | "destructive"
+  }
+> = {
   open: { label: "Open", variant: "default" },
   pending: { label: "Awaiting reply", variant: "secondary" },
   closed: { label: "Closed", variant: "outline" },
@@ -44,7 +50,9 @@ export default function AdminTicketsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">Support Tickets</h1>
+        <h1 className="text-2xl font-semibold text-foreground">
+          Support Tickets
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Respond to and manage customer support tickets.
         </p>

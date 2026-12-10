@@ -21,9 +21,9 @@ export const packagesRouter = router({
       prisma.package.findUnique({ where: { id: input.id } }),
     ),
 
-  create: adminProcedure.input(packageSchema).mutation(({ input }) =>
-    prisma.package.create({ data: input }),
-  ),
+  create: adminProcedure
+    .input(packageSchema)
+    .mutation(({ input }) => prisma.package.create({ data: input })),
 
   update: adminProcedure
     .input(z.object({ id: z.string() }).merge(packageSchema.partial()))

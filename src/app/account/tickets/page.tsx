@@ -144,7 +144,9 @@ export default function AccountTicketsPage() {
                     <MultiSelectValue placeholder="General question" />
                   </MultiSelectTrigger>
                   <MultiSelectContent>
-                    <MultiSelectItem value={GENERAL}>General (no company)</MultiSelectItem>
+                    <MultiSelectItem value={GENERAL}>
+                      General (no company)
+                    </MultiSelectItem>
                     {(companies ?? []).map((o) => (
                       <MultiSelectItem key={o.id} value={o.id}>
                         {o.name}
@@ -208,7 +210,11 @@ export default function AccountTicketsPage() {
                         <span className="max-w-[12rem] truncate">{f.name}</span>
                         <button
                           type="button"
-                          onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                          onClick={() =>
+                            setFiles((prev) =>
+                              prev.filter((_, idx) => idx !== i),
+                            )
+                          }
                           className="text-muted-foreground hover:text-foreground"
                         >
                           <XIcon className="size-3" />

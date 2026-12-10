@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
-import { TaskPriority, TaskStatus } from "@/generated/prisma/enums"
+import { TaskPriority, type TaskStatus } from "@/generated/prisma/enums"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -49,7 +49,10 @@ const STATUS: Record<TaskStatus, { label: string; cls: string }> = {
     label: "Pending approval",
     cls: "bg-amber-500/15 text-amber-500 ring-amber-500/25",
   },
-  blocked: { label: "Blocked", cls: "bg-red-500/15 text-red-500 ring-red-500/25" },
+  blocked: {
+    label: "Blocked",
+    cls: "bg-red-500/15 text-red-500 ring-red-500/25",
+  },
   done: {
     label: "Approved",
     cls: "bg-emerald-500/15 text-emerald-500 ring-emerald-500/25",
@@ -247,7 +250,10 @@ export default function AdminTaskDetailPage({
                     )}
                   </h2>
                 </div>
-                <NoteView text={task.deliveryNote} className="text-muted-foreground" />
+                <NoteView
+                  text={task.deliveryNote}
+                  className="text-muted-foreground"
+                />
               </CardContent>
             </Card>
           )}
@@ -257,7 +263,9 @@ export default function AdminTaskDetailPage({
               <CardContent className="space-y-1.5 p-6">
                 <div className="flex items-center gap-2 text-orange-500">
                   <RotateCcwIcon className="size-4" />
-                  <h2 className="text-sm font-semibold">Revision / rejection note</h2>
+                  <h2 className="text-sm font-semibold">
+                    Revision / rejection note
+                  </h2>
                 </div>
                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">
                   {task.revisionNote}

@@ -1,10 +1,6 @@
 import { z } from "zod"
 import { TRPCError } from "@trpc/server"
-import {
-  adminProcedure,
-  freelancerProcedure,
-  router,
-} from "../server"
+import { adminProcedure, freelancerProcedure, router } from "../server"
 import { prisma } from "@/lib/prisma"
 import { createAdminNotification } from "@/lib/notifications"
 import { saveBankAccountForUser } from "./bank-accounts"
@@ -261,7 +257,12 @@ export const payoutsRouter = router({
             status: TaskStatus.done,
             payoutAmount: { not: null },
           },
-          select: { id: true, title: true, payoutAmount: true, updatedAt: true },
+          select: {
+            id: true,
+            title: true,
+            payoutAmount: true,
+            updatedAt: true,
+          },
         }),
         prisma.freelancerAdjustment.findMany({
           where: { freelancerId },
@@ -298,7 +299,9 @@ export const payoutsRouter = router({
           kind: "adjustment" as const,
           label:
             a.note ||
-            (a.amount >= 0 ? "Balance added by admin" : "Balance removed by admin"),
+            (a.amount >= 0
+              ? "Balance added by admin"
+              : "Balance removed by admin"),
           amount: a.amount,
           status: null as string | null,
           date: a.createdAt,

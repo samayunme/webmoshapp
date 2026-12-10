@@ -46,7 +46,8 @@ function downloadFile(url: string, name: string) {
 
 export default function MailPage() {
   const params = useParams()
-  const companyId = typeof params?.companyId === "string" ? params.companyId : ""
+  const companyId =
+    typeof params?.companyId === "string" ? params.companyId : ""
   const utils = trpc.useUtils()
   const { data: mails, isLoading } = trpc.mails.list.useQuery(
     { organizationId: companyId },
@@ -110,11 +111,17 @@ export default function MailPage() {
                 >
                   <TableCell className={m.read ? "" : "font-semibold"}>
                     <span className="flex items-center gap-2">
-                      {!m.read && <span className="size-2 shrink-0 rounded-full bg-sky-500" />}
+                      {!m.read && (
+                        <span className="size-2 shrink-0 rounded-full bg-sky-500" />
+                      )}
                       {m.subject}
                     </span>
                   </TableCell>
-                  <TableCell className={m.read ? "text-muted-foreground" : "font-medium"}>{m.from}</TableCell>
+                  <TableCell
+                    className={m.read ? "text-muted-foreground" : "font-medium"}
+                  >
+                    {m.from}
+                  </TableCell>
                   <TableCell className="text-muted-foreground">
                     {m.attachments.length || "—"}
                   </TableCell>
@@ -128,14 +135,18 @@ export default function MailPage() {
         </div>
       )}
 
-      <Sheet open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+      <Sheet
+        open={!!selected}
+        onOpenChange={(open) => !open && setSelected(null)}
+      >
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           {selected && (
             <>
               <SheetHeader>
                 <SheetTitle>{selected.subject}</SheetTitle>
                 <SheetDescription>
-                  From: {selected.from} · {new Date(selected.createdAt).toLocaleDateString()}
+                  From: {selected.from} ·{" "}
+                  {new Date(selected.createdAt).toLocaleDateString()}
                 </SheetDescription>
               </SheetHeader>
               <div className="space-y-6 px-4 pb-6">
@@ -153,7 +164,9 @@ export default function MailPage() {
                           key={url}
                           variant="outline"
                           className="w-full justify-start"
-                          onClick={() => downloadFile(url, `attachment-${i + 1}`)}
+                          onClick={() =>
+                            downloadFile(url, `attachment-${i + 1}`)
+                          }
                         >
                           <DownloadIcon className="size-4" />
                           Attachment {i + 1}

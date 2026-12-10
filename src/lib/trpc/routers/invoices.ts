@@ -1,6 +1,11 @@
 import { z } from "zod"
 import { TRPCError } from "@trpc/server"
-import { adminProcedure, assertOrgMember, protectedProcedure, router } from "../server"
+import {
+  adminProcedure,
+  assertOrgMember,
+  protectedProcedure,
+  router,
+} from "../server"
 import { prisma } from "@/lib/prisma"
 import {
   PaymentStatus,
@@ -22,7 +27,9 @@ import {
   round2,
 } from "@/lib/invoice-pay"
 
-export type EnrichedInvoice = Awaited<ReturnType<typeof prisma.invoice.findMany>>[number] & {
+export type EnrichedInvoice = Awaited<
+  ReturnType<typeof prisma.invoice.findMany>
+>[number] & {
   item: { type: "service" | "package"; title: string } | null
 }
 
@@ -56,7 +63,9 @@ async function attachItemInfo(
   })
   const orgMap = new Map(orgs.map((o) => [o.id, o]))
 
-  const pkgIds = [...new Set(orgs.map((o) => o.packageId).filter(Boolean))] as string[]
+  const pkgIds = [
+    ...new Set(orgs.map((o) => o.packageId).filter(Boolean)),
+  ] as string[]
   let pkgMap: Map<string, { id: string; title: string }> = new Map()
   if (pkgIds.length > 0) {
     const pkgs = await prisma.package.findMany({
@@ -69,11 +78,13 @@ async function attachItemInfo(
   return invoices.map((inv) => {
     const order = orderMap.get(inv.id)
     const svc = order ? svcMap.get(order.serviceId) : undefined
-    if (svc) return { ...inv, item: { type: "service" as const, title: svc.title } }
+    if (svc)
+      return { ...inv, item: { type: "service" as const, title: svc.title } }
 
     const org = orgMap.get(inv.organizationId)
     const pkg = org?.packageId ? pkgMap.get(org.packageId) : undefined
-    if (pkg) return { ...inv, item: { type: "package" as const, title: pkg.title } }
+    if (pkg)
+      return { ...inv, item: { type: "package" as const, title: pkg.title } }
 
     return { ...inv, item: null }
   })
@@ -111,7 +122,10 @@ export const invoicesRouter = router({
     ])
     const orgMap = new Map(orgs.map((o) => [o.id, o]))
     const enriched = await attachItemInfo(invoices)
-    return enriched.map((inv) => ({ ...inv, organization: orgMap.get(inv.organizationId) ?? null }))
+    return enriched.map((inv) => ({
+      ...inv,
+      organization: orgMap.get(inv.organizationId) ?? null,
+    }))
   }),
 
   getById: protectedProcedure
@@ -125,7 +139,10 @@ export const invoicesRouter = router({
       const isAdmin = ctx.user.role === "admin"
       if (!isAdmin) {
         const member = await prisma.member.findFirst({
-          where: { userId: ctx.user.id, organizationId: invoice.organizationId },
+          where: {
+            userId: ctx.user.id,
+            organizationId: invoice.organizationId,
+          },
           select: { id: true },
         })
         if (!member) return null
@@ -288,7 +305,10 @@ export const invoicesRouter = router({
         where: { id: { in: ids }, deletedAt: null },
       })
       if (!invoices.length) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "No invoices found." })
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "No invoices found.",
+        })
       }
       for (const inv of invoices) {
         await assertOrgMember(ctx.user.id, inv.organizationId)
@@ -407,7 +427,9 @@ export const invoicesRouter = router({
       const settings = await prisma.setting.findMany({
         where: { key: { in: ["stripe_secret_key"] } },
       })
-      const secretKey = settings.find((s) => s.key === "stripe_secret_key")?.value
+      const secretKey = settings.find(
+        (s) => s.key === "stripe_secret_key",
+      )?.value
       if (!secretKey) throw new Error("Stripe not configured")
 
       // Determine product name from linked service order or package
@@ -467,9 +489,12 @@ export const invoicesRouter = router({
       if (!secretKey) throw new Error("Stripe not configured")
 
       const stripe = new Stripe(secretKey.value)
-      const checkout = await stripe.checkout.sessions.retrieve(input.sessionId, {
-        expand: ["payment_intent"],
-      })
+      const checkout = await stripe.checkout.sessions.retrieve(
+        input.sessionId,
+        {
+          expand: ["payment_intent"],
+        },
+      )
 
       if (checkout.payment_status !== "paid") {
         throw new Error("Payment not completed")
@@ -503,7 +528,11 @@ export const invoicesRouter = router({
       const paidAmount = checkout.amount_total
         ? checkout.amount_total / 100
         : (await getPayState(invoice)).payableNow
-      const next = nextInvoiceState(invoice.amount, invoice.amountPaid, paidAmount)
+      const next = nextInvoiceState(
+        invoice.amount,
+        invoice.amountPaid,
+        paidAmount,
+      )
 
       const updated = await prisma.$transaction(async (db) => {
         await db.walletTransaction.create({
@@ -534,8 +563,15 @@ export const invoicesRouter = router({
         select: { name: true },
       })
       if (next.fullyPaid) {
-        await emailAdminInvoicePaid(org?.name ?? "a company", updated.amount).catch(() => {})
-        await emailUserPayment(updated.organizationId, true, updated.amount).catch(() => {})
+        await emailAdminInvoicePaid(
+          org?.name ?? "a company",
+          updated.amount,
+        ).catch(() => {})
+        await emailUserPayment(
+          updated.organizationId,
+          true,
+          updated.amount,
+        ).catch(() => {})
       }
 
       return updated
@@ -551,7 +587,11 @@ export const invoicesRouter = router({
           rejectReason: null,
         },
       })
-      await emailUserPayment(updated.organizationId, true, updated.amount).catch(() => {})
+      await emailUserPayment(
+        updated.organizationId,
+        true,
+        updated.amount,
+      ).catch(() => {})
       return updated
     }),
 
@@ -572,9 +612,12 @@ export const invoicesRouter = router({
           transactionId: null,
         },
       })
-      await emailUserPayment(updated.organizationId, false, updated.amount, input.reason).catch(
-        () => {},
-      )
+      await emailUserPayment(
+        updated.organizationId,
+        false,
+        updated.amount,
+        input.reason,
+      ).catch(() => {})
       return updated
     }),
 
@@ -603,7 +646,7 @@ export const invoicesRouter = router({
       const items = input.items ?? []
       const total = items.length
         ? items.reduce((s, i) => s + i.amount, 0)
-        : input.amount ?? 0
+        : (input.amount ?? 0)
       if (total <= 0) {
         throw new Error("Invoice must have a positive total.")
       }

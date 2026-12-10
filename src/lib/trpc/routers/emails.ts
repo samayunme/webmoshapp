@@ -45,7 +45,10 @@ export const emailsRouter = router({
   /** Create or update the custom template for an event. */
   save: adminProcedure.input(templateInput).mutation(async ({ input }) => {
     if (!getEmailEventDef(input.event)) {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown email event." })
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Unknown email event.",
+      })
     }
     const data = {
       subject: input.subject.trim(),
@@ -72,7 +75,10 @@ export const emailsRouter = router({
     .mutation(async ({ input }) => {
       const def = getEmailEventDef(input.event)
       if (!def) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown email event." })
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Unknown email event.",
+        })
       }
       const existing = await prisma.emailTemplate.findUnique({
         where: { event: input.event },
@@ -138,11 +144,20 @@ export const emailsRouter = router({
     .mutation(async ({ input, ctx }) => {
       const def = getEmailEventDef(input.event)
       if (!def) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown email event." })
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Unknown email event.",
+        })
       }
-      const vars = Object.fromEntries(def.variables.map((v) => [v.name, v.sample]))
-      let t: { subject: string; heading: string; intro: string; ctaLabel?: string } =
-        input.draft ?? def.defaults
+      const vars = Object.fromEntries(
+        def.variables.map((v) => [v.name, v.sample]),
+      )
+      let t: {
+        subject: string
+        heading: string
+        intro: string
+        ctaLabel?: string
+      } = input.draft ?? def.defaults
       if (!input.draft) {
         const custom = await prisma.emailTemplate.findUnique({
           where: { event: input.event },
@@ -156,19 +171,26 @@ export const emailsRouter = router({
           }
         }
       }
-      await sendMail(ctx.user.email, `[Test] ${renderTemplate(t.subject, vars)}`, {
-        heading: renderTemplate(t.heading, vars),
-        greeting: `Hi ${ctx.user.name ?? "Admin"},`,
-        intro: renderTemplate(t.intro, vars),
-        details: def.variables.map((v) => ({
-          label: `{{${v.name}}}`,
-          value: v.sample,
-        })),
-        cta: {
-          label: renderTemplate(t.ctaLabel ?? def.defaults.ctaLabel ?? "Open", vars),
-          url: appUrl("/admin/emails"),
+      await sendMail(
+        ctx.user.email,
+        `[Test] ${renderTemplate(t.subject, vars)}`,
+        {
+          heading: renderTemplate(t.heading, vars),
+          greeting: `Hi ${ctx.user.name ?? "Admin"},`,
+          intro: renderTemplate(t.intro, vars),
+          details: def.variables.map((v) => ({
+            label: `{{${v.name}}}`,
+            value: v.sample,
+          })),
+          cta: {
+            label: renderTemplate(
+              t.ctaLabel ?? def.defaults.ctaLabel ?? "Open",
+              vars,
+            ),
+            url: appUrl("/admin/emails"),
+          },
         },
-      })
+      )
       return { ok: true }
     }),
 })

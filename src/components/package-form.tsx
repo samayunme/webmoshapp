@@ -152,10 +152,7 @@ export function PackageForm({
                 name={`features.${index}.value`}
                 render={({ field, fieldState }) => (
                   <div className="flex items-center gap-2">
-                    <Input
-                      placeholder={`Feature ${index + 1}`}
-                      {...field}
-                    />
+                    <Input placeholder={`Feature ${index + 1}`} {...field} />
                     {fields.length > 1 && (
                       <Button
                         type="button"

@@ -12,7 +12,11 @@ import {
   emailFreelancerTaskAssigned,
   emailAdminTaskSubmitted,
 } from "@/lib/notify"
-import { PayoutStatus, TaskPriority, TaskStatus } from "@/generated/prisma/enums"
+import {
+  PayoutStatus,
+  TaskPriority,
+  TaskStatus,
+} from "@/generated/prisma/enums"
 
 const priorityEnum = z.nativeEnum(TaskPriority)
 const statusEnum = z.nativeEnum(TaskStatus)
@@ -188,7 +192,11 @@ export const tasksRouter = router({
           ...(input?.assignedToId ? { assignedToId: input.assignedToId } : {}),
           ...(input?.status ? { status: input.status } : {}),
         },
-        orderBy: [{ status: "asc" }, { deadline: "asc" }, { createdAt: "desc" }],
+        orderBy: [
+          { status: "asc" },
+          { deadline: "asc" },
+          { createdAt: "desc" },
+        ],
         select: taskSelect,
       }),
     ),
@@ -346,55 +354,53 @@ export const tasksRouter = router({
       return task
     }),
 
-  update: adminProcedure
-    .input(taskUpdateSchema)
-    .mutation(async ({ input }) => {
-      const { id, ...rest } = input
-      let previousAssignee: string | null = null
-      if (rest.assignedToId) {
-        const assignee = await prisma.user.findFirst({
-          where: { id: rest.assignedToId, role: "freelancer" },
-          select: { id: true },
-        })
-        if (!assignee) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Assignee must be a freelancer.",
-          })
-        }
-        const existing = await prisma.task.findUnique({
-          where: { id },
-          select: { assignedToId: true },
-        })
-        previousAssignee = existing?.assignedToId ?? null
-      }
-
-      const task = await prisma.task.update({
-        where: { id },
-        data: rest,
-        select: taskSelect,
+  update: adminProcedure.input(taskUpdateSchema).mutation(async ({ input }) => {
+    const { id, ...rest } = input
+    let previousAssignee: string | null = null
+    if (rest.assignedToId) {
+      const assignee = await prisma.user.findFirst({
+        where: { id: rest.assignedToId, role: "freelancer" },
+        select: { id: true },
       })
-
-      // Notify the freelancer only when the task is (re)assigned to them.
-      if (
-        rest.assignedToId &&
-        rest.assignedToId !== previousAssignee &&
-        task.assignedTo?.email
-      ) {
-        await emailFreelancerTaskAssigned(
-          task.assignedTo.email,
-          task.assignedTo.name,
-          {
-            taskId: task.id,
-            taskTitle: task.title,
-            priority: task.priority,
-            deadline: task.deadline,
-          },
-        ).catch(() => {})
+      if (!assignee) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Assignee must be a freelancer.",
+        })
       }
+      const existing = await prisma.task.findUnique({
+        where: { id },
+        select: { assignedToId: true },
+      })
+      previousAssignee = existing?.assignedToId ?? null
+    }
 
-      return task
-    }),
+    const task = await prisma.task.update({
+      where: { id },
+      data: rest,
+      select: taskSelect,
+    })
+
+    // Notify the freelancer only when the task is (re)assigned to them.
+    if (
+      rest.assignedToId &&
+      rest.assignedToId !== previousAssignee &&
+      task.assignedTo?.email
+    ) {
+      await emailFreelancerTaskAssigned(
+        task.assignedTo.email,
+        task.assignedTo.name,
+        {
+          taskId: task.id,
+          taskTitle: task.title,
+          priority: task.priority,
+          deadline: task.deadline,
+        },
+      ).catch(() => {})
+    }
+
+    return task
+  }),
 
   /**
    * Admin: change any task's status directly.

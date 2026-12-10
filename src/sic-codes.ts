@@ -1718,7 +1718,7 @@ export const ukSicCodes = [
     description: "Activities of extraterritorial organizations and bodies",
   },
   { code: "99999", description: "Dormant Company" },
-];
+]
 
 export const usSicCodes = [
   { code: "100", description: "AGRICULTURAL PRODUCTION-CROPS" },
@@ -1894,4 +1894,4 @@ export const usSicCodes = [
   { code: "8888", description: "FOREIGN GOVERNMENTS" },
   { code: "9721", description: "INTERNATIONAL AFFAIRS" },
   { code: "9995", description: "NON-OPERATING ESTABLISHMENTS" },
-];
+]

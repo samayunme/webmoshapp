@@ -1,6 +1,9 @@
 import { Resend } from "resend"
 import { env } from "./env"
-import { NotificationEmail, type NotificationEmailProps } from "@/emails/notification-email"
+import {
+  NotificationEmail,
+  type NotificationEmailProps,
+} from "@/emails/notification-email"
 
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null
 const APP_URL = env.APP_URL.replace(/\/$/, "")
@@ -34,6 +37,9 @@ export async function sendMail(
   }
 }
 
-export function notifyAdmin(subject: string, props: NotificationEmailProps): Promise<void> {
+export function notifyAdmin(
+  subject: string,
+  props: NotificationEmailProps,
+): Promise<void> {
   return sendMail(ADMIN_EMAIL, subject, props)
 }

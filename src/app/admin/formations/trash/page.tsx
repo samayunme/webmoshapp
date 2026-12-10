@@ -19,7 +19,10 @@ import { Trash2Icon, ArrowLeftIcon, RotateCcwIcon } from "lucide-react"
 export default function FormationsTrashPage() {
   const utils = trpc.useUtils()
   const { data: companies, isLoading } = trpc.companies.listDeleted.useQuery()
-  const [purgeTarget, setPurgeTarget] = useState<{ id: string; name: string } | null>(null)
+  const [purgeTarget, setPurgeTarget] = useState<{
+    id: string
+    name: string
+  } | null>(null)
 
   const restore = trpc.companies.restoreFormation.useMutation({
     onSuccess: () => {
@@ -57,7 +60,8 @@ export default function FormationsTrashPage() {
         <div>
           <h1 className="text-2xl font-semibold text-foreground">Trash</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Deleted formations. Restore, or permanently remove (deletes all linked data).
+            Deleted formations. Restore, or permanently remove (deletes all
+            linked data).
           </p>
         </div>
       </div>
@@ -92,7 +96,9 @@ export default function FormationsTrashPage() {
                       {org._count.invoices} inv · {org._count.documents} docs
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {org.deletedAt ? new Date(org.deletedAt).toLocaleDateString() : "—"}
+                      {org.deletedAt
+                        ? new Date(org.deletedAt).toLocaleDateString()
+                        : "—"}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-2">
@@ -109,7 +115,9 @@ export default function FormationsTrashPage() {
                           variant="outline"
                           size="icon"
                           className="size-8 text-red-500"
-                          onClick={() => setPurgeTarget({ id: org.id, name: org.name })}
+                          onClick={() =>
+                            setPurgeTarget({ id: org.id, name: org.name })
+                          }
                         >
                           <Trash2Icon className="size-4" />
                         </Button>

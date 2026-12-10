@@ -1,17 +1,17 @@
-"use client";
+"use client"
 
-import { useRef, useState } from "react";
-import { useParams } from "next/navigation";
-import { trpc } from "@/lib/trpc/client";
+import { useRef, useState } from "react"
+import { useParams } from "next/navigation"
+import { trpc } from "@/lib/trpc/client"
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+} from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   FileTextIcon,
   ExternalLinkIcon,
@@ -20,7 +20,7 @@ import {
   ClockIcon,
   AlertCircleIcon,
   UploadIcon,
-} from "lucide-react";
+} from "lucide-react"
 
 const statusConfig = {
   requested: {
@@ -43,68 +43,69 @@ const statusConfig = {
     icon: XCircleIcon,
     variant: "destructive" as const,
   },
-};
+}
 
 function StatusBadge({ status }: { status: string }) {
   const config =
-    statusConfig[status as keyof typeof statusConfig] ?? statusConfig.submitted;
-  const Icon = config.icon;
+    statusConfig[status as keyof typeof statusConfig] ?? statusConfig.submitted
+  const Icon = config.icon
 
   return (
     <Badge variant={config.variant}>
       <Icon />
       {config.label}
     </Badge>
-  );
+  )
 }
 
 export default function DocumentsPage() {
-  const params = useParams();
-  const companyId = typeof params?.companyId === "string" ? params.companyId : "";
-  const utils = trpc.useUtils();
+  const params = useParams()
+  const companyId =
+    typeof params?.companyId === "string" ? params.companyId : ""
+  const utils = trpc.useUtils()
 
-  const [uploading, setUploading] = useState<Record<string, boolean>>({});
+  const [uploading, setUploading] = useState<Record<string, boolean>>({})
 
   const { data: org, isLoading } = trpc.companies.getOverview.useQuery(
     { orgId: companyId },
     { enabled: !!companyId },
-  );
+  )
 
   const uploadDoc = trpc.companies.submitDocument.useMutation({
     onSuccess: () => utils.companies.getOverview.invalidate(),
-  });
+  })
 
   const handleUpload = async (docId: string, file: File) => {
-    setUploading((prev) => ({ ...prev, [docId]: true }));
+    setUploading((prev) => ({ ...prev, [docId]: true }))
     try {
-      const fd = new FormData();
-      fd.append("document", file);
+      const fd = new FormData()
+      fd.append("document", file)
 
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      if (!res.ok) throw new Error("Upload failed");
+      const res = await fetch("/api/upload", { method: "POST", body: fd })
+      if (!res.ok) throw new Error("Upload failed")
 
-      const data: { files: { name: string; url: string }[] } = await res.json();
-      const uploaded = data.files?.[0];
-      if (!uploaded?.url) throw new Error("No URL returned");
+      const data: { files: { name: string; url: string }[] } = await res.json()
+      const uploaded = data.files?.[0]
+      if (!uploaded?.url) throw new Error("No URL returned")
 
       await uploadDoc.mutateAsync({
         organizationId: companyId,
         documentId: docId,
         fileUrl: uploaded.url,
-      });
+      })
     } catch {
       // error handled by UI state
     } finally {
-      setUploading((prev) => ({ ...prev, [docId]: false }));
+      setUploading((prev) => ({ ...prev, [docId]: false }))
     }
-  };
+  }
 
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
         <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
       </div>
-    );
+    )
   }
 
   if (!org) {
@@ -112,10 +113,10 @@ export default function DocumentsPage() {
       <div className="flex flex-1 items-center justify-center">
         <p className="text-sm text-muted-foreground">Organization not found.</p>
       </div>
-    );
+    )
   }
 
-  const documents = org.documents ?? [];
+  const documents = org.documents ?? []
 
   return (
     <div className="space-y-8">
@@ -148,7 +149,7 @@ export default function DocumentsPage() {
         </div>
       )}
     </div>
-  );
+  )
 }
 
 function DocumentCard({
@@ -157,27 +158,27 @@ function DocumentCard({
   onUploadFile,
 }: {
   doc: {
-    id: string;
-    name: string;
-    value: string | null;
-    status: string;
-    rejectReason: string | null;
-    requestReason: string | null;
-    createdAt: Date;
-  };
-  uploading: boolean;
-  onUploadFile: (file: File) => void;
+    id: string
+    name: string
+    value: string | null
+    status: string
+    rejectReason: string | null
+    requestReason: string | null
+    createdAt: Date
+  }
+  uploading: boolean
+  onUploadFile: (file: File) => void
 }) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const needsAction = doc.status === "requested" || doc.status === "rejected";
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const needsAction = doc.status === "requested" || doc.status === "rejected"
 
   const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const file = e.target.files?.[0]
     if (file) {
-      onUploadFile(file);
-      e.target.value = "";
+      onUploadFile(file)
+      e.target.value = ""
     }
-  };
+  }
 
   const uploadButton = (
     <>
@@ -206,7 +207,7 @@ function DocumentCard({
         )}
       </Button>
     </>
-  );
+  )
 
   return (
     <Card>
@@ -263,5 +264,5 @@ function DocumentCard({
         )}
       </CardFooter>
     </Card>
-  );
+  )
 }

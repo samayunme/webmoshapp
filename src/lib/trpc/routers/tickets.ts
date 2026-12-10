@@ -1,5 +1,10 @@
 import { z } from "zod"
-import { adminProcedure, assertOrgMember, protectedProcedure, router } from "../server"
+import {
+  adminProcedure,
+  assertOrgMember,
+  protectedProcedure,
+  router,
+} from "../server"
 import { prisma } from "@/lib/prisma"
 import { TicketStatus } from "@/generated/prisma/enums"
 import {
@@ -140,7 +145,11 @@ export const ticketsRouter = router({
           ticket.organizationId,
         ).catch(() => {})
       } else {
-        await emailAdminTicketReply(ticket.user.name, ticket.id, ticket.subject).catch(() => {})
+        await emailAdminTicketReply(
+          ticket.user.name,
+          ticket.id,
+          ticket.subject,
+        ).catch(() => {})
       }
 
       return updated
@@ -173,7 +182,11 @@ export const ticketsRouter = router({
           ticket.organizationId,
         ).catch(() => {})
       } else {
-        await emailAdminTicketClosed(ticket.user.name, ticket.id, ticket.subject).catch(() => {})
+        await emailAdminTicketClosed(
+          ticket.user.name,
+          ticket.id,
+          ticket.subject,
+        ).catch(() => {})
       }
 
       return updated

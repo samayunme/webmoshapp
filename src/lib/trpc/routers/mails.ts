@@ -1,5 +1,10 @@
 import { z } from "zod"
-import { adminProcedure, assertOrgMember, protectedProcedure, router } from "../server"
+import {
+  adminProcedure,
+  assertOrgMember,
+  protectedProcedure,
+  router,
+} from "../server"
 import { prisma } from "@/lib/prisma"
 import { emailUserNewMail } from "@/lib/notify"
 
@@ -24,7 +29,9 @@ export const mailsRouter = router({
           attachments: input.attachments,
         },
       })
-      await emailUserNewMail(input.organizationId, input.subject).catch(() => {})
+      await emailUserNewMail(input.organizationId, input.subject).catch(
+        () => {},
+      )
       return mail
     }),
 
@@ -86,7 +93,10 @@ export const mailsRouter = router({
       }),
     ])
     const orgMap = new Map(orgs.map((o) => [o.id, o]))
-    return mails.map((m) => ({ ...m, organization: orgMap.get(m.organizationId) ?? null }))
+    return mails.map((m) => ({
+      ...m,
+      organization: orgMap.get(m.organizationId) ?? null,
+    }))
   }),
 
   unreadCountForUser: protectedProcedure.query(async ({ ctx }) => {

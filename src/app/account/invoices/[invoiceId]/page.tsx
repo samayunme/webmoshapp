@@ -18,7 +18,9 @@ export default function AccountInvoiceDetailPage({
   const { invoiceId } = use(params)
   const utils = trpc.useUtils()
 
-  const { data: invoice, isLoading } = trpc.invoices.getById.useQuery({ id: invoiceId })
+  const { data: invoice, isLoading } = trpc.invoices.getById.useQuery({
+    id: invoiceId,
+  })
   const { data: settings } = trpc.settings.getAll.useQuery()
 
   if (isLoading) {
@@ -38,7 +40,9 @@ export default function AccountInvoiceDetailPage({
   }
 
   const canPay = invoice.status !== "paid"
-  const rate = settings?.usd_to_bdt_rate ? parseFloat(settings.usd_to_bdt_rate) : null
+  const rate = settings?.usd_to_bdt_rate
+    ? parseFloat(settings.usd_to_bdt_rate)
+    : null
 
   const onChanged = () => {
     utils.invoices.getById.invalidate({ id: invoiceId })
@@ -57,10 +61,16 @@ export default function AccountInvoiceDetailPage({
           <h1 className="text-xl font-semibold text-foreground">
             Invoice {formatInvoiceNumber(invoice.number)}
           </h1>
-          <p className="text-xs text-muted-foreground font-mono">{invoice.id}</p>
+          <p className="text-xs text-muted-foreground font-mono">
+            {invoice.id}
+          </p>
         </div>
         <Button variant="outline" asChild>
-          <a href={`/companies/${invoice.organizationId}/invoices/${invoiceId}/pdf`} target="_blank" rel="noopener noreferrer">
+          <a
+            href={`/companies/${invoice.organizationId}/invoices/${invoiceId}/pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <DownloadIcon className="size-4" />
             Download
           </a>

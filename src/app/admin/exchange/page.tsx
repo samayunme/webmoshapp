@@ -156,7 +156,9 @@ function ManageAccessDialog({ onChanged }: { onChanged: () => void }) {
           >
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{c.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{c.email}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {c.email}
+              </p>
             </div>
             <Button
               size="sm"

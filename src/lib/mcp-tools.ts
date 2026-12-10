@@ -1,7 +1,5 @@
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { decryptSecret } from "@/lib/crypto"
-import { logAudit } from "@/lib/audit"
 import type { Prisma } from "@/generated/prisma/client"
 import {
   ServiceOrderStatus,
@@ -15,31 +13,6 @@ import type { createTRPCContext } from "@/lib/trpc/server"
 type Ctx = Awaited<ReturnType<typeof createTRPCContext>>
 export type AgentUser = NonNullable<Ctx["user"]>
 
-const KEY_NAME = "anthropic_api_key"
-const MODEL_KEY_NAME = "ai_model"
-const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
-const ANTHROPIC_VERSION = "2023-06-01"
-
-// Selectable models (admin picks one in Settings). Both support vision + PDF,
-// so either handles chat commands and document extraction.
-export const AI_MODELS = [
-  {
-    id: "claude-haiku-4-5",
-    label: "Claude Haiku 4.5",
-    hint: "Default — faster & cheaper",
-  },
-  {
-    id: "claude-sonnet-5",
-    label: "Claude Sonnet 5",
-    hint: "Stronger reasoning, higher cost",
-  },
-] as const
-export type AiModel = (typeof AI_MODELS)[number]["id"]
-// Haiku is the default (cheapest); Sonnet is reserved for image/PDF extraction.
-export const DEFAULT_MODEL: AiModel = "claude-haiku-4-5"
-const STRONG_MODEL: AiModel = "claude-sonnet-5"
-const MODEL_IDS = AI_MODELS.map((m) => m.id) as readonly string[]
-
 // Valid enum values, sourced from the Prisma schema (never hardcoded here).
 const ORDER_STATUSES = Object.values(ServiceOrderStatus) as string[]
 const PAYMENT_STATUSES = Object.values(PaymentStatus) as string[]
@@ -47,55 +20,11 @@ const TICKET_STATUSES = Object.values(TicketStatus) as string[]
 const COMPANY_STATUSES = Object.values(CompanyStatus) as string[]
 const COUPON_TYPES = Object.values(CouponDiscountType) as string[]
 
-// Resolve the model to use at request time: DB setting (admin selection) wins,
-// then ANTHROPIC_MODEL env override, then the default. Never hardcoded.
-export async function getModel(): Promise<string> {
-  const row = await prisma.integrationSetting.findUnique({
-    where: { keyName: MODEL_KEY_NAME },
-  })
-  if (row?.encryptedValue && MODEL_IDS.includes(row.encryptedValue)) {
-    return row.encryptedValue
-  }
-  const envModel = process.env.ANTHROPIC_MODEL
-  if (envModel) return envModel
-  return DEFAULT_MODEL
-}
-
-/** Persist the admin's model choice. Validated against the allowlist. */
-export async function setModel(
-  model: string,
-  updatedById: string,
-): Promise<void> {
-  if (!MODEL_IDS.includes(model)) {
-    throw new Error("Unsupported model.")
-  }
-  await prisma.integrationSetting.upsert({
-    where: { keyName: MODEL_KEY_NAME },
-    create: { keyName: MODEL_KEY_NAME, encryptedValue: model, updatedById },
-    update: { encryptedValue: model, updatedById },
-  })
-}
-
 // ---------------------------------------------------------------------------
-// Key resolution: DB (encrypted) takes priority, else ANTHROPIC_API_KEY env.
-// ---------------------------------------------------------------------------
-export async function getAnthropicKey(): Promise<string | null> {
-  const row = await prisma.integrationSetting.findUnique({
-    where: { keyName: KEY_NAME },
-  })
-  if (row?.encryptedValue) {
-    try {
-      return decryptSecret(row.encryptedValue)
-    } catch {
-      // Corrupt blob or wrong SETTINGS_ENCRYPTION_KEY — fall through to env.
-    }
-  }
-  return process.env.ANTHROPIC_API_KEY || null
-}
-
-// ---------------------------------------------------------------------------
-// Tool schemas (Anthropic tool-use format: name + description + input_schema).
-// Read/list tools run automatically; every mutating tool is in CONFIRM_TOOLS.
+// Tool registry (name + description + JSON-schema input). Exposed over MCP so
+// any connected AI client can drive the app. Mutating tools are in CONFIRM_TOOLS
+// (flagged as destructive to MCP clients). The executor reuses the app's tRPC
+// procedures, so all validation and side effects (status emails, etc.) apply.
 // ---------------------------------------------------------------------------
 export const TOOLS = [
   // ----- Services -----
@@ -107,7 +36,8 @@ export const TOOLS = [
   },
   {
     name: "add_service",
-    description: "Create a new service. Requires admin confirmation before it runs.",
+    description:
+      "Create a new service. Requires admin confirmation before it runs.",
     input_schema: {
       type: "object",
       properties: {
@@ -388,8 +318,7 @@ export const TOOLS = [
   },
   {
     name: "update_company_status",
-    description:
-      "Change a company/formation's status. Requires confirmation.",
+    description: "Change a company/formation's status. Requires confirmation.",
     input_schema: {
       type: "object",
       properties: {
@@ -421,7 +350,10 @@ export const TOOLS = [
       type: "object",
       properties: {
         company_id: { type: "string" },
-        name: { type: "string", description: "Name of the document to request." },
+        name: {
+          type: "string",
+          description: "Name of the document to request.",
+        },
       },
       required: ["company_id", "name"],
     },
@@ -550,8 +482,7 @@ export const TOOLS = [
   // ----- Finance: payouts & wallet -----
   {
     name: "approve_payout",
-    description:
-      "Approve a freelancer payout request. Requires confirmation.",
+    description: "Approve a freelancer payout request. Requires confirmation.",
     input_schema: {
       type: "object",
       properties: {
@@ -563,8 +494,7 @@ export const TOOLS = [
   },
   {
     name: "reject_payout",
-    description:
-      "Reject a freelancer payout request. Requires confirmation.",
+    description: "Reject a freelancer payout request. Requires confirmation.",
     input_schema: {
       type: "object",
       properties: {
@@ -604,8 +534,7 @@ export const TOOLS = [
   },
   {
     name: "reject_wallet_payment",
-    description:
-      "Reject a pending wallet transaction. Requires confirmation.",
+    description: "Reject a pending wallet transaction. Requires confirmation.",
     input_schema: {
       type: "object",
       properties: {
@@ -638,7 +567,8 @@ export const TOOLS = [
         },
         fields: {
           type: "object",
-          description: "The extracted structured fields for this document kind.",
+          description:
+            "The extracted structured fields for this document kind.",
         },
         summary: {
           type: "string",
@@ -648,8 +578,14 @@ export const TOOLS = [
           type: "string",
           description: "Related service order id, only if the admin gave one.",
         },
-        company_id: { type: "string", description: "Related company/org id, if known." },
-        client_id: { type: "string", description: "Related client id, if known." },
+        company_id: {
+          type: "string",
+          description: "Related company/org id, if known.",
+        },
+        client_id: {
+          type: "string",
+          description: "Related client id, if known.",
+        },
       },
       required: ["kind", "fields"],
     },
@@ -658,7 +594,7 @@ export const TOOLS = [
 
 /** Tools that mutate data / touch money / send email / store sensitive data —
  *  never auto-run; require explicit admin confirmation. */
-const CONFIRM_TOOLS = new Set<string>([
+export const CONFIRM_TOOLS = new Set<string>([
   "add_service",
   "modify_service",
   "delete_service",
@@ -698,7 +634,9 @@ const CONFIRM_TOOLS = new Set<string>([
 const argSchemas: Record<string, z.ZodTypeAny> = {
   // Read
   list_services: z.object({}).passthrough(),
-  list_orders: z.object({ status: z.nativeEnum(ServiceOrderStatus).optional() }),
+  list_orders: z.object({
+    status: z.nativeEnum(ServiceOrderStatus).optional(),
+  }),
   get_order: z.object({ order_id: z.string().min(1) }),
   list_invoices: z.object({ status: z.nativeEnum(PaymentStatus).optional() }),
   list_clients: z.object({}).passthrough(),
@@ -878,7 +816,10 @@ const argSchemas: Record<string, z.ZodTypeAny> = {
   }),
 }
 
-function validateArgs(name: string, raw: unknown): Record<string, unknown> {
+export function validateArgs(
+  name: string,
+  raw: unknown,
+): Record<string, unknown> {
   const schema = argSchemas[name]
   if (!schema) throw new Error(`Unknown tool: ${name}`)
   return schema.parse(raw) as Record<string, unknown>
@@ -953,7 +894,7 @@ const CAP = 40
 const emptyToNull = (v: unknown) =>
   v === undefined ? undefined : v === null || v === "" ? null : String(v)
 
-async function execTool(
+export async function execTool(
   name: string,
   args: Record<string, unknown>,
   user: AgentUser,
@@ -984,7 +925,8 @@ async function execTool(
         description: String(a.description || a.name),
         features: a.features?.length ? a.features : ["Included"],
         price: Number(a.price),
-        country: a.country && a.country !== "any" ? (a.country as "us" | "uk") : null,
+        country:
+          a.country && a.country !== "any" ? (a.country as "us" | "uk") : null,
         type: (a.type as "general" | "wordpress") ?? "general",
         requiresRdp: false,
       })
@@ -1016,9 +958,7 @@ async function execTool(
     // ----- Orders -----
     case "list_orders": {
       const all = (await caller.serviceOrders.listAll()) as AnyOrder[]
-      const filtered = a.status
-        ? all.filter((o) => o.status === a.status)
-        : all
+      const filtered = a.status ? all.filter((o) => o.status === a.status) : all
       return filtered.slice(0, CAP).map(summarizeOrder)
     }
     case "get_order": {
@@ -1185,8 +1125,7 @@ async function execTool(
 
     // ----- Companies -----
     case "list_companies": {
-      const orgs =
-        (await caller.companies.listAll()) as unknown as LooseOrg[]
+      const orgs = (await caller.companies.listAll()) as unknown as LooseOrg[]
       return orgs.slice(0, CAP).map((o) => ({
         id: o.id,
         name: o.name ?? null,
@@ -1401,537 +1340,5 @@ async function execTool(
 
     default:
       throw new Error(`Unknown tool: ${name}`)
-  }
-}
-
-function summarizePending(name: string, args: Record<string, unknown>): string {
-  const a = args as Record<string, string | number | boolean>
-  switch (name) {
-    case "add_service":
-      return `Create a new service "${a.name}" at $${a.price}${
-        a.type === "wordpress" ? " (WordPress)" : ""
-      }.`
-    case "modify_service":
-      return `Update service ${a.service_id}: ${JSON.stringify(
-        (args as { changes?: unknown }).changes ?? {},
-      )}.`
-    case "delete_service":
-      return `Delete service ${a.service_id}. This cannot be undone.`
-    case "update_order_status":
-      return `Set order ${a.order_id} status to "${a.status}".`
-    case "edit_order":
-      return `Edit order ${a.order_id}.`
-    case "delete_order":
-      return `Delete order ${a.order_id}${
-        a.delete_invoice ? " and its invoice" : ""
-      }. This cannot be undone.`
-    case "quote_order":
-      return `Quote order ${a.order_id} at $${a.amount}.`
-    case "approve_invoice":
-      return `Approve invoice ${a.invoice_id} (mark it paid).`
-    case "reject_invoice":
-      return `Reject invoice ${a.invoice_id}: ${a.reason}.`
-    case "send_invoice_reminder":
-      return `Email a payment reminder for invoice ${a.invoice_id}.`
-    case "create_invoice":
-      return `Create a $${a.amount} invoice for company ${a.company_id}.`
-    case "delete_invoice":
-      return `Delete invoice ${a.invoice_id}. This cannot be undone.`
-    case "update_client":
-      return `Update client ${a.client_id}.`
-    case "suspend_client":
-      return a.suspended
-        ? `Suspend client ${a.client_id}.`
-        : `Un-suspend client ${a.client_id}.`
-    case "delete_client":
-      return `Permanently delete client ${a.client_id}. This cannot be undone.`
-    case "update_company_status":
-      return `Set company ${a.company_id} status to "${a.status}".`
-    case "review_document":
-      return `Mark document ${a.document_id} as ${a.status}.`
-    case "request_document":
-      return `Request "${a.name}" from company ${a.company_id}.`
-    case "set_ticket_status":
-      return `Set ticket ${a.ticket_id} status to "${a.status}".`
-    case "create_package":
-      return `Create package "${a.title}" (${a.country}) at $${a.price}.`
-    case "update_package":
-      return `Update package ${a.package_id}.`
-    case "delete_package":
-      return `Delete package ${a.package_id}. This cannot be undone.`
-    case "create_coupon":
-      return `Create coupon "${a.code}" (${a.discount_type} ${a.discount_value}).`
-    case "set_coupon_enabled":
-      return a.enabled
-        ? `Enable coupon ${a.coupon_id}.`
-        : `Disable coupon ${a.coupon_id}.`
-    case "delete_coupon":
-      return `Delete coupon ${a.coupon_id}. This cannot be undone.`
-    case "approve_payout":
-      return `Approve payout ${a.payout_id}.`
-    case "reject_payout":
-      return `Reject payout ${a.payout_id}.`
-    case "adjust_wallet":
-      return `${a.direction === "remove" ? "Remove" : "Add"} $${a.amount} ${
-        a.direction === "remove" ? "from" : "to"
-      } client ${a.client_id}'s wallet.`
-    case "approve_wallet_payment":
-      return `Approve wallet transaction ${a.wallet_tx_id}.`
-    case "reject_wallet_payment":
-      return `Reject wallet transaction ${a.wallet_tx_id}.`
-    case "save_extracted_document":
-      return `Save extracted ${a.kind} data${
-        a.summary ? `: ${a.summary}` : ""
-      }. Review the fields below before confirming.`
-    default:
-      return `Run ${name} with ${JSON.stringify(args)}.`
-  }
-}
-
-function summarizeDone(name: string, args: Record<string, unknown>): string {
-  const a = args as Record<string, string | number | boolean>
-  switch (name) {
-    case "add_service":
-      return `Created service "${a.name}" at $${a.price}.`
-    case "modify_service":
-      return `Updated service ${a.service_id}.`
-    case "delete_service":
-      return `Deleted service ${a.service_id}.`
-    case "update_order_status":
-      return `Order ${a.order_id} is now "${a.status}".`
-    case "edit_order":
-      return `Updated order ${a.order_id}.`
-    case "delete_order":
-      return `Deleted order ${a.order_id}.`
-    case "quote_order":
-      return `Quoted order ${a.order_id} at $${a.amount}.`
-    case "approve_invoice":
-      return `Approved invoice ${a.invoice_id}.`
-    case "reject_invoice":
-      return `Rejected invoice ${a.invoice_id}.`
-    case "send_invoice_reminder":
-      return `Reminder sent for invoice ${a.invoice_id}.`
-    case "create_invoice":
-      return `Created a $${a.amount} invoice.`
-    case "delete_invoice":
-      return `Deleted invoice ${a.invoice_id}.`
-    case "update_client":
-      return `Updated client ${a.client_id}.`
-    case "suspend_client":
-      return a.suspended
-        ? `Suspended client ${a.client_id}.`
-        : `Un-suspended client ${a.client_id}.`
-    case "delete_client":
-      return `Deleted client ${a.client_id}.`
-    case "update_company_status":
-      return `Company ${a.company_id} is now "${a.status}".`
-    case "review_document":
-      return `Document ${a.document_id} marked ${a.status}.`
-    case "request_document":
-      return `Requested "${a.name}".`
-    case "set_ticket_status":
-      return `Ticket ${a.ticket_id} is now "${a.status}".`
-    case "create_package":
-      return `Created package "${a.title}".`
-    case "update_package":
-      return `Updated package ${a.package_id}.`
-    case "delete_package":
-      return `Deleted package ${a.package_id}.`
-    case "create_coupon":
-      return `Created coupon "${a.code}".`
-    case "set_coupon_enabled":
-      return a.enabled
-        ? `Enabled coupon ${a.coupon_id}.`
-        : `Disabled coupon ${a.coupon_id}.`
-    case "delete_coupon":
-      return `Deleted coupon ${a.coupon_id}.`
-    case "approve_payout":
-      return `Approved payout ${a.payout_id}.`
-    case "reject_payout":
-      return `Rejected payout ${a.payout_id}.`
-    case "adjust_wallet":
-      return `Adjusted client ${a.client_id}'s wallet by $${a.amount}.`
-    case "approve_wallet_payment":
-      return `Approved wallet transaction ${a.wallet_tx_id}.`
-    case "reject_wallet_payment":
-      return `Rejected wallet transaction ${a.wallet_tx_id}.`
-    case "save_extracted_document":
-      return `Saved extracted ${a.kind} document.`
-    default:
-      return `Done.`
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Anthropic Messages API. Never logs or leaks the key. Auth via x-api-key +
-// anthropic-version headers (NOT Bearer). Supports image/PDF content blocks.
-// ---------------------------------------------------------------------------
-type TextBlock = { type: "text"; text: string }
-type ImageBlock = {
-  type: "image"
-  source: { type: "base64"; media_type: string; data: string }
-}
-type DocBlock = {
-  type: "document"
-  source: { type: "base64"; media_type: "application/pdf"; data: string }
-}
-type ToolUseBlock = {
-  type: "tool_use"
-  id: string
-  name: string
-  input: Record<string, unknown>
-}
-type ToolResultBlock = {
-  type: "tool_result"
-  tool_use_id: string
-  content: string
-  is_error?: boolean
-}
-type ContentBlock =
-  | TextBlock
-  | ImageBlock
-  | DocBlock
-  | ToolUseBlock
-  | ToolResultBlock
-type AnthMessage = { role: "user" | "assistant"; content: string | ContentBlock[] }
-
-export type Attachment = { kind: "image" | "pdf"; mediaType: string; data: string }
-
-function attachmentBlock(att: Attachment): ImageBlock | DocBlock {
-  if (att.kind === "pdf") {
-    return {
-      type: "document",
-      source: { type: "base64", media_type: "application/pdf", data: att.data },
-    }
-  }
-  return {
-    type: "image",
-    source: { type: "base64", media_type: att.mediaType, data: att.data },
-  }
-}
-
-type AnthResponse = { content: ContentBlock[]; stop_reason?: string }
-
-async function callAnthropic(
-  key: string,
-  system: string,
-  messages: AnthMessage[],
-  model: string,
-): Promise<AnthResponse> {
-  let res: Response
-  try {
-    res = await fetch(ANTHROPIC_URL, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": ANTHROPIC_VERSION,
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 1024,
-        // Cache the stable prefix (tools + system). Tools render before system,
-        // so one breakpoint on the system block caches both — a big saving since
-        // the 40+ tool schemas are resent on every turn of the tool-use loop.
-        system: [
-          { type: "text", text: system, cache_control: { type: "ephemeral" } },
-        ],
-        messages,
-        tools: TOOLS,
-      }),
-      signal: AbortSignal.timeout(60000),
-    })
-  } catch {
-    throw new Error("Couldn't reach Anthropic (timeout or network error).")
-  }
-  if (!res.ok) {
-    if (res.status === 401) {
-      throw new Error("Anthropic rejected the API key. Update it in Settings.")
-    }
-    if (res.status === 429) {
-      throw new Error("Anthropic is rate-limiting requests. Try again shortly.")
-    }
-    let detail = ""
-    try {
-      const body = await res.json()
-      detail = body?.error?.message ? ` — ${body.error.message}` : ""
-    } catch {
-      // ignore body parse errors
-    }
-    throw new Error(`Anthropic request failed (HTTP ${res.status})${detail}.`)
-  }
-  const data = await res.json().catch(() => null)
-  if (!data || !Array.isArray(data.content)) {
-    throw new Error("Anthropic returned an unexpected response.")
-  }
-  return data as AnthResponse
-}
-
-const SYSTEM_PROMPT = `You are the WEBMOSH admin assistant. You help an authenticated admin manage the platform — services, orders, invoices, clients, companies/formations, support tickets, packages, coupons, payouts and wallets — by calling the provided tools, and by reading documents they attach.
-Rules:
-- Use tools to read or change real data — never invent data.
-- Read and list tools run immediately. Any tool that creates, edits, deletes, approves/rejects, sends an email, or moves money will ask the admin to confirm before it runs — so you don't need to ask for confirmation yourself, just call the tool.
-- If you need an id the admin didn't give, call a matching list tool first to find it.
-- When the admin attaches an image or PDF (an invoice, ID document, or a payment/transaction screenshot), read it carefully and call save_extracted_document with the fields you can read. Never guess or fabricate financial amounts or ID numbers — leave anything unclear as null. The admin will review and confirm before it is saved.
-- Be concise. Summarize lists as short, readable bullet points.`
-
-export type AgentToolCall = { name: string; args: unknown; result: unknown }
-export type PendingConfirmation = {
-  name: string
-  args: Record<string, unknown>
-  summary: string
-}
-export type ExtractedData = {
-  kind: string
-  fields: Record<string, unknown>
-  summary?: string
-}
-export type AgentReply = {
-  reply: string
-  toolCalls: AgentToolCall[]
-  pendingConfirmation: PendingConfirmation | null
-  extractedData: ExtractedData | null
-}
-
-export async function runAgentChat({
-  messages,
-  attachments,
-  user,
-}: {
-  messages: { role: "user" | "assistant"; content: string }[]
-  attachments?: Attachment[]
-  user: AgentUser
-}): Promise<AgentReply> {
-  const key = await getAnthropicKey()
-  if (!key) {
-    throw new Error(
-      "No Anthropic API key is configured. Add one under Settings → AI Agent.",
-    )
-  }
-
-  const hasAttachments = (attachments?.length ?? 0) > 0
-  // Haiku (the admin-selected default) for chat; escalate to Sonnet only when a
-  // document is attached (image/PDF extraction). If the admin explicitly chose
-  // Sonnet in Settings, that choice stands for all requests.
-  const model = hasAttachments ? STRONG_MODEL : await getModel()
-
-  // Only send the last 10 turns to keep input tokens (and cost) bounded. The
-  // Anthropic API requires the first message to be a user turn.
-  let history = messages.slice(-10)
-  if (history[0]?.role === "assistant") history = history.slice(1)
-
-  // Build the Anthropic message array. Attachments go on the last user turn.
-  const convo: AnthMessage[] = history.map((m, i) => {
-    const isLast = i === history.length - 1
-    if (isLast && m.role === "user" && hasAttachments) {
-      const blocks: ContentBlock[] = attachments!.map(attachmentBlock)
-      blocks.push({
-        type: "text",
-        text: m.content || "Please read the attached document(s) and extract the data.",
-      })
-      return { role: "user", content: blocks }
-    }
-    return { role: m.role, content: m.content }
-  })
-
-  const executed: AgentToolCall[] = []
-
-  // Tool-use loop: read-only tools run automatically; a confirm-required tool
-  // stops the loop and surfaces a pending confirmation for the admin.
-  for (let iter = 0; iter < 6; iter++) {
-    const resp = await callAnthropic(key, SYSTEM_PROMPT, convo, model)
-    const toolUses = resp.content.filter(
-      (b): b is ToolUseBlock => b.type === "tool_use",
-    )
-    const text = resp.content
-      .filter((b): b is TextBlock => b.type === "text")
-      .map((b) => b.text)
-      .join("")
-      .trim()
-
-    if (toolUses.length === 0) {
-      return {
-        reply: text || "Done.",
-        toolCalls: executed,
-        pendingConfirmation: null,
-        extractedData: null,
-      }
-    }
-
-    // If the model wants a confirmation-required action, stop and ask.
-    const confirmTu = toolUses.find((tu) => CONFIRM_TOOLS.has(tu.name))
-    if (confirmTu) {
-      const args = validateArgs(confirmTu.name, confirmTu.input)
-      const extractedData =
-        confirmTu.name === "save_extracted_document"
-          ? {
-              kind: String(args.kind),
-              fields: (args.fields ?? {}) as Record<string, unknown>,
-              summary: args.summary ? String(args.summary) : undefined,
-            }
-          : null
-      return {
-        reply:
-          text || "I'm ready to run this — please confirm to proceed.",
-        toolCalls: executed,
-        pendingConfirmation: {
-          name: confirmTu.name,
-          args,
-          summary: summarizePending(confirmTu.name, args),
-        },
-        extractedData,
-      }
-    }
-
-    // Read-only tools: execute all, feed results back for the next turn.
-    convo.push({ role: "assistant", content: resp.content })
-    const results: ToolResultBlock[] = []
-    for (const tu of toolUses) {
-      let result: unknown
-      let isErr = false
-      try {
-        const args = validateArgs(tu.name, tu.input)
-        result = await execTool(tu.name, args, user)
-        executed.push({ name: tu.name, args, result })
-        await logAudit({
-          actorId: user.id,
-          actorEmail: user.email,
-          action: `ai.tool.${tu.name}`,
-          meta: { args } as never,
-          after: result as never,
-        })
-      } catch (e) {
-        result = { error: e instanceof Error ? e.message : "Tool failed." }
-        isErr = true
-        executed.push({ name: tu.name, args: tu.input, result })
-      }
-      results.push({
-        type: "tool_result",
-        tool_use_id: tu.id,
-        content: JSON.stringify(result).slice(0, 6000),
-        is_error: isErr,
-      })
-    }
-    convo.push({ role: "user", content: results })
-  }
-
-  return {
-    reply: "I couldn't finish that within a reasonable number of steps.",
-    toolCalls: executed,
-    pendingConfirmation: null,
-    extractedData: null,
-  }
-}
-
-/** Best-effort before-state capture for the audit trail on mutations. */
-async function captureBefore(
-  name: string,
-  a: Record<string, string>,
-  caller: Awaited<ReturnType<typeof getCaller>>,
-): Promise<unknown> {
-  try {
-    if (name === "delete_service" || name === "modify_service") {
-      return await caller.services.getById({ id: a.service_id })
-    }
-    if (
-      name === "update_order_status" ||
-      name === "edit_order" ||
-      name === "delete_order"
-    ) {
-      return await caller.serviceOrders.adminGetById({ id: a.order_id })
-    }
-    if (name === "update_package" || name === "delete_package") {
-      return await caller.packages.getById({ id: a.package_id })
-    }
-    if (
-      name === "update_client" ||
-      name === "suspend_client" ||
-      name === "delete_client"
-    ) {
-      return await caller.admin.clientProfile({ userId: a.client_id })
-    }
-  } catch {
-    // best-effort only
-  }
-  return null
-}
-
-function auditTarget(
-  name: string,
-  a: Record<string, string>,
-  result: unknown,
-): { targetType: string; targetId: string | null } {
-  const idKeys = [
-    "service_id",
-    "order_id",
-    "invoice_id",
-    "company_id",
-    "document_id",
-    "client_id",
-    "ticket_id",
-    "payout_id",
-    "wallet_tx_id",
-    "package_id",
-    "coupon_id",
-  ]
-  let targetId: string | null = null
-  for (const k of idKeys) {
-    if (a[k]) {
-      targetId = String(a[k])
-      break
-    }
-  }
-  let targetType = "unknown"
-  if (name === "save_extracted_document") {
-    targetType = "extracted_document"
-    targetId = (result as { id?: string })?.id ?? null
-  } else if (name.includes("order")) targetType = "service_order"
-  else if (name.includes("service")) targetType = "service"
-  else if (name.includes("invoice")) targetType = "invoice"
-  else if (name.includes("client")) targetType = "client"
-  else if (name.includes("company") || name.includes("document"))
-    targetType = "company"
-  else if (name.includes("ticket")) targetType = "ticket"
-  else if (name.includes("payout")) targetType = "payout"
-  else if (name.includes("wallet")) targetType = "wallet"
-  else if (name.includes("package")) targetType = "package"
-  else if (name.includes("coupon")) targetType = "coupon"
-  return { targetType, targetId }
-}
-
-export async function runAgentConfirm({
-  name,
-  args,
-  user,
-}: {
-  name: string
-  args: unknown
-  user: AgentUser
-}): Promise<{ reply: string; toolCall: AgentToolCall }> {
-  if (!CONFIRM_TOOLS.has(name)) {
-    throw new Error("This action doesn't require confirmation.")
-  }
-  const validated = validateArgs(name, args)
-  const a = validated as Record<string, string>
-
-  const caller = await getCaller(user)
-  const before = await captureBefore(name, a, caller)
-  const result = await execTool(name, validated, user)
-  const { targetType, targetId } = auditTarget(name, a, result)
-
-  await logAudit({
-    actorId: user.id,
-    actorEmail: user.email,
-    action: `ai.tool.${name}`,
-    targetType,
-    targetId,
-    before: (before ?? undefined) as never,
-    after: result as never,
-    meta: { args: validated } as never,
-  })
-
-  return {
-    reply: `✅ ${summarizeDone(name, validated)}`,
-    toolCall: { name, args: validated, result },
   }
 }

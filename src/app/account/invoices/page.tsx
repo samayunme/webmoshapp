@@ -118,7 +118,10 @@ export default function AccountInvoicesPage() {
   }
 
   const payWallet = trpc.wallet.payInvoicesCombined.useMutation({
-    onSuccess: (r) => onDone(`Paid ${r.count} invoice${r.count === 1 ? "" : "s"} from your wallet.`),
+    onSuccess: (r) =>
+      onDone(
+        `Paid ${r.count} invoice${r.count === 1 ? "" : "s"} from your wallet.`,
+      ),
     onError: (e) => toast.error(e.message),
   })
   const submitQr = trpc.invoices.submitCombinedTransaction.useMutation({
@@ -194,7 +197,9 @@ export default function AccountInvoicesPage() {
           <div className="flex size-12 items-center justify-center rounded-2xl border border-border bg-muted/40">
             <ReceiptIcon className="size-6 text-muted-foreground/60" />
           </div>
-          <p className="text-sm font-medium text-foreground">No invoices yet.</p>
+          <p className="text-sm font-medium text-foreground">
+            No invoices yet.
+          </p>
         </div>
       ) : (
         <div className="grid gap-3">
@@ -248,7 +253,8 @@ export default function AccountInvoicesPage() {
                               {inv.organization.name}
                             </span>
                           ) : null}
-                          {inv.organization?.name && (inv.description || inv.item)
+                          {inv.organization?.name &&
+                          (inv.description || inv.item)
                             ? " · "
                             : ""}
                           {inv.description ||
@@ -347,8 +353,8 @@ export default function AccountInvoicesPage() {
           <DialogHeader>
             <DialogTitle>Pay {selected.size} invoices from wallet</DialogTitle>
             <DialogDescription>
-              {money(selectedTotal)} will be deducted from your wallet balance
-              ({money(walletAvail)} available) and the selected invoices marked
+              {money(selectedTotal)} will be deducted from your wallet balance (
+              {money(walletAvail)} available) and the selected invoices marked
               paid.
             </DialogDescription>
           </DialogHeader>
@@ -377,7 +383,10 @@ export default function AccountInvoicesPage() {
       </Dialog>
 
       {/* Bangla QR combined dialog */}
-      <Dialog open={dialog === "qr"} onOpenChange={(o) => !o && setDialog(null)}>
+      <Dialog
+        open={dialog === "qr"}
+        onOpenChange={(o) => !o && setDialog(null)}
+      >
         <DialogContent className="max-h-[92dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Pay {selected.size} invoices</DialogTitle>
@@ -394,7 +403,9 @@ export default function AccountInvoicesPage() {
                   {money(selectedTotal)}
                 </p>
                 {bdtTotal && (
-                  <p className="text-xs text-muted-foreground">৳{bdtTotal} BDT</p>
+                  <p className="text-xs text-muted-foreground">
+                    ৳{bdtTotal} BDT
+                  </p>
                 )}
               </div>
             </div>

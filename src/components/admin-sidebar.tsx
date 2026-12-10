@@ -152,7 +152,7 @@ const links: {
   },
   { title: "Finance", href: "/admin/finance", icon: WalletIcon },
   { title: "Emails", href: "/admin/emails", icon: MailIcon },
-  { title: "AI Agent", href: "/admin/ai-agent", icon: SparklesIcon },
+  { title: "AI MCP", href: "/admin/mcp", icon: SparklesIcon },
   { title: "Settings", href: "/admin/settings", icon: Settings },
 ]
 
