@@ -553,6 +553,36 @@ export const TOOLS = [
     input_schema: { type: "object", properties: {} },
   },
 
+  // ----- Checklists / deadlines / stuck (read-only) -----
+  {
+    name: "list_order_checklist",
+    description:
+      "List the checklist steps of a service order (label, done, who/when).",
+    input_schema: {
+      type: "object",
+      properties: { order_id: { type: "string" } },
+      required: ["order_id"],
+    },
+  },
+  {
+    name: "list_deadlines",
+    description:
+      "List upcoming compliance deadlines across all companies (confirmation statement, annual accounts, US annual report, registered agent, BOI), soonest first. Optional country (uk|us) and status (overdue|soon|upcoming) filters.",
+    input_schema: {
+      type: "object",
+      properties: {
+        country: { type: "string", enum: ["uk", "us"] },
+        status: { type: "string", enum: ["overdue", "soon", "upcoming"] },
+      },
+    },
+  },
+  {
+    name: "list_stuck",
+    description:
+      "List orders and formations that haven't changed past their stuck threshold (needs a push), with the reason and age in days.",
+    input_schema: { type: "object", properties: {} },
+  },
+
   // ----- Document extraction -----
   {
     name: "save_extracted_document",
@@ -647,6 +677,12 @@ const argSchemas: Record<string, z.ZodTypeAny> = {
   list_packages: z.object({}).passthrough(),
   list_coupons: z.object({}).passthrough(),
   dashboard_summary: z.object({}).passthrough(),
+  list_order_checklist: z.object({ order_id: z.string().min(1) }),
+  list_deadlines: z.object({
+    country: z.enum(["uk", "us"]).optional(),
+    status: z.enum(["overdue", "soon", "upcoming"]).optional(),
+  }),
+  list_stuck: z.object({}).passthrough(),
 
   // Services
   add_service: z.object({
@@ -1314,6 +1350,30 @@ export async function execTool(
     // ----- Dashboard -----
     case "dashboard_summary": {
       return caller.admin.actionCounts()
+    }
+
+    // ----- Checklists / deadlines / stuck -----
+    case "list_order_checklist": {
+      const items = await prisma.checklistItem.findMany({
+        where: { serviceOrderId: String(a.order_id) },
+        orderBy: { position: "asc" },
+        select: {
+          label: true,
+          done: true,
+          doneByEmail: true,
+          doneAt: true,
+        },
+      })
+      return items
+    }
+    case "list_deadlines": {
+      return caller.admin.deadlines({
+        country: a.country as "uk" | "us" | undefined,
+        status: a.status as "overdue" | "soon" | "upcoming" | undefined,
+      })
+    }
+    case "list_stuck": {
+      return caller.admin.stuck()
     }
 
     // ----- Extraction -----
