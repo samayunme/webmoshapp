@@ -14,6 +14,7 @@ import {
 } from "@/generated/prisma/enums"
 import { getCompaniesHouseDates } from "@/lib/companies-house"
 import { allDeadlines } from "@/lib/compliance"
+import { stuckItems } from "@/lib/stuck"
 import { createAdminNotification } from "@/lib/notifications"
 
 /** Bucket a date-diff (in days from now) into overdue/30/60/90. */
@@ -43,6 +44,18 @@ export const adminRouter = router({
    * Counts of items needing admin attention per sidebar section. One query,
    * polled by the admin sidebar to render the badge next to each tab.
    */
+  // Badge/dashboard counts — each is "items needing admin attention" of that kind:
+  //  formations  = companies awaiting setup (CompanyStatus.pending)
+  //  wordpress   = paid WordPress orders with no build task created yet
+  //  orders      = service orders not yet started (pending or awaiting_quote)
+  //  tickets     = open support tickets
+  //  freelancers = tasks submitted for review (in_review)
+  //  discussions = unread task messages from freelancers
+  //  payouts     = payout requests pending a decision
+  //  invoices    = invoices with a submitted payment to verify (processing)
+  //  wallet      = wallet top-ups pending approval
+  //  exchange    = currency-exchange requests pending
+  //  stuck       = orders/formations unchanged past their "stuck" threshold
   actionCounts: adminProcedure.query(async () => {
     const [
       formations,
@@ -89,6 +102,7 @@ export const adminRouter = router({
         where: { status: ExchangeTxStatus.pending },
       }),
     ])
+    const stuck = (await stuckItems()).length
     return {
       formations,
       wordpress,
@@ -100,8 +114,12 @@ export const adminRouter = router({
       invoices,
       wallet,
       exchange,
+      stuck,
     }
   }),
+
+  /** Orders/formations that haven't moved past their "stuck" threshold. */
+  stuck: adminProcedure.query(() => stuckItems()),
 
   /**
    * 1. Compliance deadline tracker — companies with confirmation-statement or

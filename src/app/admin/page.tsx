@@ -129,7 +129,7 @@ function SectionTitle({
 }
 
 const tileTones: Record<
-  "violet" | "sky" | "amber" | "emerald",
+  "violet" | "sky" | "amber" | "emerald" | "rose",
   { bg: string; chip: string }
 > = {
   violet: { bg: "bg-violet-50 dark:bg-violet-500/10", chip: "bg-violet-500" },
@@ -139,6 +139,7 @@ const tileTones: Record<
     bg: "bg-emerald-50 dark:bg-emerald-500/10",
     chip: "bg-emerald-500",
   },
+  rose: { bg: "bg-rose-50 dark:bg-rose-500/10", chip: "bg-rose-500" },
 }
 
 /** Colourful pastel stat tile with a solid icon chip. */
@@ -149,6 +150,7 @@ function StatTile({
   hint,
   href,
   tone,
+  title,
 }: {
   icon: typeof Building2Icon
   label: string
@@ -156,11 +158,13 @@ function StatTile({
   hint: string
   href: string
   tone: keyof typeof tileTones
+  title?: string
 }) {
   const t = tileTones[tone]
   return (
     <Link
       href={href}
+      title={title}
       className={`group relative overflow-hidden rounded-2xl p-5 ring-1 ring-inset ring-black/5 transition-all hover:-translate-y-0.5 hover:shadow-md dark:ring-white/5 ${t.bg}`}
     >
       <span
@@ -181,6 +185,7 @@ function StatTile({
 
 export default function AdminDashboardPage() {
   const { data: stats, isLoading } = trpc.companies.getStats.useQuery()
+  const { data: counts } = trpc.admin.actionCounts.useQuery()
   const { data: chartData } = trpc.companies.getChartData.useQuery()
   const { data: compliance } = trpc.admin.complianceDeadlines.useQuery()
   const { data: activity } = trpc.admin.recentActivity.useQuery()
@@ -306,7 +311,8 @@ export default function AdminDashboardPage() {
           label="Formations"
           value={stats.totalFormations}
           hint={`${stats.pendingFormations} pending`}
-          href="/admin/formations"
+          href="/admin/formations?status=pending"
+          title="All company formations. 'pending' = awaiting setup."
         />
         <StatTile
           icon={UsersIcon}
@@ -315,6 +321,7 @@ export default function AdminDashboardPage() {
           value={stats.totalUsers}
           hint="Registered"
           href="/admin/users"
+          title="Total registered client accounts."
         />
         <StatTile
           icon={CheckIcon}
@@ -322,8 +329,20 @@ export default function AdminDashboardPage() {
           label="Completed"
           value={stats.completedFormations}
           hint="Finished formations"
-          href="/admin/formations"
+          href="/admin/formations?status=completed"
+          title="Formations marked completed."
         />
+        {!!counts?.stuck && (
+          <StatTile
+            icon={AlertTriangleIcon}
+            tone="rose"
+            label="Stuck"
+            value={counts.stuck}
+            hint="Unchanged too long — needs a push"
+            href="/admin/orders?stuck=1"
+            title="Orders/formations with no change past their stuck threshold (default 5 days)."
+          />
+        )}
       </div>
 
       {/* Charts */}

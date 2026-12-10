@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import type { inferRouterOutputs } from "@trpc/server"
 import { toast } from "sonner"
@@ -59,13 +60,21 @@ type OrderCredentials = {
 export default function AdminOrdersPage() {
   const utils = trpc.useUtils()
   const { data: orders, isLoading } = trpc.serviceOrders.listAll.useQuery()
+  const { data: stuckList } = trpc.admin.stuck.useQuery()
+  const stuckIds = new Set(
+    (stuckList ?? []).filter((s) => s.type === "order").map((s) => s.id),
+  )
+  const searchParams = useSearchParams()
+  const stuckOnly = searchParams.get("stuck") === "1"
   const updateStatus = trpc.serviceOrders.updateStatus.useMutation({
     onSuccess: () => utils.serviceOrders.listAll.invalidate(),
   })
 
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
-  const [statusFilter, setStatusFilter] = useState<string>("all")
+  const [statusFilter, setStatusFilter] = useState<string>(
+    searchParams.get("status") ?? "all",
+  )
   const [companyFilter, setCompanyFilter] = useState<string>("all")
   const [serviceFilter, setServiceFilter] = useState<string>("all")
   const [userFilter, setUserFilter] = useState<string>("all")
@@ -174,6 +183,7 @@ export default function AdminOrdersPage() {
       return false
     if (serviceFilter !== "all" && o.serviceId !== serviceFilter) return false
     if (userFilter !== "all" && o.owner?.id !== userFilter) return false
+    if (stuckOnly && !stuckIds.has(o.id)) return false
     if (!matchesSearch(o)) return false
     const t = new Date(o.createdAt).getTime()
     if (fromMs !== null && t < fromMs) return false
@@ -365,10 +375,15 @@ export default function AdminOrdersPage() {
               {filtered.map((order) => {
                 const isWordpress = order.service?.type === "wordpress"
                 const expanded = expandedId === order.id
+                const isStuck = stuckIds.has(order.id)
                 return (
                   <div
                     key={order.id}
-                    className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all hover:border-sky-500/30 hover:shadow-md"
+                    className={`overflow-hidden rounded-2xl border bg-card shadow-sm transition-all hover:shadow-md ${
+                      isStuck
+                        ? "border-amber-500/50 ring-1 ring-amber-500/30"
+                        : "border-border hover:border-sky-500/30"
+                    }`}
                   >
                     <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:gap-5">
                       {/* Service + company (toggles expand) */}
@@ -406,6 +421,11 @@ export default function AdminOrdersPage() {
                             {isWordpress && (
                               <span className="inline-flex shrink-0 items-center rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-500 ring-1 ring-inset ring-sky-500/25">
                                 WP
+                              </span>
+                            )}
+                            {isStuck && (
+                              <span className="inline-flex shrink-0 items-center rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 ring-1 ring-inset ring-amber-500/25 dark:text-amber-400">
+                                Stuck
                               </span>
                             )}
                           </div>

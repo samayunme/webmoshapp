@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
@@ -74,8 +75,16 @@ const countryFlag = (c: string | null) =>
 
 export default function AdminFormationsPage() {
   const { data: companies, isLoading } = trpc.companies.listAll.useQuery()
+  const { data: stuckList } = trpc.admin.stuck.useQuery()
+  const stuckIds = new Set(
+    (stuckList ?? []).filter((s) => s.type === "formation").map((s) => s.id),
+  )
+  const searchParams = useSearchParams()
+  const stuckOnly = searchParams.get("stuck") === "1"
   const [search, setSearch] = useState("")
-  const [statusFilter, setStatusFilter] = useState<string>("all")
+  const [statusFilter, setStatusFilter] = useState<string>(
+    searchParams.get("status") ?? "all",
+  )
   const [countryFilter, setCountryFilter] = useState<string>("all")
   const [ownerFilter, setOwnerFilter] = useState<string>("all")
   const [dateFrom, setDateFrom] = useState<string>("")
@@ -119,6 +128,7 @@ export default function AdminFormationsPage() {
   const base = list.filter((c) => {
     if (countryFilter !== "all" && c.country !== countryFilter) return false
     if (ownerFilter !== "all" && ownerOf(c)?.id !== ownerFilter) return false
+    if (stuckOnly && !stuckIds.has(c.id)) return false
     if (!matchesSearch(c)) return false
     const t = new Date(c.createdAt).getTime()
     if (fromMs !== null && t < fromMs) return false
@@ -301,11 +311,16 @@ export default function AdminFormationsPage() {
               {filtered.map((org) => {
                 const sp = STATUS_PILL[org.status] ?? STATUS_PILL.pending
                 const owner = ownerOf(org)
+                const isStuck = stuckIds.has(org.id)
                 return (
                   <Link
                     key={org.id}
                     href={`/admin/formations/${org.id}`}
-                    className="group flex items-center gap-3.5 rounded-2xl border border-border bg-card p-4 shadow-sm transition-all hover:border-sky-500/30 hover:shadow-md"
+                    className={`group flex items-center gap-3.5 rounded-2xl border bg-card p-4 shadow-sm transition-all hover:shadow-md ${
+                      isStuck
+                        ? "border-amber-500/50 ring-1 ring-amber-500/30"
+                        : "border-border hover:border-sky-500/30"
+                    }`}
                   >
                     <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500 ring-1 ring-inset ring-sky-500/20">
                       <Building2Icon className="size-5" />
