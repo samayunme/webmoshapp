@@ -375,6 +375,7 @@ model Invoice {
   status         PaymentStatus @default(unpaid)
   rejectReason   String?       @map("reject_reason")
   amountPaid     Float         @default(0) @map("amount_paid")
+  isDraft        Boolean       @default(false) @map("is_draft")
   originalAmount Float?        @map("original_amount")
   discountAmount Float?        @map("discount_amount")
   couponCode     String?       @map("coupon_code")
@@ -761,6 +762,21 @@ model IntegrationSetting {
   updatedAt      DateTime @updatedAt
 
   @@map("integration_setting")
+}
+
+// Internal admin note attached to an order, company, client or ticket. Not shown
+// to clients. targetType + targetId identify what it's attached to.
+model InternalNote {
+  id          String   @id @default(cuid())
+  targetType  String   @map("target_type") // order | company | client | ticket
+  targetId    String   @map("target_id")
+  body        String
+  authorId    String?  @map("author_id")
+  authorEmail String?  @map("author_email")
+  createdAt   DateTime @default(now())
+
+  @@index([targetType, targetId])
+  @@map("internal_note")
 }
 
 // A reminder sent for a specific compliance deadline at a specific lead time.

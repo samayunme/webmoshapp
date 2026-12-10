@@ -9,9 +9,53 @@ import {
   CouponDiscountType,
 } from "@/generated/prisma/enums"
 import type { createTRPCContext } from "@/lib/trpc/server"
+import { logAudit } from "@/lib/audit"
+import { mask } from "@/lib/mcp-mask"
+import { computeWalletBalance } from "@/lib/trpc/routers/wallet"
+import {
+  EXTRA_TOOLS,
+  EXTRA_WRITE_TOOLS,
+  extraArgSchemas,
+  execExtraTool,
+  companyDeadlinesAndExtras,
+} from "@/lib/mcp-tools-extra"
 
 type Ctx = Awaited<ReturnType<typeof createTRPCContext>>
 export type AgentUser = NonNullable<Ctx["user"]>
+
+// Tools removed from the MCP surface for safety (deletes, financial approvals /
+// rejections, wallet changes, refunds, amount edits, suspend, price & coupon
+// writes). They are neither listed nor executable over MCP.
+export const MCP_DISABLED = new Set<string>([
+  "delete_service",
+  "delete_order",
+  "delete_invoice",
+  "delete_client",
+  "delete_coupon",
+  "delete_package",
+  "approve_invoice",
+  "reject_invoice",
+  "approve_payout",
+  "reject_payout",
+  "adjust_wallet",
+  "approve_wallet_payment",
+  "reject_wallet_payment",
+  "suspend_client",
+  "edit_order",
+  "create_invoice",
+  "quote_order",
+  "create_coupon",
+  "set_coupon_enabled",
+  "add_service",
+  "modify_service",
+  "create_package",
+  "update_package",
+])
+
+// Is a tool a write (for the destructive hint shown to MCP clients)?
+export function isWriteTool(name: string): boolean {
+  return CONFIRM_TOOLS.has(name) || EXTRA_WRITE_TOOLS.has(name)
+}
 
 // Valid enum values, sourced from the Prisma schema (never hardcoded here).
 const ORDER_STATUSES = Object.values(ServiceOrderStatus) as string[]
@@ -622,6 +666,13 @@ export const TOOLS = [
   },
 ] as const
 
+// Tools actually exposed over MCP: core (minus disabled) plus the extras.
+export const ACTIVE_TOOLS: {
+  name: string
+  description: string
+  input_schema: unknown
+}[] = [...TOOLS.filter((t) => !MCP_DISABLED.has(t.name)), ...EXTRA_TOOLS]
+
 /** Tools that mutate data / touch money / send email / store sensitive data —
  *  never auto-run; require explicit admin confirmation. */
 export const CONFIRM_TOOLS = new Set<string>([
@@ -856,7 +907,7 @@ export function validateArgs(
   name: string,
   raw: unknown,
 ): Record<string, unknown> {
-  const schema = argSchemas[name]
+  const schema = argSchemas[name] ?? extraArgSchemas[name]
   if (!schema) throw new Error(`Unknown tool: ${name}`)
   return schema.parse(raw) as Record<string, unknown>
 }
@@ -935,6 +986,8 @@ export async function execTool(
   args: Record<string, unknown>,
   user: AgentUser,
 ): Promise<unknown> {
+  if (MCP_DISABLED.has(name))
+    throw new Error(`Tool "${name}" is disabled over MCP.`)
   const caller = await getCaller(user)
   const a = args as Record<string, string | number | boolean | undefined> & {
     changes?: Record<string, string | number | undefined>
@@ -1002,7 +1055,67 @@ export async function execTool(
         id: String(a.order_id),
       })
       if (!o) return { error: "Order not found." }
-      return summarizeOrder(o as AnyOrder)
+      const orderId = String(a.order_id)
+      const [checklist, notes, order, invoice] = await Promise.all([
+        prisma.checklistItem.findMany({
+          where: { serviceOrderId: orderId },
+          orderBy: { position: "asc" },
+          select: { label: true, done: true, doneByEmail: true, doneAt: true },
+        }),
+        prisma.internalNote.findMany({
+          where: { targetType: "order", targetId: orderId },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          select: { body: true, authorEmail: true, createdAt: true },
+        }),
+        prisma.serviceOrder.findUnique({
+          where: { id: orderId },
+          select: {
+            createdAt: true,
+            updatedAt: true,
+            invoiceId: true,
+            needsActionReason: true,
+            tasks: {
+              select: { assignedTo: { select: { name: true, email: true } } },
+            },
+          },
+        }),
+        prisma.serviceOrder
+          .findUnique({ where: { id: orderId }, select: { invoiceId: true } })
+          .then((r) =>
+            r?.invoiceId
+              ? prisma.invoice.findUnique({
+                  where: { id: r.invoiceId },
+                  select: {
+                    number: true,
+                    amount: true,
+                    amountPaid: true,
+                    status: true,
+                  },
+                })
+              : null,
+          ),
+      ])
+      return {
+        ...summarizeOrder(o as AnyOrder),
+        createdAt: order?.createdAt ?? null,
+        updatedAt: order?.updatedAt ?? null,
+        actionNeeded: order?.needsActionReason ?? null,
+        assignedTo:
+          order?.tasks?.map((t) => t.assignedTo?.email).filter(Boolean) ?? [],
+        checklist,
+        internalNotes: notes,
+        invoice: invoice
+          ? {
+              number: invoice.number,
+              amount: invoice.amount,
+              amountPaid: invoice.amountPaid,
+              balanceDue:
+                Math.round((invoice.amount - invoice.amountPaid) * 100) / 100,
+              status: invoice.status,
+            }
+          : null,
+      }
     }
     case "update_order_status": {
       const u = await caller.serviceOrders.updateStatus({
@@ -1091,6 +1204,14 @@ export async function execTool(
     }
     case "send_invoice_reminder": {
       await caller.invoices.sendReminder({ id: String(a.invoice_id) })
+      await logAudit({
+        actorId: user.id,
+        actorEmail: user.email,
+        action: "invoice.reminder",
+        targetType: "invoice",
+        targetId: String(a.invoice_id),
+        meta: { via: "mcp" },
+      })
       return { sent: true, invoice: String(a.invoice_id) }
     }
     case "create_invoice": {
@@ -1128,12 +1249,66 @@ export async function execTool(
         phone?: string | null
         banned?: boolean | null
       }
+      const clientId = String(a.client_id)
+      const orgIds = (
+        await prisma.member.findMany({
+          where: { userId: clientId },
+          select: { organizationId: true },
+        })
+      ).map((m) => m.organizationId)
+      const [companies, orders, invoices, tickets, walletBalance] =
+        await Promise.all([
+          prisma.organization.findMany({
+            where: { id: { in: orgIds }, deletedAt: null },
+            select: { id: true, name: true, status: true, companyId: true },
+          }),
+          prisma.serviceOrder.findMany({
+            where: { organizationId: { in: orgIds } },
+            select: {
+              id: true,
+              status: true,
+              service: { select: { title: true } },
+            },
+          }),
+          prisma.invoice.findMany({
+            where: {
+              organizationId: { in: orgIds },
+              deletedAt: null,
+              isDraft: false,
+            },
+            select: {
+              number: true,
+              amount: true,
+              amountPaid: true,
+              status: true,
+            },
+          }),
+          prisma.ticket.findMany({
+            where: { userId: clientId },
+            select: { id: true, subject: true, status: true },
+          }),
+          computeWalletBalance(clientId),
+        ])
       return {
-        id: c.id ?? String(a.client_id),
+        id: c.id ?? clientId,
         name: c.name ?? null,
         email: c.email ?? null,
         phone: c.phone ?? null,
         suspended: c.banned ?? null,
+        walletBalance,
+        companies,
+        orders: orders.map((o) => ({
+          id: o.id,
+          service: o.service?.title ?? null,
+          status: o.status,
+        })),
+        invoices: invoices.map((i) => ({
+          number: i.number,
+          amount: i.amount,
+          balanceDue: Math.round((i.amount - i.amountPaid) * 100) / 100,
+          status: i.status,
+        })),
+        tickets,
       }
     }
     case "update_client": {
@@ -1175,6 +1350,7 @@ export async function execTool(
         id: String(a.company_id),
       })) as unknown as LooseOrg & { companyId?: string | null }
       if (!c) return { error: "Company not found." }
+      const extra = await companyDeadlinesAndExtras(String(a.company_id))
       return {
         id: c.id,
         name: c.name ?? null,
@@ -1182,6 +1358,7 @@ export async function execTool(
         type: c.type ?? null,
         country: c.country ?? null,
         companyId: c.companyId ?? null,
+        ...(extra ?? {}),
       }
     }
     case "update_company_status": {
@@ -1399,6 +1576,6 @@ export async function execTool(
     }
 
     default:
-      throw new Error(`Unknown tool: ${name}`)
+      return execExtraTool(name, a, user)
   }
 }

@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { adminProcedure, router } from "../server"
 import { prisma } from "@/lib/prisma"
-import { TOOLS, CONFIRM_TOOLS } from "@/lib/mcp-tools"
+import { ACTIVE_TOOLS, isWriteTool } from "@/lib/mcp-tools"
 
 function endpointUrl(): string {
   const base = (process.env.BETTER_AUTH_URL ?? "https://webmosh.com").replace(
@@ -15,11 +15,11 @@ export const mcpRouter = router({
   // Endpoint + the full tool surface this MCP exposes.
   info: adminProcedure.query(() => ({
     endpoint: endpointUrl(),
-    toolCount: TOOLS.length,
-    tools: TOOLS.map((t) => ({
+    toolCount: ACTIVE_TOOLS.length,
+    tools: ACTIVE_TOOLS.map((t) => ({
       name: t.name,
       description: t.description,
-      destructive: CONFIRM_TOOLS.has(t.name),
+      destructive: isWriteTool(t.name),
     })),
   })),
 

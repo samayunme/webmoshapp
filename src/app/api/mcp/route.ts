@@ -4,8 +4,8 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { logAudit } from "@/lib/audit"
 import {
-  TOOLS,
-  CONFIRM_TOOLS,
+  ACTIVE_TOOLS,
+  isWriteTool,
   validateArgs,
   execTool,
   type AgentUser,
@@ -74,11 +74,11 @@ async function handleRpc(
         jsonrpc: "2.0",
         id,
         result: {
-          tools: TOOLS.map((t) => ({
+          tools: ACTIVE_TOOLS.map((t) => ({
             name: t.name,
             description: t.description,
             inputSchema: t.input_schema,
-            annotations: CONFIRM_TOOLS.has(t.name)
+            annotations: isWriteTool(t.name)
               ? { destructiveHint: true }
               : undefined,
           })),
@@ -88,7 +88,7 @@ async function handleRpc(
     case "tools/call": {
       const name = String(params?.name ?? "")
       const rawArgs = (params?.arguments ?? {}) as unknown
-      const destructive = CONFIRM_TOOLS.has(name)
+      const destructive = isWriteTool(name)
       try {
         const args = validateArgs(name, rawArgs)
         const result = await execTool(name, args, user)

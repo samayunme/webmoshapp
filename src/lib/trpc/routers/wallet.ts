@@ -39,7 +39,7 @@ const bankDetailsSchema = z.object({
  *  minus pending payouts (locked while under review)
  * Pending top-ups don't count until the admin verifies them.
  */
-async function computeWalletBalance(userId: string) {
+export async function computeWalletBalance(userId: string) {
   const grouped = await prisma.walletTransaction.groupBy({
     by: ["type", "status"],
     where: { userId },

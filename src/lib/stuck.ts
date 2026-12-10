@@ -61,7 +61,7 @@ export async function stuckItems(): Promise<StuckItem[]> {
       name: `${o.service?.title ?? "Order"} · ${o.organization?.name ?? ""}`,
       reason: `No change in ${age}d (${o.status})`,
       ageDays: age,
-      link: "/admin/orders",
+      link: `/admin/orders/${o.id}`,
     })
   }
 
