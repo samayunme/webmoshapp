@@ -3,6 +3,7 @@
 import type { inferRouterOutputs } from "@trpc/server"
 import type { AppRouter } from "@/lib/trpc/routers"
 import { Badge } from "@/components/ui/badge"
+import { ChecklistPanel } from "@/components/checklist-panel"
 import { formatInvoiceNumber } from "@/lib/invoice-number"
 import {
   ExternalLinkIcon,
@@ -308,6 +309,12 @@ export function AdminOrderDetails({ order }: { order: AdminOrder }) {
             </div>
           </Section>
         )}
+
+      <ChecklistPanel
+        kind="order"
+        id={order.id}
+        needsActionReason={order.needsActionReason}
+      />
     </div>
   )
 }

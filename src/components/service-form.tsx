@@ -32,6 +32,10 @@ const schema = z.object({
   requirements: z.array(
     z.object({ value: z.string().min(1, "Requirement cannot be empty") }),
   ),
+  checklistSteps: z.array(
+    z.object({ value: z.string().min(1, "Step cannot be empty") }),
+  ),
+  stuckAfterDays: z.string(),
   price: z.string().min(1, "Price is required"),
   country: z.enum(["us", "uk", "any"]),
   type: z.enum(["general", "wordpress"]),
@@ -46,6 +50,8 @@ const defaultValues: Schema = {
   description: "",
   features: [{ value: "" }],
   requirements: [],
+  checklistSteps: [],
+  stuckAfterDays: "",
   price: "",
   country: "us",
   type: "general",
@@ -59,6 +65,12 @@ function parseForm(data: Schema) {
     description: data.description,
     features: data.features.map((f) => f.value),
     requirements: data.requirements.map((r) => r.value.trim()).filter(Boolean),
+    checklistSteps: data.checklistSteps
+      .map((c) => c.value.trim())
+      .filter(Boolean),
+    stuckAfterDays: data.stuckAfterDays.trim()
+      ? Number.parseInt(data.stuckAfterDays, 10)
+      : null,
     price: parseFloat(data.price),
     country:
       data.type === "wordpress" || data.country === "any" ? null : data.country,
@@ -95,6 +107,11 @@ export function ServiceForm({
   const reqArray = useFieldArray({
     control: form.control,
     name: "requirements",
+  })
+
+  const stepsArray = useFieldArray({
+    control: form.control,
+    name: "checklistSteps",
   })
 
   const serviceType = form.watch("type")
@@ -349,6 +366,79 @@ export function ServiceForm({
           <FieldError errors={[form.formState.errors.requirements?.root]} />
         </FieldContent>
       </Field>
+
+      <Field>
+        <div className="flex items-center justify-between">
+          <FieldLabel>Checklist steps</FieldLabel>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => stepsArray.append({ value: "" })}
+          >
+            <PlusIcon className="mr-1 size-3" />
+            Add step
+          </Button>
+        </div>
+        <FieldContent>
+          <p className="text-xs text-muted-foreground">
+            Ordered steps copied onto each new order. Ticking them drives the
+            order status (first ticked → processing, all ticked → completed).
+            Leave empty to use the sensible default for this service type.
+          </p>
+          {stepsArray.fields.length > 0 && (
+            <div className="space-y-2">
+              {stepsArray.fields.map((field, index) => (
+                <Controller
+                  key={field.id}
+                  control={form.control}
+                  name={`checklistSteps.${index}.value`}
+                  render={({ field }) => (
+                    <div className="flex items-center gap-2">
+                      <span className="w-5 shrink-0 text-right text-xs text-muted-foreground">
+                        {index + 1}.
+                      </span>
+                      <Input placeholder={`Step ${index + 1}`} {...field} />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-8 shrink-0 text-red-500"
+                        onClick={() => stepsArray.remove(index)}
+                      >
+                        <XIcon className="size-4" />
+                      </Button>
+                    </div>
+                  )}
+                />
+              ))}
+            </div>
+          )}
+          <FieldError errors={[form.formState.errors.checklistSteps?.root]} />
+        </FieldContent>
+      </Field>
+
+      <Controller
+        control={form.control}
+        name="stuckAfterDays"
+        render={({ field }) => (
+          <Field>
+            <FieldLabel>Stuck after (days)</FieldLabel>
+            <FieldContent>
+              <Input
+                type="number"
+                min={1}
+                placeholder="Default (global setting)"
+                {...field}
+              />
+              <p className="text-xs text-muted-foreground">
+                Orders of this service unchanged for longer are flagged "stuck".
+                Leave empty to use the global default.
+              </p>
+            </FieldContent>
+          </Field>
+        )}
+      />
 
       <Controller
         control={form.control}

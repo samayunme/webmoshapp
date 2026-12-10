@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/table"
 import { FilingHistoryCard } from "@/components/companies-house-card"
 import { CompanyProfileView } from "@/components/company-profile-view"
+import { ChecklistPanel } from "@/components/checklist-panel"
 import { SectionHeading } from "@/components/section-heading"
 import { CompanyServicesWidget } from "@/components/company-services-widget"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
@@ -553,6 +554,12 @@ export default function FormationDetailPage({
               </form>
             </CardContent>
           </Card>
+
+          <ChecklistPanel
+            kind="formation"
+            id={id}
+            needsActionReason={org.needsActionReason}
+          />
 
           {org.serviceOrders.length > 0 && (
             <Card>

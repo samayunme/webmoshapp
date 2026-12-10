@@ -64,6 +64,8 @@ export default function EditServicePage({
           description: svc.description,
           features: svc.features.map((f) => ({ value: f })),
           requirements: (svc.requirements ?? []).map((r) => ({ value: r })),
+          checklistSteps: (svc.checklistSteps ?? []).map((s) => ({ value: s })),
+          stuckAfterDays: svc.stuckAfterDays ? String(svc.stuckAfterDays) : "",
           price: String(svc.price),
           country: (svc.country as "us" | "uk" | null) ?? "any",
           type: (svc.type as "general" | "wordpress") ?? "general",

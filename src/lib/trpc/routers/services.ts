@@ -12,6 +12,10 @@ const serviceSchema = z.object({
   category: z.enum(["stripe", "paypal", "wise"]).nullable().optional(),
   requiresRdp: z.boolean().default(false),
   requirements: z.array(z.string().min(1)).optional(),
+  // Ordered checklist steps whose ticking drives each order's status.
+  checklistSteps: z.array(z.string().min(1)).optional(),
+  // Per-service "stuck" threshold in days (null = use the global default).
+  stuckAfterDays: z.number().int().positive().nullable().optional(),
 })
 
 export const servicesRouter = router({

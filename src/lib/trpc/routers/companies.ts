@@ -28,7 +28,13 @@ import {
   getCompaniesHouseProfile,
   getCompaniesHouseDates,
 } from "@/lib/companies-house"
-import { purchaseServiceCore, wordpressInputSchema } from "./service-orders"
+import {
+  purchaseServiceCore,
+  wordpressInputSchema,
+  createFormationChecklist,
+  recomputeFormationStatus,
+} from "./service-orders"
+import { logAudit } from "@/lib/audit"
 
 const directorInput = z.object({
   firstName: z.string().min(1),
@@ -370,6 +376,9 @@ export const companiesRouter = router({
           formationNote: note?.trim() ? note.trim() : null,
         },
       })
+
+      // Copy the formation checklist onto the new company (drives its status).
+      await createFormationChecklist(org.id, country)
 
       // Create director record
       await prisma.director.create({
@@ -1234,6 +1243,38 @@ export const companiesRouter = router({
         await emailUserStatusUpdate(input.id, input.status).catch(() => {})
       }
       return updated
+    }),
+
+  /** Admin: the formation checklist for a company, in order. */
+  checklist: adminProcedure
+    .input(z.object({ organizationId: z.string() }))
+    .query(({ input }) =>
+      prisma.checklistItem.findMany({
+        where: { organizationId: input.organizationId },
+        orderBy: { position: "asc" },
+      }),
+    ),
+
+  /** Admin: flag/clear "action needed" (rejected/blocked) on a formation. */
+  setNeedsAction: adminProcedure
+    .input(
+      z.object({ organizationId: z.string(), reason: z.string().nullable() }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const reason = input.reason?.trim() || null
+      await prisma.organization.update({
+        where: { id: input.organizationId },
+        data: { needsActionReason: reason },
+      })
+      await logAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: reason ? "checklist.action_needed" : "checklist.action_cleared",
+        targetType: "organization",
+        targetId: input.organizationId,
+        meta: reason ? { reason } : undefined,
+      })
+      return recomputeFormationStatus(input.organizationId)
     }),
 
   requestDocument: adminProcedure

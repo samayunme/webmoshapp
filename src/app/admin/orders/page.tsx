@@ -725,6 +725,7 @@ const STATUS_OPTIONS: { value: ServiceOrderStatus; label: string }[] = [
   { value: ServiceOrderStatus.processing, label: "Processing" },
   { value: ServiceOrderStatus.completed, label: "Completed" },
   { value: ServiceOrderStatus.awaiting_quote, label: "Awaiting quote" },
+  { value: ServiceOrderStatus.action_needed, label: "Action needed" },
 ]
 
 // Per-status colour for the order status dropdown trigger.
@@ -736,6 +737,8 @@ const STATUS_TRIGGER_CLS: Record<string, string> = {
     "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
   awaiting_quote:
     "border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-400",
+  action_needed:
+    "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400",
 }
 
 const EMPTY_CREDS: OrderCredentials = {

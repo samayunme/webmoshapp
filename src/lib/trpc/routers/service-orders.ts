@@ -19,10 +19,109 @@ import {
   emailAdminNewOrder,
   emailUserNewInvoice,
   emailUserOrderStatus,
+  emailUserStatusUpdate,
+  emailUserCompanyCompleted,
 } from "@/lib/notify"
 import { createAdminNotification } from "@/lib/notifications"
 import { round2 } from "@/lib/invoice-pay"
 import { formatOrderNumber } from "@/lib/order-number"
+import { logAudit } from "@/lib/audit"
+import {
+  defaultStepsForService,
+  deriveChecklistProgress,
+  formationSteps,
+} from "@/lib/checklist-templates"
+
+// Copy the formation checklist template onto a new company (drives its status).
+export async function createFormationChecklist(
+  organizationId: string,
+  country: string | null,
+) {
+  const steps = formationSteps(country)
+  await prisma.checklistItem.createMany({
+    data: steps.map((label, i) => ({ organizationId, label, position: i })),
+  })
+}
+
+// Recompute a formation's CompanyStatus from its checklist + action-needed flag.
+export async function recomputeFormationStatus(orgId: string) {
+  const org = await prisma.organization.findUnique({
+    where: { id: orgId },
+    select: {
+      id: true,
+      status: true,
+      needsActionReason: true,
+      checklistItems: { select: { done: true } },
+    },
+  })
+  if (!org) return null
+  let next: CompanyStatus
+  if (org.needsActionReason) {
+    next = CompanyStatus.rejected
+  } else {
+    const p = deriveChecklistProgress(org.checklistItems)
+    if (p === "completed") next = CompanyStatus.completed
+    else if (p === "processing") next = CompanyStatus.processing
+    else next = CompanyStatus.pending
+  }
+  if (next === org.status) return org
+  const updated = await prisma.organization.update({
+    where: { id: orgId },
+    data: { status: next },
+  })
+  if (next === CompanyStatus.completed)
+    await emailUserCompanyCompleted(orgId).catch(() => {})
+  else await emailUserStatusUpdate(orgId, next).catch(() => {})
+  return updated
+}
+
+// Recompute a service order's status from its checklist + action-needed flag, and
+// email the client if it changed. awaiting_quote is preserved until work starts.
+async function recomputeServiceOrderStatus(orderId: string) {
+  const order = await prisma.serviceOrder.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true,
+      status: true,
+      needsActionReason: true,
+      organizationId: true,
+      serviceId: true,
+      checklistItems: { select: { done: true } },
+    },
+  })
+  if (!order) return null
+  let next: ServiceOrderStatus
+  if (order.needsActionReason) {
+    next = ServiceOrderStatus.action_needed
+  } else {
+    const p = deriveChecklistProgress(order.checklistItems)
+    if (p === "completed") next = ServiceOrderStatus.completed
+    else if (p === "processing") next = ServiceOrderStatus.processing
+    else next = ServiceOrderStatus.pending
+    // Keep an unstarted custom order in its quote state.
+    if (
+      next === ServiceOrderStatus.pending &&
+      order.status === ServiceOrderStatus.awaiting_quote
+    )
+      next = ServiceOrderStatus.awaiting_quote
+  }
+  if (next === order.status) return order
+  const updated = await prisma.serviceOrder.update({
+    where: { id: orderId },
+    data: { status: next },
+  })
+  const svc = await prisma.service.findUnique({
+    where: { id: order.serviceId },
+    select: { title: true },
+  })
+  await emailUserOrderStatus(
+    order.organizationId,
+    order.id,
+    svc?.title ?? "your service",
+    next,
+  ).catch(() => {})
+  return updated
+}
 
 /**
  * Friendly order number for a single order: its 1-based position among all
@@ -282,6 +381,21 @@ export async function purchaseServiceCore({
           : undefined,
     },
   })
+
+  // Copy the service's checklist template onto the new order (drives its status).
+  const steps =
+    svc.checklistSteps.length > 0
+      ? svc.checklistSteps
+      : defaultStepsForService(svc)
+  if (steps.length > 0) {
+    await prisma.checklistItem.createMany({
+      data: steps.map((label, i) => ({
+        serviceOrderId: order.id,
+        label,
+        position: i,
+      })),
+    })
+  }
 
   const org = await prisma.organization.findUnique({
     where: { id: organizationId },
@@ -587,6 +701,74 @@ export const serviceOrdersRouter = router({
         input.status,
       ).catch(() => {})
       return updated
+    }),
+
+  /** Admin: the checklist steps for an order, in order. */
+  checklist: adminProcedure
+    .input(z.object({ orderId: z.string() }))
+    .query(({ input }) =>
+      prisma.checklistItem.findMany({
+        where: { serviceOrderId: input.orderId },
+        orderBy: { position: "asc" },
+      }),
+    ),
+
+  /** Admin: tick/untick a checklist step; recomputes order status + audits it. */
+  toggleChecklistItem: adminProcedure
+    .input(z.object({ itemId: z.string(), done: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const item = await prisma.checklistItem.update({
+        where: { id: input.itemId },
+        data: {
+          done: input.done,
+          doneById: input.done ? ctx.user.id : null,
+          doneByEmail: input.done ? ctx.user.email : null,
+          doneAt: input.done ? new Date() : null,
+        },
+      })
+      if (item.serviceOrderId) {
+        await logAudit({
+          actorId: ctx.user.id,
+          actorEmail: ctx.user.email,
+          action: input.done ? "checklist.tick" : "checklist.untick",
+          targetType: "service_order",
+          targetId: item.serviceOrderId,
+          meta: { label: item.label },
+        })
+        await recomputeServiceOrderStatus(item.serviceOrderId)
+      }
+      if (item.organizationId) {
+        await logAudit({
+          actorId: ctx.user.id,
+          actorEmail: ctx.user.email,
+          action: input.done ? "checklist.tick" : "checklist.untick",
+          targetType: "organization",
+          targetId: item.organizationId,
+          meta: { label: item.label },
+        })
+        await recomputeFormationStatus(item.organizationId)
+      }
+      return item
+    }),
+
+  /** Admin: flag/clear "action needed" (rejected/blocked) on an order. */
+  setNeedsAction: adminProcedure
+    .input(z.object({ orderId: z.string(), reason: z.string().nullable() }))
+    .mutation(async ({ ctx, input }) => {
+      const reason = input.reason?.trim() || null
+      await prisma.serviceOrder.update({
+        where: { id: input.orderId },
+        data: { needsActionReason: reason },
+      })
+      await logAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: reason ? "checklist.action_needed" : "checklist.action_cleared",
+        targetType: "service_order",
+        targetId: input.orderId,
+        meta: reason ? { reason } : undefined,
+      })
+      return recomputeServiceOrderStatus(input.orderId)
     }),
 
   /** Admin: modify any field of an order (status, requirements, price). */

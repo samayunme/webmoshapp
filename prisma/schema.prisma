@@ -174,10 +174,13 @@ model Organization {
   paypalStatusOverride  AccountStatus? @map("paypal_status_override")
   wiseStatusOverride    AccountStatus? @map("wise_status_override")
   websiteStatusOverride AccountStatus? @map("website_status_override")
+  // Set when a formation is blocked/rejected; shown as the action-needed reason.
+  needsActionReason String? @map("needs_action_reason")
   directors      Director[]
   documents      Document[]
   invoices       Invoice[]
   serviceOrders  ServiceOrder[]
+  checklistItems ChecklistItem[]
   mails          Mail[]
   tickets        Ticket[]
   tasks          Task[]
@@ -243,6 +246,7 @@ enum ServiceOrderStatus {
   processing
   completed
   awaiting_quote
+  action_needed
 }
 
 enum ServiceType {
@@ -321,6 +325,12 @@ model Service {
   category      String? // stripe | paypal | wise (optional)
   requiresRdp   Boolean        @default(false) @map("requires_rdp")
   requirements  String[] // extra items the customer must provide when ordering
+  // Ordered checklist step labels copied onto each new order of this service.
+  // Ticking steps drives the order's status. Admin-editable in the service editor.
+  checklistSteps String[]      @default([]) @map("checklist_steps")
+  // Orders unchanged for more than this many days are "stuck" (overrides the
+  // global default). Null = use the global setting.
+  stuckAfterDays Int?          @map("stuck_after_days")
   serviceOrders ServiceOrder[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
@@ -499,12 +509,37 @@ model ServiceOrder {
   rdpPassword     String?            @map("rdp_password")
   rdpPort         String?            @map("rdp_port")
   requirementValues Json?            @map("requirement_values") // [{ label, value }]
+  // Set when the order is blocked / rejected; drives the action_needed status.
+  needsActionReason String?          @map("needs_action_reason")
   tasks           Task[]
+  checklistItems  ChecklistItem[]
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
   @@index([organizationId])
   @@map("service_order")
+}
+
+// A single checklist step on an order (ServiceOrder) or a formation (Organization).
+// Exactly one of serviceOrderId / organizationId is set. Ticking items updates the
+// parent's status automatically; doneBy/doneAt record the audit trail.
+model ChecklistItem {
+  id             String        @id @default(cuid())
+  serviceOrderId String?       @map("service_order_id")
+  organizationId String?       @map("organization_id")
+  label          String
+  position       Int
+  done           Boolean       @default(false)
+  doneById       String?       @map("done_by_id")
+  doneByEmail    String?       @map("done_by_email")
+  doneAt         DateTime?     @map("done_at")
+  createdAt      DateTime      @default(now())
+  serviceOrder   ServiceOrder? @relation(fields: [serviceOrderId], references: [id], onDelete: Cascade)
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([serviceOrderId])
+  @@index([organizationId])
+  @@map("checklist_item")
 }
 
 enum TaskPriority {
