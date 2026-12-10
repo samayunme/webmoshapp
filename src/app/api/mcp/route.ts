@@ -107,17 +107,22 @@ async function handleRpc(
     case "tools/call": {
       const name = String(params?.name ?? "")
       const rawArgs = (params?.arguments ?? {}) as unknown
+      const destructive = CONFIRM_TOOLS.has(name)
       try {
         const args = validateArgs(name, rawArgs)
         const result = await execTool(name, args, user)
-        if (CONFIRM_TOOLS.has(name)) {
-          await logAudit({
-            actorId: user.id,
-            actorEmail: user.email,
-            action: `mcp:${name}`,
-            meta: args as Prisma.InputJsonValue,
-          })
-        }
+        // Record every tool call so the admin can see what the AI did.
+        await logAudit({
+          actorId: user.id,
+          actorEmail: user.email,
+          action: `mcp:${name}`,
+          targetType: "mcp_tool",
+          meta: {
+            args,
+            destructive,
+            ok: true,
+          } as unknown as Prisma.InputJsonValue,
+        })
         return {
           jsonrpc: "2.0",
           id,
@@ -127,6 +132,18 @@ async function handleRpc(
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : "Tool failed"
+        await logAudit({
+          actorId: user.id,
+          actorEmail: user.email,
+          action: `mcp:${name}`,
+          targetType: "mcp_tool",
+          meta: {
+            args: rawArgs,
+            destructive,
+            ok: false,
+            error: message,
+          } as unknown as Prisma.InputJsonValue,
+        })
         return {
           jsonrpc: "2.0",
           id,

@@ -29,6 +29,37 @@ export const mcpRouter = router({
     })),
   })),
 
+  // What connected AIs have done — every MCP tool call, newest first.
+  activity: adminProcedure
+    .input(
+      z.object({ limit: z.number().min(1).max(200).optional() }).optional(),
+    )
+    .query(async ({ input }) => {
+      const rows = await prisma.auditLog.findMany({
+        where: { action: { startsWith: "mcp:" } },
+        orderBy: { createdAt: "desc" },
+        take: input?.limit ?? 100,
+      })
+      return rows.map((r) => {
+        const meta = (r.meta ?? {}) as {
+          args?: unknown
+          destructive?: boolean
+          ok?: boolean
+          error?: string
+        }
+        return {
+          id: r.id,
+          tool: r.action.replace(/^mcp:/, ""),
+          actorEmail: r.actorEmail,
+          destructive: meta.destructive ?? false,
+          ok: meta.ok ?? true,
+          error: meta.error ?? null,
+          args: meta.args ?? null,
+          createdAt: r.createdAt,
+        }
+      })
+    }),
+
   listTokens: adminProcedure.query(async () => {
     const rows = await prisma.mcpToken.findMany({
       orderBy: { createdAt: "desc" },

@@ -24,6 +24,8 @@ import {
   Loader2Icon,
   ChevronDownIcon,
   TriangleAlertIcon,
+  ActivityIcon,
+  RefreshCwIcon,
 } from "lucide-react"
 
 function CopyButton({ value, label }: { value: string; label?: string }) {
@@ -56,12 +58,15 @@ export default function McpPage() {
   const utils = trpc.useUtils()
   const { data: info } = trpc.mcp.info.useQuery()
   const { data: tokens, isLoading } = trpc.mcp.listTokens.useQuery()
+  const { data: activity, isFetching: activityLoading } =
+    trpc.mcp.activity.useQuery(undefined, { refetchInterval: 30_000 })
 
   const [createOpen, setCreateOpen] = useState(false)
   const [name, setName] = useState("")
   const [newToken, setNewToken] = useState<string | null>(null)
   const [revokeId, setRevokeId] = useState<string | null>(null)
   const [toolsOpen, setToolsOpen] = useState(false)
+  const [openLog, setOpenLog] = useState<string | null>(null)
 
   const create = trpc.mcp.createToken.useMutation({
     onSuccess: (res) => {
@@ -203,6 +208,85 @@ export default function McpPage() {
             secret and revoke any token you no longer use.
           </span>
         </div>
+      </div>
+
+      {/* Activity log — what connected AIs have done */}
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+            <ActivityIcon className="size-4" />
+            Activity log
+          </h2>
+          <button
+            type="button"
+            onClick={() => utils.mcp.activity.invalidate()}
+            className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            <RefreshCwIcon
+              className={`size-3.5 ${activityLoading ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </button>
+        </div>
+        {!activity?.length ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            No AI activity yet. Actions taken over MCP will appear here.
+          </p>
+        ) : (
+          <div className="divide-y divide-border">
+            {activity.map((e) => {
+              const expanded = openLog === e.id
+              return (
+                <div key={e.id} className="py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setOpenLog(expanded ? null : e.id)}
+                    className="flex w-full items-center gap-2 text-left"
+                  >
+                    <span
+                      className={`size-2 shrink-0 rounded-full ${
+                        e.ok ? "bg-emerald-500" : "bg-rose-500"
+                      }`}
+                    />
+                    <code className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                      {e.tool}
+                    </code>
+                    {e.destructive && (
+                      <span className="shrink-0 rounded bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400">
+                        destructive
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                      {e.ok ? (e.actorEmail ?? "AI") : (e.error ?? "Failed")}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {new Date(e.createdAt).toLocaleString()}
+                    </span>
+                    <ChevronDownIcon
+                      className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${
+                        expanded ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {expanded && (
+                    <pre className="mt-2 overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-foreground">
+                      <code>
+                        {JSON.stringify(
+                          {
+                            args: e.args,
+                            ...(e.error ? { error: e.error } : {}),
+                          },
+                          null,
+                          2,
+                        )}
+                      </code>
+                    </pre>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* Available tools */}
