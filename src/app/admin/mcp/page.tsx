@@ -43,7 +43,10 @@ function CopyButton({ value, label }: { value: string; label?: string }) {
 
 export default function McpPage() {
   const utils = trpc.useUtils()
-  const { data: info, isLoading: infoLoading } = trpc.mcp.info.useQuery()
+  const { data: info, isLoading: infoLoading } = trpc.mcp.info.useQuery(
+    undefined,
+    { refetchInterval: 30_000 },
+  )
   const { data: activity, isFetching: activityLoading } =
     trpc.mcp.activity.useQuery(undefined, { refetchInterval: 30_000 })
 
@@ -77,49 +80,78 @@ export default function McpPage() {
         </div>
       </div>
 
-      {/* Authorization */}
-      <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5">
-        <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">
-            Sign in to authorize — no API key
-          </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            When you add the connector, it sends you here to sign in as admin
-            and approve access (OAuth). No key to paste. Revoke anytime by
-            removing the connector or signing out.
-          </p>
+      {info?.connected ? (
+        /* Connected — hide the connection instructions */
+        <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5">
+          <span className="relative mt-0.5 flex size-5 shrink-0 items-center justify-center">
+            <span className="absolute inline-flex size-3 animate-ping rounded-full bg-emerald-500/60" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-foreground">
+              MCP connected
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {info.clients.length
+                ? `${info.clients.map((c) => c.name).join(", ")} `
+                : "An AI client "}
+              is connected to this app.
+              {info.lastActiveAt
+                ? ` Last activity ${new Date(info.lastActiveAt).toLocaleString()}.`
+                : ""}{" "}
+              To disconnect, remove the connector in your AI client or sign out.
+            </p>
+          </div>
         </div>
-      </div>
+      ) : (
+        <>
+          {/* Authorization */}
+          <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5">
+            <ShieldCheckIcon className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">
+                Sign in to authorize — no API key
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                When you add the connector, it sends you here to sign in as
+                admin and approve access (OAuth). No key to paste. Revoke
+                anytime by removing the connector or signing out.
+              </p>
+            </div>
+          </div>
 
-      {/* Endpoint */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-foreground">MCP endpoint</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Add this URL to your AI client.
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-muted/40 px-3 py-2 font-mono text-sm text-foreground">
-            {endpoint || "…"}
-          </code>
-          {endpoint && <CopyButton value={endpoint} />}
-        </div>
-      </div>
+          {/* Endpoint */}
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <h2 className="text-sm font-semibold text-foreground">
+              MCP endpoint
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Add this URL to your AI client.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-muted/40 px-3 py-2 font-mono text-sm text-foreground">
+                {endpoint || "…"}
+              </code>
+              {endpoint && <CopyButton value={endpoint} />}
+            </div>
+          </div>
 
-      {/* Connect instructions */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-foreground">
-          Connect your AI
-        </h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Point an MCP client (Claude Desktop, Cursor, etc.) at the endpoint.
-          The client opens this site for you to sign in as admin and approve —
-          then it's connected.
-        </p>
-        <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-foreground">
-          <code>{configSnippet}</code>
-        </pre>
-      </div>
+          {/* Connect instructions */}
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <h2 className="text-sm font-semibold text-foreground">
+              Connect your AI
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Point an MCP client (Claude Desktop, Cursor, etc.) at the
+              endpoint. The client opens this site for you to sign in as admin
+              and approve — then it's connected.
+            </p>
+            <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed text-foreground">
+              <code>{configSnippet}</code>
+            </pre>
+          </div>
+        </>
+      )}
 
       {/* Activity log — what connected AIs have done */}
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
