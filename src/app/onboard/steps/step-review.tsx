@@ -56,6 +56,9 @@ function formatDob(s?: string) {
 export function StepReview({ data, note, onNoteChange }: StepReviewProps) {
   const { data: allPackages } = trpc.packages.list.useQuery()
   const { data: allServices } = trpc.services.list.useQuery()
+  const { data: allStates } = trpc.usStates.list.useQuery(undefined, {
+    enabled: data.country === "us",
+  })
 
   const selectedPackage = (allPackages ?? []).find(
     (p) => p.id === data.packageId,
@@ -68,9 +71,15 @@ export function StepReview({ data, note, onNoteChange }: StepReviewProps) {
     service: (allServices ?? []).find((s) => s.id === o.serviceId),
   }))
 
+  const selectedState =
+    data.country === "us"
+      ? (allStates ?? []).find((s) => s.code === data.state)
+      : undefined
+
   const packagePrice = selectedPackage?.price ?? 0
   const servicesTotal = selectedServices.reduce((sum, s) => sum + s.price, 0)
-  const grandTotal = packagePrice + servicesTotal
+  const stateFee = selectedState?.fee ?? 0
+  const grandTotal = packagePrice + servicesTotal + stateFee
 
   const director = data.director
   const companyItems: DetailItem[] = [
@@ -84,6 +93,16 @@ export function StepReview({ data, note, onNoteChange }: StepReviewProps) {
             : "—",
     },
     { label: "Company Name", value: data.companyName || "—" },
+    ...(data.country === "us"
+      ? [
+          {
+            label: "State",
+            value: selectedState
+              ? `${selectedState.name} (${selectedState.code})`
+              : "—",
+          },
+        ]
+      : []),
     {
       label: "SIC Code",
       value: data.sicCode
@@ -253,6 +272,11 @@ export function StepReview({ data, note, onNoteChange }: StepReviewProps) {
             <p className="text-base font-semibold text-foreground">
               Formation Total
             </p>
+            {selectedState && (
+              <p className="text-xs text-muted-foreground">
+                Includes ${stateFee} {selectedState.name} state filing fee
+              </p>
+            )}
             {wordpressOrders.length > 0 && (
               <p className="text-xs text-muted-foreground">
                 Web development billed separately

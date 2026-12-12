@@ -47,6 +47,8 @@ const directorInput = z.object({
 
 const createCompanySchema = z.object({
   country: z.enum(["us", "uk"]),
+  /** US only: 2-letter code of the state to register in (drives the filing fee). */
+  state: z.string().optional(),
   companyName: z.string().min(1),
   sicCode: z.string().min(1),
   sicDescription: z.string().optional(),
@@ -334,6 +336,7 @@ export const companiesRouter = router({
     .mutation(async ({ input }) => {
       const {
         country,
+        state,
         companyName,
         sicCode,
         sicDescription,
@@ -354,6 +357,29 @@ export const companiesRouter = router({
       )
       const bundledServiceIds = serviceIds.filter((id) => !wpServiceIds.has(id))
 
+      // US formations register in a specific state; its filing fee is billed
+      // on the formation invoice. Resolve it up front so a bad/disabled state
+      // fails before we create anything.
+      let usState: { code: string; name: string; fee: number } | null = null
+      if (country === "us") {
+        if (!state) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Select a state to register the LLC in.",
+          })
+        }
+        usState = await prisma.usState.findFirst({
+          where: { code: state.toUpperCase(), active: true },
+          select: { code: true, name: true, fee: true },
+        })
+        if (!usState) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "That state is not available for registration.",
+          })
+        }
+      }
+
       const slug = slugify(companyName)
       const hdrs = await headers()
 
@@ -368,6 +394,7 @@ export const companiesRouter = router({
         where: { id: org.id },
         data: {
           country,
+          state: usState?.code ?? null,
           sicCode,
           sicDescription: sicDescription ?? null,
           website: website || null,
@@ -423,12 +450,29 @@ export const companiesRouter = router({
           : []
       const pkgPrice = formationPkg?.price ?? 0
       const svcTotal = selectedSvcs.reduce((sum, s) => sum + s.price, 0)
-      const amount = pkgPrice + svcTotal
+      const stateFee = usState?.fee ?? 0
+      const amount = pkgPrice + svcTotal + stateFee
+
+      // Itemise the invoice so the client can see what they are paying for.
+      const invoiceItems: { title: string; amount: number }[] = []
+      if (formationPkg) {
+        invoiceItems.push({ title: formationPkg.title, amount: pkgPrice })
+      }
+      if (usState) {
+        invoiceItems.push({
+          title: `${usState.name} state filing fee`,
+          amount: stateFee,
+        })
+      }
+      for (const svc of selectedSvcs) {
+        invoiceItems.push({ title: svc.title, amount: svc.price })
+      }
 
       await prisma.invoice.create({
         data: {
           organizationId: org.id,
           amount,
+          items: invoiceItems,
           status: PaymentStatus.unpaid,
         },
       })

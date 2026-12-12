@@ -23,6 +23,7 @@ import { adminTasksRouter } from "./admin-tasks"
 import { mcpRouter } from "./mcp"
 import { favoritesRouter } from "./favorites"
 import { financeRouter } from "./finance"
+import { usStatesRouter } from "./us-states"
 
 export const appRouter = router({
   companies: companiesRouter,
@@ -49,6 +50,7 @@ export const appRouter = router({
   mcp: mcpRouter,
   favorites: favoritesRouter,
   finance: financeRouter,
+  usStates: usStatesRouter,
 })
 
 export type AppRouter = typeof appRouter

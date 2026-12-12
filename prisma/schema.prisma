@@ -1006,3 +1006,21 @@ model FinanceTransaction {
   @@index([date])
   @@map("finance_transaction")
 }
+
+/// A US state a client can register an LLC in, with the filing fee we charge
+/// for it. Admin-editable so fees can change without a deploy.
+model UsState {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  /// Filing fee added to the formation invoice, in USD.
+  fee       Float
+  /// Short client-facing hint, e.g. "No annual report".
+  note      String?
+  active    Boolean  @default(true)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("us_state")
+}

@@ -17,6 +17,7 @@ import {
   type WordpressPurchasePayload,
 } from "@/components/wordpress-checkout-dialog"
 import { StepCountry } from "./steps/step-country"
+import { StepState } from "./steps/step-state"
 import { StepName } from "./steps/step-name"
 import { StepSic } from "./steps/step-sic"
 import { StepPackage } from "./steps/step-package"
@@ -51,6 +52,8 @@ const directorSchema = z.object({
 
 export type FormValues = {
   country: "us" | "uk"
+  /** US only: 2-letter code of the state to register the LLC in. */
+  state?: string
   companyName: string
   sicCode: string
   sicDescription?: string
@@ -69,6 +72,7 @@ export type FormValues = {
 
 type StepId =
   | "country"
+  | "state"
   | "name"
   | "sic"
   | "documents"
@@ -83,6 +87,7 @@ type StepDef = { id: StepId; label: string }
 // US keeps the original step-by-step wizard.
 const US_STEPS: StepDef[] = [
   { id: "country", label: "Country" },
+  { id: "state", label: "State" },
   { id: "name", label: "Company Name" },
   { id: "sic", label: "SIC Code" },
   { id: "documents", label: "Documents" },
@@ -128,6 +133,7 @@ export default function OnboardPage() {
   const [isUploading, setIsUploading] = useState(false)
   const [documentsReady, setDocumentsReady] = useState(false)
   const [nameReady, setNameReady] = useState(false)
+  const [stateReady, setStateReady] = useState(false)
 
   const [importCompanyId, setImportCompanyId] = useState("")
   const [importAuthCode, setImportAuthCode] = useState("")
@@ -898,6 +904,13 @@ export default function OnboardPage() {
                       initialValue={formData.country}
                     />
                   )}
+                  {currentStep === "state" && (
+                    <StepState
+                      onNext={handleNext}
+                      initialValue={formData.state}
+                      onReady={setStateReady}
+                    />
+                  )}
                   {currentStep === "name" && (
                     <StepName
                       onNext={handleNext}
@@ -989,6 +1002,7 @@ export default function OnboardPage() {
                     disabled={
                       isUploading ||
                       (currentStep === "name" && !nameReady) ||
+                      (currentStep === "state" && !stateReady) ||
                       (currentStep === "documents" && !documentsReady)
                     }
                   >

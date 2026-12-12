@@ -31,6 +31,7 @@ import {
   ShieldIcon,
   Building2Icon,
   PackageIcon,
+  MapPinIcon,
   ConciergeBellIcon,
   ReceiptIcon,
   ShoppingCartIcon,
@@ -82,7 +83,10 @@ const links: {
     href: "/admin/formations",
     icon: Building2Icon,
     badge: "formations",
-    items: [{ title: "Packages", href: "/admin/packages", icon: PackageIcon }],
+    items: [
+      { title: "Packages", href: "/admin/packages", icon: PackageIcon },
+      { title: "US States", href: "/admin/states", icon: MapPinIcon },
+    ],
   },
   {
     title: "Services",
