@@ -17,14 +17,12 @@ import {
   type WordpressPurchasePayload,
 } from "@/components/wordpress-checkout-dialog"
 import { StepCountry } from "./steps/step-country"
-import { StepState } from "./steps/step-state"
-import { StepName } from "./steps/step-name"
-import { StepSic } from "./steps/step-sic"
 import { StepPackage } from "./steps/step-package"
 import { StepServices } from "./steps/step-services"
 import { StepDocuments } from "./steps/step-documents"
 import { StepDirector } from "./steps/step-director"
 import { StepDetails } from "./steps/step-details"
+import { StepUsDetails } from "./steps/step-us-details"
 import { StepReview } from "./steps/step-review"
 import { UsCompanyImport } from "@/components/us-company-import"
 import {
@@ -72,9 +70,7 @@ export type FormValues = {
 
 type StepId =
   | "country"
-  | "state"
-  | "name"
-  | "sic"
+  | "usDetails"
   | "documents"
   | "director"
   | "package"
@@ -87,9 +83,7 @@ type StepDef = { id: StepId; label: string }
 // US keeps the original step-by-step wizard.
 const US_STEPS: StepDef[] = [
   { id: "country", label: "Country" },
-  { id: "state", label: "State" },
-  { id: "name", label: "Company Name" },
-  { id: "sic", label: "SIC Code" },
+  { id: "usDetails", label: "Company Details" },
   { id: "documents", label: "Documents" },
   { id: "director", label: "Director" },
   { id: "package", label: "Package" },
@@ -132,8 +126,6 @@ export default function OnboardPage() {
   const [formData, setFormData] = useState<Partial<FormValues>>({})
   const [isUploading, setIsUploading] = useState(false)
   const [documentsReady, setDocumentsReady] = useState(false)
-  const [nameReady, setNameReady] = useState(false)
-  const [stateReady, setStateReady] = useState(false)
 
   const [importCompanyId, setImportCompanyId] = useState("")
   const [importAuthCode, setImportAuthCode] = useState("")
@@ -904,28 +896,11 @@ export default function OnboardPage() {
                       initialValue={formData.country}
                     />
                   )}
-                  {currentStep === "state" && (
-                    <StepState
-                      onNext={handleNext}
-                      initialValue={formData.state}
-                      onReady={setStateReady}
-                    />
-                  )}
-                  {currentStep === "name" && (
-                    <StepName
+                  {currentStep === "usDetails" && (
+                    <StepUsDetails
                       onNext={handleNext}
                       country={formData.country}
-                      initialValue={formData.companyName}
-                      onReady={setNameReady}
-                    />
-                  )}
-                  {currentStep === "sic" && (
-                    <StepSic
-                      onNext={handleNext}
-                      country={formData.country}
-                      initialCode={formData.sicCode}
-                      initialDescription={formData.sicDescription}
-                      initialWebsite={formData.website}
+                      formData={formData}
                     />
                   )}
                   {currentStep === "documents" && (
@@ -993,16 +968,14 @@ export default function OnboardPage() {
                   Back
                 </Button>
 
-                {currentStep === "details" ? (
-                  // The combined UK step renders its own "Continue" button.
+                {currentStep === "details" || currentStep === "usDetails" ? (
+                  // The combined UK/US steps render their own "Continue" button.
                   <span />
                 ) : currentStep !== lastStep ? (
                   <Button
                     onClick={triggerNext}
                     disabled={
                       isUploading ||
-                      (currentStep === "name" && !nameReady) ||
-                      (currentStep === "state" && !stateReady) ||
                       (currentStep === "documents" && !documentsReady)
                     }
                   >
