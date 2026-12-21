@@ -61,9 +61,6 @@ function DiscussionsInner() {
   return (
     <div className="flex h-[calc(100dvh-7rem)] flex-col">
       <div className="mb-4 flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-sky-500/10">
-          <MessagesSquareIcon className="size-5 text-sky-500" />
-        </div>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Discussions

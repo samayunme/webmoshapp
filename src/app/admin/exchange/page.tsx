@@ -16,12 +16,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import {
-  ArrowLeftRightIcon,
   UsersIcon,
   UserPlusIcon,
   SearchIcon,
   ArrowRightIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 export default function AdminExchangePage() {
   const utils = trpc.useUtils()
@@ -33,11 +33,10 @@ export default function AdminExchangePage() {
     <div className="w-full space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-sky-500/10">
-            <ArrowLeftRightIcon className="size-5 text-sky-500" />
-          </div>
           <div>
-            <h1 className="text-2xl font-semibold text-foreground">Exchange</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Exchange
+            </h1>
             <p className="text-sm text-muted-foreground">
               Clients with the exchange feature. Pick one to view their ledger.
             </p>
@@ -58,7 +57,7 @@ export default function AdminExchangePage() {
 
       {isLoading ? (
         <div className="flex justify-center py-16">
-          <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+          <BrandLoader size="sm" />
         </div>
       ) : !clients?.length ? (
         <Card>

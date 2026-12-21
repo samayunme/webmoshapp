@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { trpc } from "@/lib/trpc/client"
 import { CheckIcon } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 interface StepPackageProps {
   country: "us" | "uk" | undefined
@@ -45,7 +46,7 @@ export function StepPackage({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader size="sm" />
       </div>
     )
   }
@@ -82,6 +83,8 @@ export function StepPackage({
               key={pkg.id}
               type="button"
               onClick={() => setSelectedId(pkg.id)}
+              data-neu="tile"
+              data-selected={isSelected}
               className={`relative rounded-xl border p-5 text-left transition-all ${
                 isSelected
                   ? "border-sky-500 bg-sky-500/5 ring-1 ring-sky-500"

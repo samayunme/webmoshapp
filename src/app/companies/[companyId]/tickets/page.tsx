@@ -28,6 +28,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { LifeBuoyIcon, PlusIcon, PaperclipIcon, XIcon } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const statusBadge: Record<
   string,
@@ -91,7 +92,7 @@ export default function TicketsPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -100,7 +101,9 @@ export default function TicketsPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Support</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Support
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Create a ticket and our team will help you out.
           </p>

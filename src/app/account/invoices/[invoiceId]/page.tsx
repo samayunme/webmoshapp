@@ -9,6 +9,7 @@ import { formatInvoiceNumber } from "@/lib/invoice-number"
 import { InvoiceCoupon } from "@/components/invoice-coupon"
 import { InvoiceSummaryCard } from "@/components/invoice-summary-card"
 import { InvoicePayPanel } from "@/components/invoice-pay-panel"
+import { BrandLoader } from "@/components/brand-loader"
 
 export default function AccountInvoiceDetailPage({
   params,
@@ -26,7 +27,7 @@ export default function AccountInvoiceDetailPage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -58,7 +59,7 @@ export default function AccountInvoiceDetailPage({
           </Link>
         </Button>
         <div className="flex-1">
-          <h1 className="text-xl font-semibold text-foreground">
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
             Invoice {formatInvoiceNumber(invoice.number)}
           </h1>
           <p className="text-xs text-muted-foreground font-mono">

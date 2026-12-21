@@ -10,6 +10,7 @@ import {
   GlobeIcon,
   PackageIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 // Invoice payment status → ringed pill, matching the order pages' colour scheme.
 const STATUS_PILL: Record<string, { label: string; cls: string }> = {
@@ -48,7 +49,7 @@ export default function OrdersPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -61,7 +62,9 @@ export default function OrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">Orders</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Orders
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Your service orders and payment status.
         </p>

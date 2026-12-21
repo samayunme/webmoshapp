@@ -42,6 +42,7 @@ import {
   PlusIcon,
   InboxIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const statusMeta: Record<
   PayoutStatus,
@@ -138,7 +139,9 @@ export default function FreelancerPayoutsPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Payouts</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Payouts
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Withdraw your earned balance to your bank account.
           </p>
@@ -181,7 +184,7 @@ export default function FreelancerPayoutsPage() {
       {/* History */}
       {isLoading ? (
         <div className="flex items-center justify-center py-16">
-          <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+          <BrandLoader size="sm" />
         </div>
       ) : !payouts?.length ? (
         <Card>

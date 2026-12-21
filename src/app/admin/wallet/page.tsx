@@ -50,6 +50,7 @@ import {
   ChevronUpIcon,
   UsersIcon,
   SlidersHorizontalIcon,
+  EyeIcon,
 } from "lucide-react"
 import {
   statusBadge,
@@ -58,6 +59,7 @@ import {
   bankLabels,
   AdjustBalanceDialog,
 } from "@/components/admin-wallet-shared"
+import { BrandLoader } from "@/components/brand-loader"
 
 type WalletTx = inferRouterOutputs<AppRouter>["wallet"]["listAll"][number]
 type ClientBalance =
@@ -67,10 +69,12 @@ export default function AdminWalletPage() {
   const [view, setView] = useState<"balances" | "transactions">("balances")
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Client wallets</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Client wallets
+          </h1>
           <p className="text-sm text-muted-foreground">
             Review balances, verify top-ups, approve payouts, and adjust
             balances manually.
@@ -157,7 +161,7 @@ function BalancesView() {
           />
           {isLoading ? (
             <div className="flex justify-center py-12">
-              <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+              <BrandLoader size="sm" />
             </div>
           ) : !clients?.length ? (
             <div className="flex flex-col items-center gap-2 py-12 text-center">
@@ -212,8 +216,9 @@ function BalancesView() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="sm" asChild>
+                        <Button variant="outline" size="sm" asChild>
                           <Link href={`/admin/wallet/${c.userId}`}>
+                            <EyeIcon className="size-3.5" />
                             Details
                           </Link>
                         </Button>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono, Inter } from "next/font/google"
 import "./globals.css"
+import "./neu-theme.css"
 import { cn } from "@/lib/utils"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -90,8 +91,12 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
+    // next-themes writes the theme class and color-scheme onto <html> from a
+    // blocking script before React hydrates, so the server markup can never
+    // match. Suppressing here is the documented way to allow that one diff.
     <html
       lang="en"
+      suppressHydrationWarning
       className={cn(
         "h-full",
         "antialiased",

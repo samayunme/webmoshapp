@@ -28,6 +28,7 @@ import {
   Trash2Icon,
   ReceiptIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const paymentStatusStyle: Record<string, string> = {
   approved: "bg-emerald-500/15 text-emerald-500",
@@ -97,7 +98,7 @@ export default function AdminInvoiceDetailPage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }

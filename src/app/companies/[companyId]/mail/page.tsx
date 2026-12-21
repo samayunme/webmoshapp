@@ -23,6 +23,7 @@ import {
 import { MailIcon, DownloadIcon } from "lucide-react"
 import type { inferRouterOutputs } from "@trpc/server"
 import type { AppRouter } from "@/lib/trpc/routers"
+import { BrandLoader } from "@/components/brand-loader"
 
 type Mail = inferRouterOutputs<AppRouter>["mails"]["list"][number]
 
@@ -70,7 +71,7 @@ export default function MailPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -78,7 +79,9 @@ export default function MailPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">Mail</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Mail
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Incoming mail for your company
         </p>

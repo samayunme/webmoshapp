@@ -177,7 +177,9 @@ export default function WalletPage() {
     <div className="w-full space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Wallet</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Wallet
+          </h1>
           <p className="text-sm text-muted-foreground">
             Add money, pay invoices instantly, or withdraw your balance.
           </p>

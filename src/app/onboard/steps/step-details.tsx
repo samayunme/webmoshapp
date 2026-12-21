@@ -106,7 +106,10 @@ export function StepDetails({
         </SectionCard>
 
         {!nameReady ? (
-          <div className="relative ml-9 flex items-start gap-2.5 rounded-xl border border-dashed border-border bg-muted/30 px-5 py-5 text-sm text-muted-foreground sm:ml-12">
+          <div
+            data-neu="well"
+            className="relative ml-9 flex items-start gap-2.5 rounded-xl border border-dashed border-border bg-muted/30 px-5 py-5 text-sm text-muted-foreground sm:ml-12"
+          >
             <LockIcon className="mt-0.5 size-4 shrink-0" />
             <span>
               Run the availability check above to unlock SIC code, documents,

@@ -15,6 +15,7 @@ import {
   FieldError,
   FieldLabel,
 } from "@/components/ui/field"
+import { BrandLoader } from "@/components/brand-loader"
 
 const schema = z.object({
   usdToBdtRate: z.string(),
@@ -62,7 +63,7 @@ export default function AdminSettingsPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -70,7 +71,9 @@ export default function AdminSettingsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">Settings</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Settings
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Configure payment and exchange rate settings.
         </p>

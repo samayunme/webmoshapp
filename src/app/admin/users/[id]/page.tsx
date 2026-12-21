@@ -42,6 +42,7 @@ import {
   ArrowRightIcon,
   UserCogIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 type Tab = "companies" | "documents" | "payments" | "orders" | "tickets"
 
@@ -158,7 +159,7 @@ export default function AdminClientProfilePage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -258,7 +259,7 @@ export default function AdminClientProfilePage({
               </Avatar>
               <div className="min-w-0">
                 <div className="flex items-center gap-3">
-                  <h1 className="text-2xl font-semibold text-foreground">
+                  <h1 className="text-2xl font-bold tracking-tight text-foreground">
                     {user.name || "—"}
                   </h1>
                   {user.banned && (
@@ -392,7 +393,7 @@ export default function AdminClientProfilePage({
           <EmptyState icon={Building2Icon} message="No companies." />
         ) : !adminCompanies ? (
           <div className="flex justify-center py-10">
-            <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+            <BrandLoader size="sm" />
           </div>
         ) : (
           <CompaniesTable

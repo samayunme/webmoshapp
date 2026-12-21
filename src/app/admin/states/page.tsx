@@ -18,6 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { PlusIcon, Trash2Icon, MapPinIcon, Loader2Icon } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 type Draft = { fee: string; note: string; active: boolean; position: string }
 
@@ -94,7 +95,7 @@ export default function AdminStatesPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -102,7 +103,9 @@ export default function AdminStatesPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">US States</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          US States
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           States clients can register an LLC in. The fee is added to the
           formation invoice as its own line. Untick <em>Active</em> to hide a

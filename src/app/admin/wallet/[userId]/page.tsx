@@ -49,6 +49,7 @@ import {
   bankLabels,
   AdjustBalanceDialog,
 } from "@/components/admin-wallet-shared"
+import { BrandLoader } from "@/components/brand-loader"
 
 type WalletTx = inferRouterOutputs<AppRouter>["wallet"]["listAll"][number]
 
@@ -108,7 +109,7 @@ export default function AdminClientWalletPage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }

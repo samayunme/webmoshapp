@@ -212,10 +212,12 @@ export default function AdminEmailsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Email templates</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Email templates
+          </h1>
           <p className="text-sm text-muted-foreground">
             Every email the platform sends, grouped by who receives it. Edit the
             copy, disable an email, or reset it to the default.

@@ -5,7 +5,6 @@ import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import {
-  PlugIcon,
   CopyIcon,
   CheckIcon,
   Loader2Icon,
@@ -63,12 +62,9 @@ export default function McpPage() {
 }`
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="w-full max-w-4xl space-y-6">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
-          <PlugIcon className="size-6" />
-        </span>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             AI MCP

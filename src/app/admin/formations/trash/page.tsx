@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { Trash2Icon, ArrowLeftIcon, RotateCcwIcon } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 export default function FormationsTrashPage() {
   const utils = trpc.useUtils()
@@ -44,7 +45,7 @@ export default function FormationsTrashPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -58,7 +59,9 @@ export default function FormationsTrashPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Trash</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Trash
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Deleted formations. Restore, or permanently remove (deletes all
             linked data).

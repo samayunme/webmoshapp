@@ -20,7 +20,9 @@ export default function FreelancerProfilePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">Profile</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Profile
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Your freelancer account.
         </p>

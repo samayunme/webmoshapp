@@ -289,7 +289,10 @@ export function StepReview({ data, note, onNoteChange }: StepReviewProps) {
         </div>
 
         {/* Terms */}
-        <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/30 px-5 py-4">
+        <div
+          data-neu="well"
+          className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/30 px-5 py-4"
+        >
           <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">
             By placing this order, you agree to our{" "}

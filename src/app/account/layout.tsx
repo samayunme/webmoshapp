@@ -28,6 +28,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
 } from "@/components/ui/breadcrumb"
+import { BrandLoader } from "@/components/brand-loader"
 
 const ACCOUNT_TABS: MobileTab[] = [
   { title: "Home", href: "/dashboard", icon: LayoutDashboardIcon, exact: true },
@@ -96,7 +97,7 @@ export default function AccountLayout({
   if (authPending || (session && !isAdmin && companiesLoading)) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -111,7 +112,7 @@ export default function AccountLayout({
   }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="neu">
       <UserSidebar
         user={{
           name: session.user?.name || "",

@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { PlusIcon, PencilIcon, Trash2Icon, Package } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 export default function AdminPackagesPage() {
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -33,7 +34,7 @@ export default function AdminPackagesPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -42,7 +43,9 @@ export default function AdminPackagesPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Packages</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Packages
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Manage formation packages and pricing.
           </p>

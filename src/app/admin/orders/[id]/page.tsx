@@ -17,6 +17,7 @@ import {
   FileTextIcon,
   DownloadIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const DOC_STATUS: Record<string, string> = {
   approved:
@@ -80,7 +81,7 @@ export default function AdminOrderDetailPage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }

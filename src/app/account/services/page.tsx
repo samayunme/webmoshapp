@@ -34,6 +34,7 @@ import {
   WordpressCheckoutDialog,
   type WordpressPurchasePayload,
 } from "@/components/wordpress-checkout-dialog"
+import { BrandLoader } from "@/components/brand-loader"
 
 type Service = {
   id: string
@@ -135,7 +136,7 @@ export default function AccountServicesPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -212,7 +213,7 @@ export default function AccountServicesPage() {
   return (
     <div className="w-full space-y-8">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Services
         </h1>
         <p className="mt-1.5 text-muted-foreground">

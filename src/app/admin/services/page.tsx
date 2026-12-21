@@ -20,6 +20,7 @@ import {
   Trash2Icon,
   ConciergeBellIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const CATEGORY: Record<string, { label: string; cls: string }> = {
   stripe: {
@@ -53,7 +54,7 @@ export default function AdminServicesPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -62,7 +63,9 @@ export default function AdminServicesPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Services</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Services
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Manage additional services and pricing.
           </p>

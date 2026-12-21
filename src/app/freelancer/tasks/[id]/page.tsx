@@ -45,6 +45,7 @@ import {
   RotateCcwIcon,
   NotebookPenIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const priorityStyles: Record<TaskPriority, string> = {
   low: "bg-emerald-500/15 text-emerald-500 ring-emerald-500/25",
@@ -180,7 +181,7 @@ export default function FreelancerTaskDetailPage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }

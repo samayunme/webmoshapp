@@ -15,6 +15,7 @@ import {
   ReceiptIcon,
   MonitorIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const TONES: Record<string, string> = {
   emerald: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
@@ -129,7 +130,7 @@ export default function AccountOrderDetailPage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }

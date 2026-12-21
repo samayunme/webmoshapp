@@ -315,13 +315,10 @@ export default function FinancePage() {
     txnMonth === "all" ? txns : txns.filter((t) => ymOf(t.date) === txnMonth)
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <WalletIcon className="size-6" />
-          </span>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Finance

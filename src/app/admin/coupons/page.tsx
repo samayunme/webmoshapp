@@ -40,6 +40,7 @@ import {
   TicketPercentIcon,
   XIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 type Coupon = inferRouterOutputs<AppRouter>["coupons"]["list"][number]
 
@@ -323,7 +324,7 @@ export default function AdminCouponsPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -332,7 +333,9 @@ export default function AdminCouponsPage() {
     <div className="w-full space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Coupons</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Coupons
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Create discount codes customers can apply on any service payment.
           </p>

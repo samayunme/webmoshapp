@@ -35,6 +35,7 @@ import {
   ShoppingCartIcon,
   TrendingUpIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const filingStatusStyles: Record<string, string> = {
   requested:
@@ -128,21 +129,23 @@ function SectionTitle({
   )
 }
 
+// The tile surface is deliberately neutral (`bg-card`). A neumorphic shape is
+// produced by a light/dark shadow pair over the shared page colour, so a
+// tinted surface cannot read as raised — the tint cancels the illusion. The
+// colour that carries the meaning lives on the solid icon chip instead, which
+// keeps each tile identifiable at a glance. See src/app/neu-theme.css.
 const tileTones: Record<
   "violet" | "sky" | "amber" | "emerald" | "rose",
   { bg: string; chip: string }
 > = {
-  violet: { bg: "bg-violet-50 dark:bg-violet-500/10", chip: "bg-violet-500" },
-  sky: { bg: "bg-sky-50 dark:bg-sky-500/10", chip: "bg-sky-500" },
-  amber: { bg: "bg-amber-50 dark:bg-amber-500/10", chip: "bg-amber-500" },
-  emerald: {
-    bg: "bg-emerald-50 dark:bg-emerald-500/10",
-    chip: "bg-emerald-500",
-  },
-  rose: { bg: "bg-rose-50 dark:bg-rose-500/10", chip: "bg-rose-500" },
+  violet: { bg: "bg-card", chip: "bg-violet-500" },
+  sky: { bg: "bg-card", chip: "bg-sky-500" },
+  amber: { bg: "bg-card", chip: "bg-amber-500" },
+  emerald: { bg: "bg-card", chip: "bg-emerald-500" },
+  rose: { bg: "bg-card", chip: "bg-rose-500" },
 }
 
-/** Colourful pastel stat tile with a solid icon chip. */
+/** Stat tile: neutral soft surface with a solid colour-coded icon chip. */
 function StatTile({
   icon: Icon,
   label,
@@ -165,20 +168,24 @@ function StatTile({
     <Link
       href={href}
       title={title}
-      className={`group relative overflow-hidden rounded-2xl p-5 ring-1 ring-inset ring-black/5 transition-all hover:-translate-y-0.5 hover:shadow-md dark:ring-white/5 ${t.bg}`}
+      className={`group flex items-center gap-4 rounded-2xl p-4 ring-1 ring-inset ring-black/5 transition-all hover:-translate-y-0.5 hover:shadow-md dark:ring-white/5 ${t.bg}`}
     >
       <span
-        className={`flex size-11 items-center justify-center rounded-xl text-white shadow-sm ${t.chip}`}
+        className={`flex size-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ${t.chip}`}
       >
         <Icon className="size-5" />
       </span>
-      <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums text-foreground">
-        {value}
-      </p>
-      <p className="mt-1 text-sm font-medium text-foreground/80">{label}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground transition-colors group-hover:text-foreground/60">
-        {hint}
-      </p>
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-muted-foreground">
+          {label}
+        </span>
+        <span className="block text-2xl font-bold leading-tight tracking-tight tabular-nums text-foreground">
+          {value}
+        </span>
+        <span className="block truncate text-xs text-muted-foreground transition-colors group-hover:text-foreground/60">
+          {hint}
+        </span>
+      </span>
     </Link>
   )
 }
@@ -242,7 +249,7 @@ export default function AdminDashboardPage() {
   if (isLoading || !stats) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -292,7 +299,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Colourful stat tiles */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatTile
           icon={DollarSignIcon}
           tone="violet"
@@ -332,241 +339,118 @@ export default function AdminDashboardPage() {
           href="/admin/formations?status=completed"
           title="Formations marked completed."
         />
-        {!!counts?.stuck && (
-          <StatTile
-            icon={AlertTriangleIcon}
-            tone="rose"
-            label="Stuck"
-            value={counts.stuck}
-            hint="Unchanged too long — needs a push"
-            href="/admin/orders?stuck=1"
-            title="Orders/formations with no change past their stuck threshold (default 5 days)."
-          />
-        )}
+        <StatTile
+          icon={AlertTriangleIcon}
+          tone="rose"
+          label="Stuck"
+          value={counts?.stuck ?? 0}
+          hint={counts?.stuck ? "Needs a push" : "Nothing stuck"}
+          href="/admin/orders?stuck=1"
+          title="Orders/formations with no change past their stuck threshold (default 5 days)."
+        />
       </div>
 
-      {/* Charts */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="rounded-2xl shadow-sm lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between text-base font-semibold">
-              <SectionTitle icon={TrendingUpIcon} tone="violet">
-                Revenue trend
-              </SectionTitle>
-              <span className="text-xs font-medium text-muted-foreground">
-                Last 6 months
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <RevenueAreaChart data={chartData?.revenueTrend ?? []} />
-          </CardContent>
-        </Card>
-        <Card className="rounded-2xl shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">
-              <SectionTitle icon={ShoppingCartIcon} tone="sky">
-                Orders by status
-              </SectionTitle>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {chartData?.ordersByStatus.length ? (
-              <OrdersBarChart data={chartData.ordersByStatus} />
-            ) : (
-              <p className="py-16 text-center text-sm text-muted-foreground">
-                No orders yet.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Needs attention: 4 expanded widgets */}
-      <div>
-        <div className="mb-3 flex items-center gap-2">
-          <AlertTriangleIcon className="size-4 text-amber-500" />
-          <h2 className="text-base font-semibold text-foreground">
-            Needs attention
-          </h2>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {/* Documents to review */}
+      {/* Two-column layout: day-to-day work on the left, status at a glance on the right */}
+      <div className="grid items-start gap-5 xl:grid-cols-3">
+        <div className="space-y-5 xl:col-span-2">
           <Card className="rounded-2xl shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center justify-between text-base font-semibold">
-                <SectionTitle icon={FileTextIcon} tone="violet">
-                  Documents
+                <SectionTitle icon={TrendingUpIcon} tone="violet">
+                  Revenue trend
                 </SectionTitle>
-                <Badge variant={docsToReview?.length ? "default" : "outline"}>
-                  {docsToReview?.length ?? 0}
-                </Badge>
+                <span className="text-xs font-medium text-muted-foreground">
+                  Last 6 months
+                </span>
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {!docsToReview?.length ? (
-                <p className="py-6 text-center text-base text-muted-foreground">
-                  Nothing awaiting review.
-                </p>
-              ) : (
-                <div className="divide-y divide-border">
-                  {docsToReview.map((d) => (
-                    <div
-                      key={d.id}
-                      className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-base font-medium">
-                            {d.name}
-                          </p>
-                          <p className="truncate text-sm text-muted-foreground">
-                            <span className="uppercase">
-                              {d.organization?.name ?? "—"}
-                            </span>
-                            {d.directorNames && d.directorNames.length > 0 && (
-                              <> · {d.directorNames.join(", ")}</>
-                            )}
-                          </p>
-                        </div>
-                        {d.value && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 shrink-0 gap-1 px-2"
-                            asChild
-                          >
-                            <a
-                              href={d.value}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <ExternalLinkIcon className="size-3.5" />
-                              View
-                            </a>
-                          </Button>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 flex-1 gap-1 px-2 text-emerald-500 hover:text-emerald-500"
-                          disabled={reviewDoc.isPending}
-                          onClick={() =>
-                            reviewDoc.mutate({
-                              documentId: d.id,
-                              status: "approved",
-                            })
-                          }
-                        >
-                          <CheckIcon className="size-3.5" />
-                          Accept
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 flex-1 gap-1 px-2 text-red-500 hover:text-red-500"
-                          onClick={() =>
-                            setRejectDoc({ id: d.id, name: d.name })
-                          }
-                        >
-                          <XIcon className="size-3.5" />
-                          Reject
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <RevenueAreaChart data={chartData?.revenueTrend ?? []} />
             </CardContent>
           </Card>
 
-          {/* Invoices to review */}
-          <Card className="rounded-2xl shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between text-base font-semibold">
-                <SectionTitle icon={ReceiptIcon} tone="emerald">
-                  Invoices
-                </SectionTitle>
-                <Link
-                  href="/admin/invoices"
-                  className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
-                >
-                  View all
-                  <ArrowRightIcon className="size-3" />
-                </Link>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {!invoicesToReview?.length ? (
-                <p className="py-6 text-center text-base text-muted-foreground">
-                  No invoices yet.
-                </p>
-              ) : (
-                <div className="divide-y divide-border">
-                  {invoicesToReview.map((inv) => {
-                    const actionable =
-                      inv.status === "processing" ||
-                      inv.status === "unpaid" ||
-                      inv.status === "rejected"
-                    return (
-                      <div
-                        key={inv.id}
-                        className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline gap-2">
-                              <p className="truncate text-base font-semibold">
-                                ${inv.amount}
+          {/* Needs attention: the two queues with actions */}
+          <section aria-labelledby="attention-heading" className="space-y-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangleIcon className="size-4 text-amber-500" />
+              <h2
+                id="attention-heading"
+                className="text-base font-semibold text-foreground"
+              >
+                Needs attention
+              </h2>
+            </div>
+            <div className="grid gap-5 md:grid-cols-2">
+              {/* Documents to review */}
+              <Card className="rounded-2xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between text-base font-semibold">
+                    <SectionTitle icon={FileTextIcon} tone="violet">
+                      Documents
+                    </SectionTitle>
+                    <Badge
+                      variant={docsToReview?.length ? "default" : "outline"}
+                    >
+                      {docsToReview?.length ?? 0}
+                    </Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {!docsToReview?.length ? (
+                    <p className="py-6 text-center text-base text-muted-foreground">
+                      Nothing awaiting review.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {docsToReview.map((d) => (
+                        <div
+                          key={d.id}
+                          className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-base font-medium">
+                                {d.name}
                               </p>
-                              <span className="font-mono text-xs text-muted-foreground">
-                                {formatInvoiceNumber(inv.number)}
-                              </span>
+                              <p className="truncate text-sm text-muted-foreground">
+                                <span className="uppercase">
+                                  {d.organization?.name ?? "—"}
+                                </span>
+                                {d.directorNames &&
+                                  d.directorNames.length > 0 && (
+                                    <> · {d.directorNames.join(", ")}</>
+                                  )}
+                              </p>
                             </div>
-                            <p className="truncate text-sm text-muted-foreground">
-                              <span className="uppercase">
-                                {inv.organization?.name ?? "—"}
-                              </span>
-                              {inv.owner && (
-                                <> · {inv.owner.name ?? inv.owner.email}</>
-                              )}
-                              {inv.transactionId && (
-                                <>
-                                  {" "}
-                                  ·{" "}
-                                  <span className="font-mono">
-                                    {inv.transactionId}
-                                  </span>
-                                </>
-                              )}
-                            </p>
+                            {d.value && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 shrink-0 gap-1 px-2"
+                                asChild
+                              >
+                                <a
+                                  href={d.value}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <ExternalLinkIcon className="size-3.5" />
+                                  View
+                                </a>
+                              </Button>
+                            )}
                           </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            <FilingStatusPill status={inv.status} />
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 shrink-0 gap-1 px-2"
-                              asChild
-                            >
-                              <Link href="/admin/invoices">
-                                <ExternalLinkIcon className="size-3.5" />
-                                View
-                              </Link>
-                            </Button>
-                          </div>
-                        </div>
-                        {actionable && inv.status === "processing" && (
                           <div className="flex items-center gap-2">
                             <Button
                               size="sm"
                               variant="outline"
                               className="h-8 flex-1 gap-1 px-2 text-emerald-500 hover:text-emerald-500"
-                              disabled={approveInvoice.isPending}
+                              disabled={reviewDoc.isPending}
                               onClick={() =>
-                                approveInvoice.mutate({ id: inv.id })
+                                reviewDoc.mutate({
+                                  documentId: d.id,
+                                  status: "approved",
+                                })
                               }
                             >
                               <CheckIcon className="size-3.5" />
@@ -577,67 +461,345 @@ export default function AdminDashboardPage() {
                               variant="outline"
                               className="h-8 flex-1 gap-1 px-2 text-red-500 hover:text-red-500"
                               onClick={() =>
-                                setRejectInvoice({
-                                  id: inv.id,
-                                  amount: inv.amount,
-                                })
+                                setRejectDoc({ id: d.id, name: d.name })
                               }
                             >
                               <XIcon className="size-3.5" />
                               Reject
                             </Button>
                           </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Invoices to review */}
+              <Card className="rounded-2xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between text-base font-semibold">
+                    <SectionTitle icon={ReceiptIcon} tone="emerald">
+                      Invoices
+                    </SectionTitle>
+                    <Link
+                      href="/admin/invoices"
+                      className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
+                    >
+                      View all
+                      <ArrowRightIcon className="size-3" />
+                    </Link>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {!invoicesToReview?.length ? (
+                    <p className="py-6 text-center text-base text-muted-foreground">
+                      No invoices yet.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {invoicesToReview.map((inv) => {
+                        const actionable =
+                          inv.status === "processing" ||
+                          inv.status === "unpaid" ||
+                          inv.status === "rejected"
+                        return (
+                          <div
+                            key={inv.id}
+                            className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-baseline gap-2">
+                                  <p className="truncate text-base font-semibold">
+                                    ${inv.amount}
+                                  </p>
+                                  <span className="font-mono text-xs text-muted-foreground">
+                                    {formatInvoiceNumber(inv.number)}
+                                  </span>
+                                </div>
+                                <p className="truncate text-sm text-muted-foreground">
+                                  <span className="uppercase">
+                                    {inv.organization?.name ?? "—"}
+                                  </span>
+                                  {inv.owner && (
+                                    <> · {inv.owner.name ?? inv.owner.email}</>
+                                  )}
+                                  {inv.transactionId && (
+                                    <>
+                                      {" "}
+                                      ·{" "}
+                                      <span className="font-mono">
+                                        {inv.transactionId}
+                                      </span>
+                                    </>
+                                  )}
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-2">
+                                <FilingStatusPill status={inv.status} />
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 shrink-0 gap-1 px-2"
+                                  asChild
+                                >
+                                  <Link href="/admin/invoices">
+                                    <ExternalLinkIcon className="size-3.5" />
+                                    View
+                                  </Link>
+                                </Button>
+                              </div>
+                            </div>
+                            {actionable && inv.status === "processing" && (
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 flex-1 gap-1 px-2 text-emerald-500 hover:text-emerald-500"
+                                  disabled={approveInvoice.isPending}
+                                  onClick={() =>
+                                    approveInvoice.mutate({ id: inv.id })
+                                  }
+                                >
+                                  <CheckIcon className="size-3.5" />
+                                  Accept
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 flex-1 gap-1 px-2 text-red-500 hover:text-red-500"
+                                  onClick={() =>
+                                    setRejectInvoice({
+                                      id: inv.id,
+                                      amount: inv.amount,
+                                    })
+                                  }
+                                >
+                                  <XIcon className="size-3.5" />
+                                  Reject
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </section>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            {/* Recent orders */}
+            <Card className="rounded-2xl shadow-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-base font-semibold">
+                  <SectionTitle icon={ShoppingCartIcon} tone="sky">
+                    Orders
+                  </SectionTitle>
+                  <Link
+                    href="/admin/orders"
+                    className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
+                  >
+                    View all
+                    <ArrowRightIcon className="size-3" />
+                  </Link>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {!recentOrders?.length ? (
+                  <p className="py-6 text-center text-base text-muted-foreground">
+                    No orders yet.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {recentOrders.map((o) => (
+                      <Link
+                        key={o.id}
+                        href="/admin/orders"
+                        className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 transition-colors hover:opacity-80"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-base font-medium">
+                            {o.service?.title ?? "Service"}
+                          </p>
+                          <p className="truncate text-sm text-muted-foreground">
+                            <span className="uppercase">
+                              {o.organization?.name ?? "—"}
+                            </span>{" "}
+                            · {new Date(o.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3">
+                          <FilingStatusPill status={o.status} />
+                          <ArrowRightIcon className="size-4 text-muted-foreground" />
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Recent tickets */}
+            <Card className="rounded-2xl shadow-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-base font-semibold">
+                  <SectionTitle icon={LifeBuoyIcon} tone="amber">
+                    Tickets
+                  </SectionTitle>
+                  <Link
+                    href="/admin/tickets"
+                    className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
+                  >
+                    View all
+                    <ArrowRightIcon className="size-3" />
+                  </Link>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {!recentTickets?.length ? (
+                  <p className="py-6 text-center text-base text-muted-foreground">
+                    No tickets yet.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {recentTickets.map((t) => (
+                      <Link
+                        key={t.id}
+                        href={`/admin/tickets/${t.id}`}
+                        className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 transition-colors hover:opacity-80"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-base font-medium">
+                            {t.subject}
+                          </p>
+                          <p className="truncate text-sm text-muted-foreground">
+                            {t.user?.name ?? t.user?.email ?? "—"}
+                            {t.organization && (
+                              <>
+                                {" "}
+                                ·{" "}
+                                <span className="uppercase">
+                                  {t.organization.name}
+                                </span>
+                              </>
+                            )}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3">
+                          <PriorityPill priority={t.priority} />
+                          <ArrowRightIcon className="size-4 text-muted-foreground" />
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <AdminTaskManager />
+        </div>
+
+        <div className="space-y-5">
+          <Card className="rounded-2xl shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base font-semibold">
+                <SectionTitle icon={ShoppingCartIcon} tone="sky">
+                  Orders by status
+                </SectionTitle>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {chartData?.ordersByStatus.length ? (
+                <OrdersBarChart data={chartData.ordersByStatus} />
+              ) : (
+                <p className="py-16 text-center text-sm text-muted-foreground">
+                  No orders yet.
+                </p>
               )}
             </CardContent>
           </Card>
 
-          {/* Recent orders */}
+          {/* Compliance deadline tracker */}
           <Card className="rounded-2xl shadow-sm">
             <CardHeader>
-              <CardTitle className="flex items-center justify-between text-base font-semibold">
-                <SectionTitle icon={ShoppingCartIcon} tone="sky">
-                  Orders
+              <CardTitle className="text-base font-semibold">
+                <SectionTitle icon={AlertTriangleIcon} tone="red">
+                  Compliance deadlines
                 </SectionTitle>
-                <Link
-                  href="/admin/orders"
-                  className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
-                >
-                  View all
-                  <ArrowRightIcon className="size-3" />
-                </Link>
               </CardTitle>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
+                {(["overdue", "d30", "d60", "d90"] as const).map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => setBucket(b)}
+                    aria-pressed={bucket === b}
+                    className={`flex items-center justify-center rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap ring-1 ring-inset transition-colors ${
+                      bucket === b
+                        ? bucketStyles[b]
+                        : "bg-transparent text-muted-foreground ring-border hover:bg-muted/40"
+                    }`}
+                  >
+                    {bucketLabels[b]}
+                    <span className="ml-1.5 text-xs opacity-70">
+                      {compliance?.counts[b] ?? 0}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </CardHeader>
             <CardContent>
-              {!recentOrders?.length ? (
+              {bucketItems.length === 0 ? (
                 <p className="py-6 text-center text-base text-muted-foreground">
-                  No orders yet.
+                  Nothing in this bucket.
                 </p>
               ) : (
-                <div className="divide-y divide-border">
-                  {recentOrders.map((o) => (
+                <div className="max-h-96 divide-y divide-border overflow-y-auto">
+                  {bucketItems.map((item, i) => (
                     <Link
-                      key={o.id}
-                      href="/admin/orders"
-                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 transition-colors hover:opacity-80"
+                      key={`${item.orgId}-${item.kind}-${i}`}
+                      href={`/admin/formations/${item.orgId}`}
+                      className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 transition-colors hover:opacity-80"
                     >
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0">
                         <p className="truncate text-base font-medium">
-                          {o.service?.title ?? "Service"}
+                          {item.orgName}
                         </p>
-                        <p className="truncate text-sm text-muted-foreground">
-                          <span className="uppercase">
-                            {o.organization?.name ?? "—"}
-                          </span>{" "}
-                          · {new Date(o.createdAt).toLocaleDateString()}
+                        <p className="text-sm text-muted-foreground">
+                          {item.kind === "confirmation"
+                            ? "Confirmation statement"
+                            : "Annual accounts"}
+                          {item.country
+                            ? ` · ${item.country.toUpperCase()}`
+                            : ""}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-3">
-                        <FilingStatusPill status={o.status} />
+                        <div className="text-right">
+                          <p
+                            className={`text-base font-semibold ${
+                              item.days < 0 || item.days <= 30
+                                ? "text-red-500"
+                                : ""
+                            }`}
+                          >
+                            {new Date(item.due).toLocaleDateString(undefined, {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.days < 0
+                              ? `${Math.abs(item.days)}d overdue`
+                              : `in ${item.days}d`}
+                          </p>
+                        </div>
                         <ArrowRightIcon className="size-4 text-muted-foreground" />
                       </div>
                     </Link>
@@ -647,56 +809,45 @@ export default function AdminDashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Recent tickets */}
+          {/* Recent activity */}
           <Card className="rounded-2xl shadow-sm">
             <CardHeader>
-              <CardTitle className="flex items-center justify-between text-base font-semibold">
-                <SectionTitle icon={LifeBuoyIcon} tone="amber">
-                  Tickets
+              <CardTitle className="text-base font-semibold">
+                <SectionTitle icon={CalendarIcon} tone="violet">
+                  Recent activity
                 </SectionTitle>
-                <Link
-                  href="/admin/tickets"
-                  className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
-                >
-                  View all
-                  <ArrowRightIcon className="size-3" />
-                </Link>
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {!recentTickets?.length ? (
+              {!activity?.length ? (
                 <p className="py-6 text-center text-base text-muted-foreground">
-                  No tickets yet.
+                  No recent activity.
                 </p>
               ) : (
                 <div className="divide-y divide-border">
-                  {recentTickets.map((t) => (
+                  {activity.slice(0, 5).map((a) => (
                     <Link
-                      key={t.id}
-                      href={`/admin/tickets/${t.id}`}
-                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 transition-colors hover:opacity-80"
+                      key={a.id}
+                      href={a.href}
+                      className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-base font-medium">
-                          {t.subject}
+                          {a.title}
                         </p>
                         <p className="truncate text-sm text-muted-foreground">
-                          {t.user?.name ?? t.user?.email ?? "—"}
-                          {t.organization && (
-                            <>
-                              {" "}
-                              ·{" "}
-                              <span className="uppercase">
-                                {t.organization.name}
-                              </span>
-                            </>
-                          )}
+                          <span className="capitalize">{a.subtitle}</span>
+                          {a.status ? ` · ${a.status}` : ""}
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-3">
-                        <PriorityPill priority={t.priority} />
-                        <ArrowRightIcon className="size-4 text-muted-foreground" />
-                      </div>
+                      <span className="shrink-0 text-sm text-muted-foreground">
+                        {new Date(a.when).toLocaleString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "numeric",
+                        })}
+                      </span>
                     </Link>
                   ))}
                 </div>
@@ -704,138 +855,6 @@ export default function AdminDashboardPage() {
             </CardContent>
           </Card>
         </div>
-      </div>
-
-      {/* Compliance deadline tracker */}
-      <Card className="rounded-2xl shadow-sm">
-        <CardHeader>
-          <CardTitle className="flex flex-wrap items-center justify-between gap-3 text-base font-semibold">
-            <SectionTitle icon={AlertTriangleIcon} tone="red">
-              Compliance deadlines
-            </SectionTitle>
-            <div className="flex flex-wrap gap-1">
-              {(["overdue", "d30", "d60", "d90"] as const).map((b) => (
-                <button
-                  key={b}
-                  type="button"
-                  onClick={() => setBucket(b)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition-colors ${
-                    bucket === b
-                      ? bucketStyles[b]
-                      : "bg-transparent text-muted-foreground ring-border hover:bg-muted/40"
-                  }`}
-                >
-                  {bucketLabels[b]}
-                  <span className="ml-1.5 text-xs opacity-70">
-                    {compliance?.counts[b] ?? 0}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {bucketItems.length === 0 ? (
-            <p className="py-6 text-center text-base text-muted-foreground">
-              Nothing in this bucket.
-            </p>
-          ) : (
-            <div className="divide-y divide-border">
-              {bucketItems.map((item, i) => (
-                <Link
-                  key={`${item.orgId}-${item.kind}-${i}`}
-                  href={`/admin/formations/${item.orgId}`}
-                  className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 transition-colors hover:opacity-80"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-base font-medium">
-                      {item.orgName}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {item.kind === "confirmation"
-                        ? "Confirmation statement"
-                        : "Annual accounts"}
-                      {item.country ? ` · ${item.country.toUpperCase()}` : ""}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    <div className="text-right">
-                      <p
-                        className={`text-base font-semibold ${
-                          item.days < 0 || item.days <= 30 ? "text-red-500" : ""
-                        }`}
-                      >
-                        {new Date(item.due).toLocaleDateString(undefined, {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.days < 0
-                          ? `${Math.abs(item.days)}d overdue`
-                          : `in ${item.days}d`}
-                      </p>
-                    </div>
-                    <ArrowRightIcon className="size-4 text-muted-foreground" />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Task manager + Recent activity side by side */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Task manager (manual) */}
-        <AdminTaskManager />
-
-        {/* Recent activity */}
-        <Card className="rounded-2xl shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">
-              <SectionTitle icon={CalendarIcon} tone="violet">
-                Recent activity
-              </SectionTitle>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {!activity?.length ? (
-              <p className="py-6 text-center text-base text-muted-foreground">
-                No recent activity.
-              </p>
-            ) : (
-              <div className="divide-y divide-border">
-                {activity.slice(0, 5).map((a) => (
-                  <Link
-                    key={a.id}
-                    href={a.href}
-                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-medium">
-                        {a.title}
-                      </p>
-                      <p className="truncate text-sm text-muted-foreground">
-                        <span className="capitalize">{a.subtitle}</span>
-                        {a.status ? ` · ${a.status}` : ""}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-sm text-muted-foreground">
-                      {new Date(a.when).toLocaleString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        hour: "numeric",
-                        minute: "numeric",
-                      })}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
       </div>
 
       {/* Reject document dialog */}

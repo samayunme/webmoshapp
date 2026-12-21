@@ -55,6 +55,7 @@ import {
   DirectorEditDialog,
   type EditableDirector,
 } from "@/components/director-edit-dialog"
+import { BrandLoader } from "@/components/brand-loader"
 
 function toDateInput(d: Date | string | null | undefined): string {
   if (!d) return ""
@@ -341,7 +342,7 @@ export default function FormationDetailPage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -357,7 +358,7 @@ export default function FormationDetailPage({
   const owner = org.members.find((m) => m.role === "owner")?.user
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-3">
       <DeleteConfirmDialog
         open={!!invDeleteTarget}
         onOpenChange={(o) => !o && setInvDeleteTarget(null)}
@@ -413,258 +414,253 @@ export default function FormationDetailPage({
           website: org.website,
           directors: org.directors,
         }}
-      />
+        aside={
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base font-semibold">
+                  <SectionHeading icon={SettingsIcon} tone="violet">
+                    Admin Settings
+                  </SectionHeading>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={onAdminSave} className="space-y-4">
+                  <div className="flex items-start gap-3">
+                    <FileTextIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                    <div className="flex-1">
+                      <p className="text-xs text-muted-foreground">Status</p>
+                      <MultiSelect
+                        single
+                        values={[adminStatus]}
+                        onValuesChange={(vals) =>
+                          setAdminStatus(vals[0] ?? "pending")
+                        }
+                      >
+                        <MultiSelectTrigger className="mt-1 h-8 w-44">
+                          <MultiSelectValue />
+                        </MultiSelectTrigger>
+                        <MultiSelectContent>
+                          <MultiSelectItem value="pending">
+                            Pending
+                          </MultiSelectItem>
+                          <MultiSelectItem value="processing">
+                            Processing
+                          </MultiSelectItem>
+                          <MultiSelectItem value="completed">
+                            Completed
+                          </MultiSelectItem>
+                          <MultiSelectItem value="rejected">
+                            Rejected
+                          </MultiSelectItem>
+                        </MultiSelectContent>
+                      </MultiSelect>
+                    </div>
+                  </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        {/* Main column — filing history */}
-        <div className="space-y-6 lg:col-span-2">
-          <FilingHistoryCard orgId={id} />
-        </div>
+                  {org.country === "uk" && (
+                    <>
+                      <div className="flex items-start gap-3">
+                        <HashIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                        <div className="flex-1">
+                          <p className="text-xs text-muted-foreground">
+                            Company ID (Companies House)
+                          </p>
+                          <Controller
+                            control={adminControl}
+                            name="companyId"
+                            render={({ field, fieldState }) => (
+                              <div className="space-y-1">
+                                <Input
+                                  className="mt-1 h-8 text-sm"
+                                  placeholder="e.g. 12345678"
+                                  {...field}
+                                />
+                                {fieldState.error && (
+                                  <p className="text-xs text-red-500">
+                                    {fieldState.error.message}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-3">
+                        <HashIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                        <div className="flex-1">
+                          <p className="text-xs text-muted-foreground">
+                            Auth Code
+                          </p>
+                          <Controller
+                            control={adminControl}
+                            name="authCode"
+                            render={({ field, fieldState }) => (
+                              <div className="space-y-1">
+                                <Input
+                                  className="mt-1 h-8 text-sm"
+                                  placeholder="Enter auth code"
+                                  {...field}
+                                />
+                                {fieldState.error && (
+                                  <p className="text-xs text-red-500">
+                                    {fieldState.error.message}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          />
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Filing deadlines are pulled automatically from Companies
+                        House.
+                      </p>
+                    </>
+                  )}
 
-        {/* Admin sidebar — settings + RDP access */}
-        <div className="space-y-6 lg:sticky lg:top-6">
+                  {org.country === "us" && (
+                    <>
+                      <DateField
+                        control={adminControl}
+                        name="stateFilingDue"
+                        label="State Filing Due"
+                      />
+                      <DateField
+                        control={adminControl}
+                        name="federalFilingDue"
+                        label="Federal Filing Due"
+                      />
+                      <DateField
+                        control={adminControl}
+                        name="stateTaxDue"
+                        label="State Tax Due"
+                      />
+                    </>
+                  )}
+
+                  <div className="flex justify-end pt-2">
+                    <Button type="submit" disabled={saving}>
+                      {saving ? "Saving…" : "Save"}
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+
+            <ChecklistPanel
+              kind="formation"
+              id={id}
+              needsActionReason={org.needsActionReason}
+            />
+
+            {org.serviceOrders.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base font-semibold">
+                    <SectionHeading icon={MonitorIcon} tone="sky">
+                      RDP Access
+                    </SectionHeading>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {org.serviceOrders.map((o) => (
+                    <RdpEditor
+                      key={o.id}
+                      order={o}
+                      onSaved={() => utils.companies.getById.invalidate({ id })}
+                    />
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+          </>
+        }
+      >
+        <FilingHistoryCard orgId={id} />
+
+        {/* Client note */}
+        {org.formationNote && (
           <Card>
             <CardHeader>
               <CardTitle className="text-base font-semibold">
-                <SectionHeading icon={SettingsIcon} tone="violet">
-                  Admin Settings
+                <SectionHeading icon={FileTextIcon} tone="amber">
+                  Client note
                 </SectionHeading>
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <form onSubmit={onAdminSave} className="space-y-4">
-                <div className="flex items-start gap-3">
-                  <FileTextIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
-                  <div className="flex-1">
-                    <p className="text-xs text-muted-foreground">Status</p>
-                    <MultiSelect
-                      single
-                      values={[adminStatus]}
-                      onValuesChange={(vals) =>
-                        setAdminStatus(vals[0] ?? "pending")
-                      }
-                    >
-                      <MultiSelectTrigger className="mt-1 h-8 w-44">
-                        <MultiSelectValue />
-                      </MultiSelectTrigger>
-                      <MultiSelectContent>
-                        <MultiSelectItem value="pending">
-                          Pending
-                        </MultiSelectItem>
-                        <MultiSelectItem value="processing">
-                          Processing
-                        </MultiSelectItem>
-                        <MultiSelectItem value="completed">
-                          Completed
-                        </MultiSelectItem>
-                        <MultiSelectItem value="rejected">
-                          Rejected
-                        </MultiSelectItem>
-                      </MultiSelectContent>
-                    </MultiSelect>
-                  </div>
-                </div>
-
-                {org.country === "uk" && (
-                  <>
-                    <div className="flex items-start gap-3">
-                      <HashIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
-                      <div className="flex-1">
-                        <p className="text-xs text-muted-foreground">
-                          Company ID (Companies House)
-                        </p>
-                        <Controller
-                          control={adminControl}
-                          name="companyId"
-                          render={({ field, fieldState }) => (
-                            <div className="space-y-1">
-                              <Input
-                                className="mt-1 h-8 text-sm"
-                                placeholder="e.g. 12345678"
-                                {...field}
-                              />
-                              {fieldState.error && (
-                                <p className="text-xs text-red-500">
-                                  {fieldState.error.message}
-                                </p>
-                              )}
-                            </div>
-                          )}
-                        />
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <HashIcon className="mt-1 size-4 shrink-0 text-muted-foreground" />
-                      <div className="flex-1">
-                        <p className="text-xs text-muted-foreground">
-                          Auth Code
-                        </p>
-                        <Controller
-                          control={adminControl}
-                          name="authCode"
-                          render={({ field, fieldState }) => (
-                            <div className="space-y-1">
-                              <Input
-                                className="mt-1 h-8 text-sm"
-                                placeholder="Enter auth code"
-                                {...field}
-                              />
-                              {fieldState.error && (
-                                <p className="text-xs text-red-500">
-                                  {fieldState.error.message}
-                                </p>
-                              )}
-                            </div>
-                          )}
-                        />
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Filing deadlines are pulled automatically from Companies
-                      House.
-                    </p>
-                  </>
-                )}
-
-                {org.country === "us" && (
-                  <>
-                    <DateField
-                      control={adminControl}
-                      name="stateFilingDue"
-                      label="State Filing Due"
-                    />
-                    <DateField
-                      control={adminControl}
-                      name="federalFilingDue"
-                      label="Federal Filing Due"
-                    />
-                    <DateField
-                      control={adminControl}
-                      name="stateTaxDue"
-                      label="State Tax Due"
-                    />
-                  </>
-                )}
-
-                <div className="flex justify-end pt-2">
-                  <Button type="submit" disabled={saving}>
-                    {saving ? "Saving…" : "Save"}
-                  </Button>
-                </div>
-              </form>
+              <p className="whitespace-pre-wrap text-sm text-foreground">
+                {org.formationNote}
+              </p>
             </CardContent>
           </Card>
+        )}
 
-          <ChecklistPanel
-            kind="formation"
-            id={id}
-            needsActionReason={org.needsActionReason}
-          />
-
-          {org.serviceOrders.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base font-semibold">
-                  <SectionHeading icon={MonitorIcon} tone="sky">
-                    RDP Access
-                  </SectionHeading>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {org.serviceOrders.map((o) => (
-                  <RdpEditor
-                    key={o.id}
-                    order={o}
-                    onSaved={() => utils.companies.getById.invalidate({ id })}
-                  />
-                ))}
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      </div>
-
-      {/* Client note */}
-      {org.formationNote && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">
-              <SectionHeading icon={FileTextIcon} tone="amber">
-                Client note
-              </SectionHeading>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="whitespace-pre-wrap text-sm text-foreground">
-              {org.formationNote}
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Directors */}
-      {org.directors.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">
-              <SectionHeading icon={UserIcon} tone="violet">
-                Directors
-              </SectionHeading>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="divide-y divide-border">
-              {org.directors.map((d) => (
-                <div key={d.id} className="py-4 first:pt-0 last:pb-0">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold">
-                      {d.firstName} {d.lastName}
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setEditDirector({
-                          id: d.id,
-                          firstName: d.firstName,
-                          lastName: d.lastName,
-                          email: d.email,
-                          phone: d.phone,
-                          dateOfBirth: d.dateOfBirth,
-                          address: d.address,
-                        })
-                      }
-                    >
-                      <PencilIcon className="size-3.5" />
-                      Edit
-                    </Button>
-                  </div>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">Email</p>
-                      <p className="text-sm">{d.email || "—"}</p>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">Phone</p>
-                      <p className="text-sm">{d.phone || "—"}</p>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">
-                        Date of Birth
+        {/* Directors */}
+        {org.directors.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-semibold">
+                <SectionHeading icon={UserIcon} tone="violet">
+                  Directors
+                </SectionHeading>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="divide-y divide-border">
+                {org.directors.map((d) => (
+                  <div key={d.id} className="py-4 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-semibold">
+                        {d.firstName} {d.lastName}
                       </p>
-                      <p className="text-sm">{d.dateOfBirth || "—"}</p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setEditDirector({
+                            id: d.id,
+                            firstName: d.firstName,
+                            lastName: d.lastName,
+                            email: d.email,
+                            phone: d.phone,
+                            dateOfBirth: d.dateOfBirth,
+                            address: d.address,
+                          })
+                        }
+                      >
+                        <PencilIcon className="size-3.5" />
+                        Edit
+                      </Button>
                     </div>
-                    <div className="space-y-1 sm:col-span-2">
-                      <p className="text-xs text-muted-foreground">Address</p>
-                      <p className="text-sm">{d.address || "—"}</p>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground">Email</p>
+                        <p className="text-sm">{d.email || "—"}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground">Phone</p>
+                        <p className="text-sm">{d.phone || "—"}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground">
+                          Date of Birth
+                        </p>
+                        <p className="text-sm">{d.dateOfBirth || "—"}</p>
+                      </div>
+                      <div className="space-y-1 sm:col-span-2">
+                        <p className="text-xs text-muted-foreground">Address</p>
+                        <p className="text-sm">{d.address || "—"}</p>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </CompanyProfileView>
 
       {editDirector && (
         <DirectorEditDialog
@@ -676,8 +672,8 @@ export default function FormationDetailPage({
         />
       )}
 
-      {/* Active services · Documents · Invoices · Mail — one row */}
-      <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-4">
+      {/* Active services · Documents · Invoices · Mail — 2×2, equal heights */}
+      <div className="grid gap-3 md:grid-cols-2">
         <CompanyServicesWidget orgId={id} />
 
         {/* Documents */}

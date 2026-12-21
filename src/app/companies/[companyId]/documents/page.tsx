@@ -21,6 +21,7 @@ import {
   AlertCircleIcon,
   UploadIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const statusConfig = {
   requested: {
@@ -103,7 +104,7 @@ export default function DocumentsPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -121,10 +122,12 @@ export default function DocumentsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground uppercase">
-          {org.name}
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Documents
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">Documents</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Documents for {org.name}.
+        </p>
       </div>
 
       {documents.length === 0 ? (

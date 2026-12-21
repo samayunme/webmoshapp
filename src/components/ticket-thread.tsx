@@ -17,6 +17,7 @@ import {
   MultiSelectItem,
 } from "@/components/ui/multi-select"
 import { ArrowLeftIcon, PaperclipIcon, XIcon } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const statusBadge: Record<
   string,
@@ -95,7 +96,7 @@ export function TicketThread({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }

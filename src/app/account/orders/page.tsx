@@ -21,6 +21,7 @@ import {
   GlobeIcon,
   PackageIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const STATUS_PILL: Record<string, { label: string; cls: string }> = {
   pending: {
@@ -64,7 +65,7 @@ export default function AccountOrdersPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -80,7 +81,7 @@ export default function AccountOrdersPage() {
   return (
     <div className="w-full space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Orders
         </h1>
         <p className="mt-1.5 text-muted-foreground">

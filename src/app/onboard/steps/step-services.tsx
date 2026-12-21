@@ -15,6 +15,7 @@ import {
   WordpressCheckoutDialog,
   type WordpressPurchasePayload,
 } from "@/components/wordpress-checkout-dialog"
+import { BrandLoader } from "@/components/brand-loader"
 
 type WordpressOrder = {
   serviceId: string
@@ -87,7 +88,7 @@ export function StepServices({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader size="sm" />
       </div>
     )
   }
@@ -103,7 +104,10 @@ export function StepServices({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-border px-5 py-8 text-center text-sm text-muted-foreground">
+        <div
+          data-neu="well"
+          className="rounded-xl border border-border px-5 py-8 text-center text-sm text-muted-foreground"
+        >
           No additional services available for{" "}
           {country === "uk" ? "United Kingdom" : "United States"} yet. You can
           skip this step.
@@ -146,6 +150,7 @@ export function StepServices({
                           })
                         }
                       }}
+                      data-selected={configured}
                       className={`relative flex cursor-pointer flex-col transition-all ${
                         configured
                           ? "ring-2 ring-sky-500"
@@ -234,6 +239,7 @@ export function StepServices({
                           toggleService(svc.id)
                         }
                       }}
+                      data-selected={isSelected}
                       className={`relative flex cursor-pointer flex-col transition-all ${
                         isSelected
                           ? "ring-2 ring-sky-500"

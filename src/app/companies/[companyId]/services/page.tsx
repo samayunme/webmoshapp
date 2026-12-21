@@ -28,6 +28,7 @@ import {
   WordpressCheckoutDialog,
   type WordpressPurchasePayload,
 } from "@/components/wordpress-checkout-dialog"
+import { BrandLoader } from "@/components/brand-loader"
 
 type WordpressTarget = { id: string; title: string; price: number }
 type RdpTarget = {
@@ -180,7 +181,7 @@ export default function DashboardServicesPage() {
   if (svcLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -189,7 +190,9 @@ export default function DashboardServicesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Services</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Services
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {focusCategory
               ? `Order ${focusCategory === "website" ? "a website" : focusCategory} for your company.`

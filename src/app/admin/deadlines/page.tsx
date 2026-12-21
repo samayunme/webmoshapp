@@ -5,12 +5,7 @@ import Link from "next/link"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
-import {
-  CalendarClockIcon,
-  Loader2Icon,
-  PlusIcon,
-  ExternalLinkIcon,
-} from "lucide-react"
+import { Loader2Icon, PlusIcon, ExternalLinkIcon } from "lucide-react"
 
 type Country = "all" | "uk" | "us"
 type Status = "all" | "overdue" | "soon" | "upcoming"
@@ -62,11 +57,8 @@ export default function DeadlinesPage() {
   )
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="flex items-center gap-3">
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-          <CalendarClockIcon className="size-6" />
-        </span>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Deadlines

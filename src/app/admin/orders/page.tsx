@@ -42,6 +42,7 @@ import {
   XIcon,
 } from "lucide-react"
 import { formatInvoiceNumber } from "@/lib/invoice-number"
+import { BrandLoader } from "@/components/brand-loader"
 
 type OrderRow =
   inferRouterOutputs<AppRouter>["serviceOrders"]["listAll"][number]
@@ -133,7 +134,7 @@ export default function AdminOrdersPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -221,7 +222,9 @@ export default function AdminOrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">Orders</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Orders
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Manage service orders and their status.
         </p>
@@ -236,8 +239,9 @@ export default function AdminOrdersPage() {
         </div>
       ) : (
         <>
-          {/* Status filter cards (click to filter; counts are faceted) */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {/* Status filter cards (click to filter; counts are faceted). auto-fit so
+              however many statuses are present, the row is always filled. */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
             <FilterCard
               label="Total"
               value={statusCount("all")}

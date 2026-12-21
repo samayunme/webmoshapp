@@ -38,6 +38,7 @@ import {
   Trash2Icon,
   NotebookPenIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const STATUS: Record<TaskStatus, { label: string; cls: string }> = {
   todo: { label: "To do", cls: "bg-muted text-muted-foreground ring-border" },
@@ -185,7 +186,7 @@ export default function AdminTaskDetailPage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }

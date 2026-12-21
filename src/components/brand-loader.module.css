@@ -1,0 +1,98 @@
+/* Brand loader — the login page emblem (a sunken ring holding a raised logo
+   disc) with an arc in the logo blue sweeping around it.
+
+   Colours: inside the dashboard shells the page background comes from
+   neu-theme.css (--neu-*), so use that where it exists and fall back to the
+   same palette everywhere else (login splash, public pages). The emblem must
+   match the surface behind it or the soft shadows read as smudges. */
+
+.root {
+  --bl-bg: var(--neu-bg, #e6e4e0);
+  --bl-light: var(--neu-light, #ffffff);
+  --bl-dark: var(--neu-dark, #c3c0bb);
+  /* Sampled from public/logo.png. */
+  --bl-arc: #31b5f2;
+
+  /* Page size; .sm overrides. */
+  --bl-size: 120px;
+  --bl-inner: 78px;
+  --bl-logo: 34px;
+  --bl-depth: 5px;
+
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--bl-size);
+  height: var(--bl-size);
+  border-radius: 999px;
+  background: var(--bl-bg);
+  box-shadow:
+    inset var(--bl-depth) var(--bl-depth) calc(var(--bl-depth) * 2)
+    var(--bl-dark),
+    inset calc(var(--bl-depth) * -1) calc(var(--bl-depth) * -1)
+    calc(var(--bl-depth) * 2) var(--bl-light);
+}
+
+:global(.dark) .root {
+  --bl-bg: var(--neu-bg, #191b1f);
+  --bl-light: var(--neu-light, #282c33);
+  --bl-dark: var(--neu-dark, #0a0b0d);
+}
+
+.sm {
+  --bl-size: 56px;
+  --bl-inner: 36px;
+  --bl-logo: 16px;
+  --bl-depth: 3px;
+}
+
+.inner {
+  display: grid;
+  place-items: center;
+  width: var(--bl-inner);
+  height: var(--bl-inner);
+  border-radius: 999px;
+  background: var(--bl-bg);
+  box-shadow:
+    var(--bl-depth) var(--bl-depth) calc(var(--bl-depth) * 2) var(--bl-dark),
+    calc(var(--bl-depth) * -1) calc(var(--bl-depth) * -1)
+    calc(var(--bl-depth) * 2) var(--bl-light);
+}
+
+.logo {
+  width: var(--bl-logo);
+  height: var(--bl-logo);
+  object-fit: contain;
+}
+
+.arc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: bl-spin 1.1s linear infinite;
+}
+
+@keyframes bl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* No rotation for people who ask for less motion; the arc stays visible so
+   the loader still reads as "working". */
+@media (prefers-reduced-motion: reduce) {
+  .arc {
+    animation: none;
+  }
+}

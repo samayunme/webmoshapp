@@ -32,6 +32,7 @@ import {
   ArrowRightIcon,
   MessageSquareIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const STATUS_STYLES: Record<string, { label: string; className: string }> = {
   open: {
@@ -105,7 +106,7 @@ export default function AccountTicketsPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -114,7 +115,7 @@ export default function AccountTicketsPage() {
     <div className="w-full space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Support
           </h1>
           <p className="mt-1.5 text-muted-foreground">

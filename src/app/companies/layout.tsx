@@ -32,6 +32,7 @@ import {
   BreadcrumbLink,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import { BrandLoader } from "@/components/brand-loader"
 
 function sectionLabel(pathname: string, companyId: string) {
   const rest = pathname.replace(`/companies/${companyId}`, "")
@@ -86,7 +87,7 @@ export default function CompaniesLayout({
   if (authPending || (session && !isAdmin && companiesLoading)) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -132,7 +133,7 @@ export default function CompaniesLayout({
   ]
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="neu">
       <AppSidebar
         user={{
           name: session.user?.name || "",

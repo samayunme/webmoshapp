@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ClipboardListIcon, ArrowRightIcon } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const priorityStyles: Record<TaskPriority, string> = {
   low: "bg-emerald-500/15 text-emerald-500 ring-emerald-500/25",
@@ -42,7 +43,7 @@ export default function FreelancerTasksPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -50,7 +51,9 @@ export default function FreelancerTasksPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">My Tasks</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          My Tasks
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           All tasks assigned to you, sorted by status and deadline.
         </p>

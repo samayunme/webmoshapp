@@ -27,7 +27,7 @@ export default function NewServicePage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             New Service
           </h1>
         </div>

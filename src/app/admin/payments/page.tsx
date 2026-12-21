@@ -142,7 +142,7 @@ export default function AdminPaymentsPage() {
             <CreditCardIcon className="size-4" />
             Payments
           </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
             Payments overview
           </h1>
           <p className="mt-1.5 text-muted-foreground">

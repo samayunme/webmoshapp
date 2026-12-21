@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { PackageForm } from "@/components/package-form"
 import { ArrowLeftIcon } from "lucide-react"
 import Link from "next/link"
+import { BrandLoader } from "@/components/brand-loader"
 
 export default function EditPackagePage({
   params,
@@ -29,7 +30,7 @@ export default function EditPackagePage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -51,7 +52,7 @@ export default function EditPackagePage({
           </Link>
         </Button>
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Edit Package
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{pkg.title}</p>

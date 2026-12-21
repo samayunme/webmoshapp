@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { trpc } from "@/lib/trpc/client"
+import { BrandLoader } from "@/components/brand-loader"
 
 export default function CompanyScopedLayout({
   children,
@@ -29,7 +30,7 @@ export default function CompanyScopedLayout({
   if (isLoading || notAMember) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader size="sm" />
       </div>
     )
   }

@@ -6,6 +6,7 @@ import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import { ExchangeLedger } from "@/components/exchange-ledger"
 import { ArrowLeftIcon } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 export default function AdminClientExchangePage({
   params,
@@ -20,7 +21,7 @@ export default function AdminClientExchangePage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }

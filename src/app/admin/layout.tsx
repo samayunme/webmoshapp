@@ -35,6 +35,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
 } from "@/components/ui/breadcrumb"
+import { BrandLoader } from "@/components/brand-loader"
 
 const breadcrumbTitles: Record<string, string> = {
   "/admin": "Admin Dashboard",
@@ -51,6 +52,26 @@ const breadcrumbTitles: Record<string, string> = {
   "/admin/finance": "Finance",
   "/admin/discussions": "Discussions",
   "/admin/settings": "Settings",
+  "/admin/orders": "Orders",
+  "/admin/invoices": "Invoices",
+  "/admin/services": "Services",
+  "/admin/coupons": "Coupons",
+  "/admin/payouts": "Payouts",
+  "/admin/exchange": "Exchange",
+  "/admin/freelancers": "Freelancers",
+  "/admin/states": "US States",
+  "/admin/formations/trash": "Formations trash",
+  "/admin/wordpress-demo": "WordPress",
+  "/admin/tasks": "Tasks",
+}
+
+/** Exact match first, then the closest parent section (detail pages). */
+function breadcrumbTitle(pathname: string): string {
+  if (breadcrumbTitles[pathname]) return breadcrumbTitles[pathname]
+  const parent = Object.keys(breadcrumbTitles)
+    .filter((k) => k !== "/admin" && pathname.startsWith(`${k}/`))
+    .sort((x, y) => y.length - x.length)[0]
+  return parent ? breadcrumbTitles[parent] : "Admin"
 }
 
 const ADMIN_TABS: MobileTab[] = [
@@ -98,7 +119,7 @@ export default function AdminLayout({
   if (isPending) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -111,7 +132,7 @@ export default function AdminLayout({
   }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="neu">
       <AdminSidebar
         user={{
           name: session.user?.name || "Admin",
@@ -127,9 +148,7 @@ export default function AdminLayout({
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem>
-                  <BreadcrumbPage>
-                    {breadcrumbTitles[pathname] ?? "Admin"}
-                  </BreadcrumbPage>
+                  <BreadcrumbPage>{breadcrumbTitle(pathname)}</BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>

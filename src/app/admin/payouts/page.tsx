@@ -34,6 +34,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 type BankDetails = {
   accountName?: string
@@ -135,7 +136,7 @@ export default function AdminPayoutsPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -143,7 +144,9 @@ export default function AdminPayoutsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">Payouts</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Payouts
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Approve freelancer withdrawal requests. Approving deducts from their
           balance.

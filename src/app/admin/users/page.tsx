@@ -31,6 +31,7 @@ import {
   SearchIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { BrandLoader } from "@/components/brand-loader"
 
 export default function AdminUsersPage() {
   const router = useRouter()
@@ -287,7 +288,7 @@ export default function AdminUsersPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -295,7 +296,9 @@ export default function AdminUsersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">Clients</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Clients
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Manage all clients and their roles.
         </p>

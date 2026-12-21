@@ -37,6 +37,7 @@ import {
   CheckIcon,
   BanknoteIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 export const money = (n: number) =>
   n.toLocaleString(undefined, {
@@ -577,7 +578,7 @@ export function ExchangeLedger({
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={10} className="py-10 text-center">
-                  <div className="mx-auto size-5 animate-pulse rounded-full bg-sky-500/50" />
+                  <BrandLoader size="sm" />
                 </TableCell>
               </TableRow>
             ) : items.length === 0 ? (

@@ -50,6 +50,7 @@ import {
   EyeIcon,
 } from "lucide-react"
 import { TaskPriority } from "@/generated/prisma/enums"
+import { BrandLoader } from "@/components/brand-loader"
 
 type FreelancerRow = {
   id: string
@@ -223,7 +224,7 @@ export default function AdminFreelancersPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -232,7 +233,7 @@ export default function AdminFreelancersPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Freelancers
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">

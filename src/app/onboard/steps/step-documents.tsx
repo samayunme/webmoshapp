@@ -194,7 +194,7 @@ function DocUpload({
   }
 
   return (
-    <div className="rounded-xl border border-border p-5">
+    <div className="rounded-xl border border-border bg-card p-5">
       <div className="flex items-center gap-3 mb-4">
         <div className="flex size-10 items-center justify-center rounded-lg bg-sky-500/10">
           <Icon className="size-5 text-sky-500" />
@@ -206,7 +206,10 @@ function DocUpload({
       </div>
 
       {file ? (
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2">
+        <div
+          data-neu="well"
+          className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2"
+        >
           <FileIcon className="size-4 shrink-0 text-muted-foreground" />
           <div className="flex-1 min-w-0">
             <p className="truncate text-sm">{file.name}</p>
@@ -230,6 +233,8 @@ function DocUpload({
           onDragOver={handleDragOver}
           onDragEnter={handleDragOver}
           onDragLeave={handleDragLeave}
+          data-neu="drop"
+          data-dragging={dragging}
           className={`flex cursor-pointer flex-col items-center gap-3 rounded-lg border-2 border-dashed py-10 transition-colors ${
             dragging
               ? "border-sky-500 bg-sky-500/10"

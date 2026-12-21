@@ -113,29 +113,33 @@ const fieldLabel =
 
 /* -------------------------------- pieces --------------------------------- */
 
-function StatCard({
+function FactTile({
   icon: Icon,
   chip,
   label,
   children,
+  alert,
 }: {
   icon: typeof BuildingIcon
   chip: string
   label: string
   children: React.ReactNode
+  alert?: boolean
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <span
-        className={`flex size-9 items-center justify-center rounded-xl ${chip}`}
+        className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${alert ? "bg-red-500/10 text-red-600 dark:text-red-400" : chip}`}
       >
         <Icon className="size-5" />
       </span>
-      <p className="mt-3 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      <div className="mt-1 text-sm font-semibold text-foreground">
-        {children}
+      <div className="min-w-0">
+        <p className={fieldLabel}>{label}</p>
+        <div
+          className={`mt-0.5 truncate text-sm font-semibold ${alert ? "text-red-500" : "text-foreground"}`}
+        >
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -143,41 +147,10 @@ function StatCard({
 
 function KV({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-4">
-      <p className="w-36 shrink-0 pt-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      <div className="min-w-0 flex-1 text-sm font-medium text-foreground">
+    <div className="min-w-0">
+      <p className={fieldLabel}>{label}</p>
+      <div className="mt-1 break-words text-sm font-medium text-foreground">
         {children}
-      </div>
-    </div>
-  )
-}
-
-function DueBox({
-  label,
-  value,
-  overdue,
-}: {
-  label: string
-  value: string
-  overdue?: boolean
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 p-3">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500">
-        <CalendarIcon className="size-4" />
-      </span>
-      <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          {label}
-        </p>
-        <p
-          className={`mt-0.5 text-sm font-semibold ${overdue ? "text-red-500" : "text-foreground"}`}
-        >
-          {value}
-          {overdue ? " · Overdue" : ""}
-        </p>
       </div>
     </div>
   )
@@ -196,67 +169,56 @@ type OfficerRow = {
 
 function OfficerItem({ o, index }: { o: OfficerRow; index: number }) {
   const tone = officerTones[index % officerTones.length]
+  const facts: [string, string | null | undefined][] = [
+    ["Nationality", o.nationality],
+    ["Date of birth", o.dateOfBirth],
+    ["Residence", o.countryOfResidence],
+    [
+      "Appointed",
+      o.appointedOn ? new Date(o.appointedOn).toLocaleDateString() : null,
+    ],
+  ]
+  const shown = facts.filter(([, v]) => !!v)
   return (
-    <div className="grid gap-4 rounded-xl px-3 py-4 transition-colors hover:bg-muted/40 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
-      <div className="flex items-start gap-3">
+    <div className="rounded-xl border border-border p-4">
+      <div className="flex items-center gap-3">
         <span
           className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${tone}`}
         >
           {initials(o.name)}
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-foreground">
             {o.name}
           </p>
-          {o.address && (
-            <>
-              <p className={`mt-1.5 ${fieldLabel}`}>Correspondence address</p>
-              <p className="text-sm text-foreground">{o.address}</p>
-            </>
-          )}
-        </div>
-      </div>
-      <div>
-        <p className={fieldLabel}>Role</p>
-        <div className="mt-0.5 flex items-center gap-2">
-          <p className="text-sm text-foreground">{humanize(o.role)}</p>
-          {o.active && (
-            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-sky-600 dark:text-sky-400">
-              Active
+          <div className="mt-0.5 flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">
+              {humanize(o.role)}
             </span>
-          )}
+            {o.active && (
+              <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-sky-600 dark:text-sky-400">
+                Active
+              </span>
+            )}
+          </div>
         </div>
-        {o.nationality && (
-          <>
-            <p className={`mt-3 ${fieldLabel}`}>Nationality</p>
-            <p className="text-sm text-foreground">{o.nationality}</p>
-          </>
-        )}
       </div>
-      <div>
-        {o.dateOfBirth && (
-          <>
-            <p className={fieldLabel}>Date of birth</p>
-            <p className="text-sm text-foreground">{o.dateOfBirth}</p>
-          </>
-        )}
-        {o.countryOfResidence && (
-          <>
-            <p className={`mt-3 ${fieldLabel}`}>Country of residence</p>
-            <p className="text-sm text-foreground">{o.countryOfResidence}</p>
-          </>
-        )}
-      </div>
-      <div>
-        {o.appointedOn && (
-          <>
-            <p className={fieldLabel}>Appointed on</p>
-            <p className="text-sm text-foreground">
-              {new Date(o.appointedOn).toLocaleDateString()}
-            </p>
-          </>
-        )}
-      </div>
+      {shown.length > 0 && (
+        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+          {shown.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <p className={fieldLabel}>{label}</p>
+              <p className="truncate text-sm text-foreground">{value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {o.address && (
+        <div className="mt-2">
+          <p className={fieldLabel}>Correspondence address</p>
+          <p className="text-sm text-foreground">{o.address}</p>
+        </div>
+      )}
     </div>
   )
 }
@@ -269,6 +231,8 @@ export function CompanyProfileView({
   ownerName,
   actions,
   nameEditable,
+  aside,
+  children,
 }: {
   company: ProfileCompany
   /** Optional back button (admin view). */
@@ -279,6 +243,10 @@ export function CompanyProfileView({
   actions?: React.ReactNode
   /** When true, the company name can be edited inline (admin, or pending client). */
   nameEditable?: boolean
+  /** Right-hand column (admin controls). Without it the details span the full width. */
+  aside?: React.ReactNode
+  /** Extra cards appended under the details and officers in the main column. */
+  children?: React.ReactNode
 }) {
   const { data: ch } = trpc.companies.companiesHouse.useQuery(
     { orgId: company.id },
@@ -426,78 +394,84 @@ export function CompanyProfileView({
         </div>
       </div>
 
-      {/* Overview — stat cards + details (left), company status (right) */}
-      <div className="grid gap-3 lg:grid-cols-3 lg:items-start">
-        <div className="space-y-3 lg:col-span-2">
-          <div className="grid grid-cols-4 gap-3">
-            <StatCard
-              icon={LandmarkIcon}
-              chip="bg-sky-500/10 text-sky-600 dark:text-sky-400"
-              label="Company Number"
-            >
-              {number ?? "—"}
-            </StatCard>
-            <StatCard
-              icon={Building2Icon}
-              chip="bg-violet-500/10 text-violet-600 dark:text-violet-400"
-              label="Company Name"
-            >
-              <span className="uppercase">{company.name}</span>
-            </StatCard>
-            <StatCard
-              icon={BriefcaseIcon}
-              chip="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-              label="Type"
-            >
-              {type}
-            </StatCard>
-            <StatCard
-              icon={MapPinIcon}
-              chip="bg-rose-500/10 text-rose-600 dark:text-rose-400"
-              label="Registered Office"
-            >
-              <span className="font-medium">{registeredOffice ?? "—"}</span>
-            </StatCard>
-          </div>
+      {/* Key facts — one strip, nothing repeated below */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <FactTile
+          icon={LandmarkIcon}
+          chip="bg-sky-500/10 text-sky-600 dark:text-sky-400"
+          label="Company number"
+        >
+          {number ?? "—"}
+        </FactTile>
+        <FactTile
+          icon={CalendarIcon}
+          chip="bg-violet-500/10 text-violet-600 dark:text-violet-400"
+          label="Incorporated"
+        >
+          {fmtDate(incorporated)}
+        </FactTile>
+        <FactTile
+          icon={FileTextIcon}
+          chip="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          label="Confirmation statement due"
+          alert={chData?.confirmationOverdue}
+        >
+          {fmtDate(confirmationDue)}
+          {chData?.confirmationOverdue ? " · Overdue" : ""}
+        </FactTile>
+        <FactTile
+          icon={BriefcaseIcon}
+          chip="bg-amber-500/10 text-amber-600 dark:text-amber-400"
+          label="Accounts due"
+          alert={chData?.accountsOverdue}
+        >
+          {fmtDate(accountsDue)}
+          {chData?.accountsOverdue ? " · Overdue" : ""}
+        </FactTile>
+      </div>
 
+      <div
+        className={`grid items-start gap-3 ${aside ? "lg:grid-cols-3" : ""}`}
+      >
+        <div className={`min-w-0 space-y-3 ${aside ? "lg:col-span-2" : ""}`}>
           {/* Company details */}
           <Card className="rounded-2xl shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center gap-2.5 text-base font-semibold">
                 <span className="flex size-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                  <FileTextIcon className="size-4" />
+                  <Building2Icon className="size-4" />
                 </span>
-                Company Details
+                Company details
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="grid gap-x-8 gap-y-3 lg:grid-cols-2">
-                <KV label="Company Name">
-                  <span className="uppercase">{company.name}</span>
-                </KV>
-                <KV label="Application Status">
+            <CardContent>
+              <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+                <KV label="Type">{type}</KV>
+                <KV label="Application status">
                   <span
                     className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${appPill[applicationStatus.toLowerCase()] ?? "bg-muted text-muted-foreground"}`}
                   >
                     {applicationStatus}
                   </span>
                 </KV>
-                <KV label="Company Number">{number ?? "—"}</KV>
-                <KV label="Auth Code">
+                <KV label="Auth code">
                   {authCode ? (
                     <span className="font-mono">{authCode}</span>
                   ) : (
                     "—"
                   )}
                 </KV>
-                <KV label="Type">{type}</KV>
-                <KV label="Incorporated">{fmtDate(incorporated)}</KV>
-                <KV label="Registered Office">{registeredOffice ?? "—"}</KV>
                 {company.state && <KV label="State">{company.state}</KV>}
                 {company.ein && <KV label="EIN">{company.ein}</KV>}
-                {company.sicCode && <KV label="SIC Code">{company.sicCode}</KV>}
-                {company.sicDescription && (
-                  <KV label="Business Activity">{company.sicDescription}</KV>
+                {company.sicCode && (
+                  <KV label="SIC code">
+                    {company.sicCode}
+                    {company.sicDescription && (
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        {company.sicDescription}
+                      </span>
+                    )}
+                  </KV>
                 )}
                 {company.website && (
                   <KV label="Website">
@@ -512,98 +486,48 @@ export function CompanyProfileView({
                   </KV>
                 )}
               </div>
-
-              <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
-                <DueBox
-                  label="Confirmation Statement Due"
-                  value={fmtDate(confirmationDue)}
-                  overdue={chData?.confirmationOverdue}
-                />
-                <DueBox
-                  label="Accounts Due"
-                  value={fmtDate(accountsDue)}
-                  overdue={chData?.accountsOverdue}
-                />
+              <div className="mt-4 flex items-start gap-2.5 border-t border-border pt-4">
+                <MapPinIcon className="mt-0.5 size-4 shrink-0 text-rose-500" />
+                <div className="min-w-0">
+                  <p className={fieldLabel}>Registered office</p>
+                  <p className="mt-0.5 text-sm font-medium text-foreground">
+                    {registeredOffice ?? "—"}
+                  </p>
+                </div>
               </div>
             </CardContent>
           </Card>
+
+          {/* Officers */}
+          {officers.length > 0 && (
+            <Card className="rounded-2xl shadow-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2.5 text-base font-semibold">
+                  <span className="flex size-8 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
+                    <UsersIcon className="size-4" />
+                  </span>
+                  Officers
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {officerCount} officer{officerCount === 1 ? "" : "s"} /{" "}
+                    {resignedCount} resignation{resignedCount === 1 ? "" : "s"}
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {officers.map((o, i) => (
+                    <OfficerItem key={i} o={o} index={i} />
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {children}
         </div>
 
-        {/* Company status */}
-        <Card className="rounded-2xl border-sky-500/20 bg-gradient-to-br from-sky-50 to-violet-50/50 shadow-sm lg:col-span-1 dark:from-sky-500/5 dark:to-violet-500/5">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2.5 text-base font-semibold">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
-                <BuildingIcon className="size-4" />
-              </span>
-              Company Status
-            </CardTitle>
-            <span
-              className={`ml-10 inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusPill(liveStatus)}`}
-            >
-              {liveStatus}
-            </span>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                  <CalendarIcon className="size-3.5" />
-                  Incorporated
-                </p>
-                <p className="mt-1 text-sm font-semibold text-foreground">
-                  {fmtDate(incorporated)}
-                </p>
-              </div>
-              <div>
-                <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                  <FileTextIcon className="size-3.5" />
-                  Application Status
-                </p>
-                <span
-                  className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${appPill[applicationStatus.toLowerCase()] ?? "bg-muted text-muted-foreground"}`}
-                >
-                  {applicationStatus}
-                </span>
-              </div>
-              <div>
-                <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                  <CalendarIcon className="size-3.5" />
-                  Accounts Due
-                </p>
-                <p className="mt-1 text-sm font-semibold text-foreground">
-                  {fmtDate(accountsDue)}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {aside && <div className="min-w-0 space-y-3">{aside}</div>}
       </div>
-
-      {/* Officers */}
-      {officers.length > 0 && (
-        <Card className="rounded-2xl shadow-sm">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2.5 text-base font-semibold">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                <UsersIcon className="size-4" />
-              </span>
-              Officers
-              <span className="text-xs font-normal text-muted-foreground">
-                {officerCount} officer{officerCount === 1 ? "" : "s"} /{" "}
-                {resignedCount} resignation{resignedCount === 1 ? "" : "s"}
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="-mx-3 space-y-1">
-              {officers.map((o, i) => (
-                <OfficerItem key={i} o={o} index={i} />
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {nameEditable && (
         <CompanyRenameDialog

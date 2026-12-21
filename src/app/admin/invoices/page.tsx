@@ -44,6 +44,7 @@ import {
 import { toast } from "sonner"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { formatInvoiceNumber } from "@/lib/invoice-number"
+import { BrandLoader } from "@/components/brand-loader"
 
 const tabs = [
   { label: "All", value: undefined },
@@ -222,7 +223,7 @@ export default function AdminInvoicesPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -231,7 +232,9 @@ export default function AdminInvoicesPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Invoices</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Invoices
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Manage all formation invoices.
           </p>

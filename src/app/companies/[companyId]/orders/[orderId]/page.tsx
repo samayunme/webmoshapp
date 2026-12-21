@@ -13,6 +13,7 @@ import {
   ExternalLinkIcon,
   ClockIcon,
 } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const invStatusLabel: Record<
   string,
@@ -57,7 +58,7 @@ export default function OrderDetailPage({
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -86,7 +87,7 @@ export default function OrderDetailPage({
           </Link>
         </Button>
         <div>
-          <h1 className="text-xl font-semibold text-foreground">
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
             Order #{order.orderNo}
           </h1>
           <p className="text-xs text-muted-foreground font-mono">{order.id}</p>

@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { LifeBuoyIcon } from "lucide-react"
+import { BrandLoader } from "@/components/brand-loader"
 
 const tabs = [
   { label: "All", value: undefined },
@@ -42,7 +43,7 @@ export default function AdminTicketsPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+        <BrandLoader />
       </div>
     )
   }
@@ -50,7 +51,7 @@ export default function AdminTicketsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Support Tickets
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -58,16 +59,16 @@ export default function AdminTicketsPage() {
         </p>
       </div>
 
-      <div className="flex gap-1 rounded-lg border border-border p-1">
+      <div className="flex w-fit flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-sm">
         {tabs.map((tab) => (
           <button
             key={tab.label}
             type="button"
             onClick={() => setStatus(tab.value)}
-            className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+            className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-colors ${
               status === tab.value
-                ? "bg-sky-500/10 text-sky-500"
-                : "text-muted-foreground hover:text-foreground"
+                ? "bg-sky-500 text-white shadow-sm"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
             }`}
           >
             {tab.label}
