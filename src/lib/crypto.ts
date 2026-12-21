@@ -44,3 +44,20 @@ export function maskSecret(plain: string): string {
   const prefix = plain.startsWith("sk-ant-") ? "sk-ant-" : "sk-"
   return `${prefix}••••••••${tail}`
 }
+
+const SEALED_PREFIX = "enc:v1:"
+
+/**
+ * Encrypt a secret for storage when SETTINGS_ENCRYPTION_KEY is configured;
+ * otherwise store as-is so saving never breaks on a server without the key.
+ */
+export function sealSecret(plain: string): string {
+  if (!process.env.SETTINGS_ENCRYPTION_KEY) return plain
+  return SEALED_PREFIX + encryptSecret(plain)
+}
+
+/** Read a value written by sealSecret (plain legacy values pass through). */
+export function openSecret(stored: string): string {
+  if (!stored.startsWith(SEALED_PREFIX)) return stored
+  return decryptSecret(stored.slice(SEALED_PREFIX.length))
+}

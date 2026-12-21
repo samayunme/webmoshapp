@@ -17,6 +17,15 @@ export async function assertOrgMember(userId: string, organizationId: string) {
   }
 }
 
+/** Admins can reach any organization; everyone else must be a member. */
+export async function assertOrgAccess(
+  user: { id: string; role?: string | null },
+  organizationId: string,
+) {
+  if (user.role === "admin") return
+  await assertOrgMember(user.id, organizationId)
+}
+
 export async function createTRPCContext() {
   const session = await auth.api.getSession({
     headers: await headers(),

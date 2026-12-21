@@ -7,6 +7,7 @@ import {
   router,
 } from "../server"
 import { prisma } from "@/lib/prisma"
+import type { Prisma } from "@/generated/prisma/client"
 import { createAdminNotification } from "@/lib/notifications"
 import { saveBankAccountForUser } from "./bank-accounts"
 import { emailAdminInvoicePaid, emailUserPayment } from "@/lib/notify"
@@ -39,8 +40,28 @@ const bankDetailsSchema = z.object({
  *  minus pending payouts (locked while under review)
  * Pending top-ups don't count until the admin verifies them.
  */
-export async function computeWalletBalance(userId: string) {
-  const grouped = await prisma.walletTransaction.groupBy({
+type Db = typeof prisma | Prisma.TransactionClient
+
+/**
+ * Serialize money movements: holds a lock (until the surrounding transaction
+ * ends) on each key, so two simultaneous requests can't both spend the same
+ * balance or pay the same invoice twice.
+ */
+async function lockKeys(db: Prisma.TransactionClient, ...keys: string[]) {
+  for (const key of [...keys].sort()) {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`
+  }
+}
+
+function insufficient(available: number, needed: number) {
+  return new TRPCError({
+    code: "BAD_REQUEST",
+    message: `Insufficient wallet balance ($${available.toFixed(2)} available, $${needed.toFixed(2)} needed).`,
+  })
+}
+
+export async function computeWalletBalance(userId: string, db: Db = prisma) {
+  const grouped = await db.walletTransaction.groupBy({
     by: ["type", "status"],
     where: { userId },
     _sum: { amount: true },
@@ -162,15 +183,25 @@ export const walletRouter = router({
           ...input.bankDetails,
         })
       }
-      const tx = await prisma.walletTransaction.create({
-        data: {
-          userId: ctx.user.id,
-          type: WalletTxType.payout,
-          amount: input.amount,
-          method: input.method,
-          bankDetails: input.bankDetails,
-          note: input.note?.trim() || null,
-        },
+      const tx = await prisma.$transaction(async (db) => {
+        await lockKeys(db, `wallet:${ctx.user.id}`)
+        const fresh = await computeWalletBalance(ctx.user.id, db)
+        if (input.amount > fresh.available) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `Requested amount exceeds your available balance ($${fresh.available.toFixed(2)}).`,
+          })
+        }
+        return db.walletTransaction.create({
+          data: {
+            userId: ctx.user.id,
+            type: WalletTxType.payout,
+            amount: input.amount,
+            method: input.method,
+            bankDetails: input.bankDetails,
+            note: input.note?.trim() || null,
+          },
+        })
       })
       await createAdminNotification({
         kind: "wallet.payout_requested",
@@ -251,6 +282,21 @@ export const walletRouter = router({
       const next = nextInvoiceState(invoice.amount, invoice.amountPaid, amount)
 
       const [tx, updated] = await prisma.$transaction(async (db) => {
+        await lockKeys(db, `wallet:${ctx.user.id}`, `invoice:${invoice.id}`)
+        const fresh = await computeWalletBalance(ctx.user.id, db)
+        if (amount > fresh.available)
+          throw insufficient(fresh.available, amount)
+        const current = await db.invoice.findUnique({
+          where: { id: invoice.id },
+          select: { amountPaid: true },
+        })
+        if (current?.amountPaid !== invoice.amountPaid) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message:
+              "This invoice was just updated. Please refresh and try again.",
+          })
+        }
         const tx = await db.walletTransaction.create({
           data: {
             userId: ctx.user.id,
@@ -350,6 +396,29 @@ export const walletRouter = router({
       }
 
       await prisma.$transaction(async (db) => {
+        await lockKeys(
+          db,
+          `wallet:${ctx.user.id}`,
+          ...items.map((i) => `invoice:${i.invoice.id}`),
+        )
+        const fresh = await computeWalletBalance(ctx.user.id, db)
+        if (total > fresh.available + 0.001) {
+          throw insufficient(fresh.available, total)
+        }
+        const current = await db.invoice.findMany({
+          where: { id: { in: items.map((i) => i.invoice.id) } },
+          select: { id: true, amountPaid: true },
+        })
+        for (const { invoice } of items) {
+          const now = current.find((c) => c.id === invoice.id)
+          if (now?.amountPaid !== invoice.amountPaid) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "One of these invoices was just updated. Please refresh and try again.",
+            })
+          }
+        }
         for (const { invoice, amount } of items) {
           const next = nextInvoiceState(
             invoice.amount,

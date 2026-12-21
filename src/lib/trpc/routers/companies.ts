@@ -1,7 +1,9 @@
 import { z } from "zod"
+import { uploadedFileUrl } from "@/lib/safe-url"
 import { TRPCError } from "@trpc/server"
 import {
   adminProcedure,
+  assertOrgAccess,
   assertOrgMember,
   protectedProcedure,
   router,
@@ -63,8 +65,8 @@ const createCompanySchema = z.object({
       }),
     )
     .optional(),
-  passportUrl: z.string().min(1),
-  bankStatementUrl: z.string().min(1),
+  passportUrl: uploadedFileUrl,
+  bankStatementUrl: uploadedFileUrl,
   director: directorInput,
   note: z.string().optional(),
 })
@@ -588,10 +590,10 @@ export const companiesRouter = router({
         // Documents are optional — a client can upload them later. A missing
         // URL creates a "requested" placeholder they can fulfil from their
         // dashboard.
-        certificateUrl: z.string().optional(),
-        articlesUrl: z.string().optional(),
-        einLetterUrl: z.string().optional(),
-        passportUrl: z.string().optional(),
+        certificateUrl: uploadedFileUrl.optional(),
+        articlesUrl: uploadedFileUrl.optional(),
+        einLetterUrl: uploadedFileUrl.optional(),
+        passportUrl: uploadedFileUrl.optional(),
       }),
     )
     .mutation(async ({ input }) => {
@@ -717,7 +719,7 @@ export const companiesRouter = router({
       z.object({
         organizationId: z.string(),
         documentId: z.string(),
-        fileUrl: z.string().min(1),
+        fileUrl: uploadedFileUrl,
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -813,7 +815,8 @@ export const companiesRouter = router({
 
   getDocuments: protectedProcedure
     .input(z.object({ orgId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertOrgAccess(ctx.user, input.orgId)
       return prisma.document.findMany({
         where: { organizationId: input.orgId },
         orderBy: { createdAt: "asc" },
@@ -822,7 +825,8 @@ export const companiesRouter = router({
 
   getOverview: protectedProcedure
     .input(z.object({ orgId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertOrgAccess(ctx.user, input.orgId)
       return prisma.organization.findFirst({
         where: { id: input.orgId, deletedAt: null },
         select: {

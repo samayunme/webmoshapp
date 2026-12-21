@@ -1,4 +1,6 @@
 import { z } from "zod"
+import { openSecret } from "@/lib/crypto"
+import { env } from "@/lib/env"
 import { TRPCError } from "@trpc/server"
 import {
   adminProcedure,
@@ -89,6 +91,18 @@ async function attachItemInfo(
     return { ...inv, item: null }
   })
 }
+
+// Stripe sends the payer back to these links, so they must be on this site
+// (otherwise a crafted request could redirect a client to a fake page).
+const ownSiteUrl = z.string().refine((v) => {
+  try {
+    const u = new URL(v)
+    if (u.origin === new URL(env.APP_URL).origin) return true
+    return process.env.NODE_ENV !== "production" && u.hostname === "localhost"
+  } catch {
+    return false
+  }
+}, "Return links must point to this site")
 
 export const invoicesRouter = router({
   list: protectedProcedure
@@ -406,8 +420,8 @@ export const invoicesRouter = router({
     .input(
       z.object({
         invoiceId: z.string(),
-        successUrl: z.string(),
-        cancelUrl: z.string(),
+        successUrl: ownSiteUrl,
+        cancelUrl: ownSiteUrl,
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -427,9 +441,10 @@ export const invoicesRouter = router({
       const settings = await prisma.setting.findMany({
         where: { key: { in: ["stripe_secret_key"] } },
       })
-      const secretKey = settings.find(
+      const storedKey = settings.find(
         (s) => s.key === "stripe_secret_key",
       )?.value
+      const secretKey = storedKey ? openSecret(storedKey) : undefined
       if (!secretKey) throw new Error("Stripe not configured")
 
       // Determine product name from linked service order or package
@@ -488,7 +503,7 @@ export const invoicesRouter = router({
       const secretKey = settings.find((s) => s.key === "stripe_secret_key")
       if (!secretKey) throw new Error("Stripe not configured")
 
-      const stripe = new Stripe(secretKey.value)
+      const stripe = new Stripe(openSecret(secretKey.value))
       const checkout = await stripe.checkout.sessions.retrieve(
         input.sessionId,
         {
@@ -528,13 +543,24 @@ export const invoicesRouter = router({
       const paidAmount = checkout.amount_total
         ? checkout.amount_total / 100
         : (await getPayState(invoice)).payableNow
-      const next = nextInvoiceState(
-        invoice.amount,
-        invoice.amountPaid,
-        paidAmount,
-      )
-
-      const updated = await prisma.$transaction(async (db) => {
+      const result = await prisma.$transaction(async (db) => {
+        // Lock this invoice so a double-submitted confirmation can't credit
+        // the same Stripe payment twice; re-check inside the lock.
+        await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice:${invoiceId}`}))`
+        const dup = await db.walletTransaction.findFirst({
+          where: { invoiceId, transactionId: paymentIntentId },
+          select: { id: true },
+        })
+        if (dup) return null
+        const current = await db.invoice.findUniqueOrThrow({
+          where: { id: invoiceId },
+          select: { amount: true, amountPaid: true },
+        })
+        const next = nextInvoiceState(
+          current.amount,
+          current.amountPaid,
+          paidAmount,
+        )
         await db.walletTransaction.create({
           data: {
             userId: ctx.user.id,
@@ -547,7 +573,7 @@ export const invoicesRouter = router({
             decidedAt: new Date(),
           },
         })
-        return db.invoice.update({
+        const updated = await db.invoice.update({
           where: { id: invoiceId },
           data: {
             paymentMethod: "stripe",
@@ -556,7 +582,12 @@ export const invoicesRouter = router({
             status: next.status,
           },
         })
+        return { updated, next }
       })
+      if (!result) {
+        return prisma.invoice.findUnique({ where: { id: invoiceId } })
+      }
+      const { updated, next } = result
 
       const org = await prisma.organization.findUnique({
         where: { id: updated.organizationId },

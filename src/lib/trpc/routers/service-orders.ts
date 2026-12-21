@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { httpUrl, noScriptUrl } from "@/lib/safe-url"
 import {
   adminProcedure,
   assertOrgMember,
@@ -229,18 +230,18 @@ export const wordpressInputSchema = z
   .object({
     mode: z.enum(["demo", "custom"]),
     themeId: z.string().optional(),
-    customDesignUrl: z.string().url().optional(),
+    customDesignUrl: httpUrl.optional(),
     credentials: z.object({
       cpanel: z
         .object({
-          url: z.string().optional(),
+          url: noScriptUrl.optional(),
           username: z.string().optional(),
           password: z.string().optional(),
         })
         .optional(),
       wpAdmin: z
         .object({
-          url: z.string().optional(),
+          url: noScriptUrl.optional(),
           username: z.string().optional(),
           password: z.string().optional(),
         })

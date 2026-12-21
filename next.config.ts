@@ -12,6 +12,35 @@ const nextConfig: NextConfig = {
   // mangles their external `pg` / `@prisma/client` requires into
   // unresolvable hashed names (e.g. `pg-587764f78a6c7a9c`).
   serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg", "prisma"],
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // Nobody can embed the app in a frame (clickjacking).
+          { key: "X-Frame-Options", value: "DENY" },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+          },
+          // Browsers must not guess file types (stops disguised scripts).
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Don't leak page URLs (which contain IDs) to other sites.
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Always use HTTPS once a browser has visited.
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), payment=()",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

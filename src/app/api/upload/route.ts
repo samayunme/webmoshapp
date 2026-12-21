@@ -3,6 +3,29 @@ import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
 import { uploadToR2 } from "@/lib/r2"
 
+const MAX_FILE_BYTES = 20 * 1024 * 1024 // 20 MB per file
+const MAX_FILES = 10
+
+// Extension → the content type we store it with. Anything not listed (HTML,
+// SVG, scripts, executables) is refused: those could run code when opened
+// from the public storage link.
+const ALLOWED: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  heic: "image/heic",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv",
+  txt: "text/plain",
+  zip: "application/zip",
+}
+
 export async function POST(request: Request) {
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -14,19 +37,52 @@ export async function POST(request: Request) {
 
   try {
     const formData = await request.formData()
-    const files: { name: string; url: string }[] = []
+    const entries = [...formData.entries()].filter(
+      (e): e is [string, File] => e[1] instanceof File && e[1].size > 0,
+    )
 
-    for (const [key, value] of formData.entries()) {
-      if (value instanceof File && value.size > 0) {
-        const url = await uploadToR2(value, { folder: `companies/${key}` })
-        if (url) {
-          files.push({ name: key, url })
-        }
+    if (entries.length === 0) {
+      return NextResponse.json({ error: "No files uploaded" }, { status: 400 })
+    }
+    if (entries.length > MAX_FILES) {
+      return NextResponse.json(
+        { error: `Upload at most ${MAX_FILES} files at a time.` },
+        { status: 400 },
+      )
+    }
+
+    for (const [, file] of entries) {
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? ""
+      if (!ALLOWED[ext]) {
+        return NextResponse.json(
+          { error: `"${file.name}" is not an allowed file type.` },
+          { status: 400 },
+        )
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        return NextResponse.json(
+          { error: `"${file.name}" is larger than 20 MB.` },
+          { status: 400 },
+        )
       }
     }
 
+    const files: { name: string; url: string }[] = []
+    for (const [key, file] of entries) {
+      // The field name becomes part of the storage path: keep it to safe
+      // characters so it can't point somewhere else in the bucket.
+      const safeKey = key.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40) || "file"
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? ""
+      const url = await uploadToR2(file, {
+        folder: `companies/${safeKey}`,
+        ext,
+        contentType: ALLOWED[ext],
+      })
+      if (url) files.push({ name: key, url })
+    }
+
     if (files.length === 0) {
-      return NextResponse.json({ error: "No files uploaded" }, { status: 400 })
+      return NextResponse.json({ error: "Upload failed" }, { status: 500 })
     }
 
     return NextResponse.json({ files })

@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { uploadedFileUrl } from "@/lib/safe-url"
 import {
   adminProcedure,
   assertOrgMember,
@@ -23,7 +24,7 @@ export const ticketsRouter = router({
         subject: z.string().min(1),
         body: z.string().min(1),
         organizationId: z.string().optional(),
-        attachments: z.array(z.string()).max(3).default([]),
+        attachments: z.array(uploadedFileUrl).max(3).default([]),
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -100,7 +101,7 @@ export const ticketsRouter = router({
       z.object({
         ticketId: z.string(),
         body: z.string().min(1),
-        attachments: z.array(z.string()).max(3).default([]),
+        attachments: z.array(uploadedFileUrl).max(3).default([]),
       }),
     )
     .mutation(async ({ input, ctx }) => {

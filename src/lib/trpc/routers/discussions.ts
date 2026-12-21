@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { uploadedFileUrl } from "@/lib/safe-url"
 import { TRPCError } from "@trpc/server"
 import {
   adminOrFreelancerProcedure,
@@ -160,7 +161,7 @@ export const discussionsRouter = router({
       z.object({
         taskId: z.string(),
         body: z.string().min(1),
-        attachments: z.array(z.string()).max(5).default([]),
+        attachments: z.array(uploadedFileUrl).max(5).default([]),
       }),
     )
     .mutation(async ({ input, ctx }) => {

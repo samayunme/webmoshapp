@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto"
 import type { NextRequest } from "next/server"
 import { runComplianceReminders } from "@/lib/compliance"
 import { pollUkFormations } from "@/lib/ch-poll"
@@ -12,7 +13,9 @@ export async function POST(req: NextRequest) {
   const secret = process.env.CRON_SECRET
   if (!secret)
     return Response.json({ error: "CRON_SECRET not set" }, { status: 503 })
-  if (req.headers.get("authorization") !== `Bearer ${secret}`)
+  const given = Buffer.from(req.headers.get("authorization") ?? "")
+  const expected = Buffer.from(`Bearer ${secret}`)
+  if (given.length !== expected.length || !timingSafeEqual(given, expected))
     return Response.json({ error: "Unauthorized" }, { status: 401 })
 
   const reminders = await runComplianceReminders().catch((e) => ({

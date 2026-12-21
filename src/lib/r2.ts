@@ -20,7 +20,7 @@ function getClient() {
 
 export async function uploadToR2(
   file: File,
-  options: { folder?: string } = {},
+  options: { folder?: string; ext?: string; contentType?: string } = {},
 ): Promise<string | null> {
   const client = getClient()
   if (!client) return null
@@ -29,7 +29,7 @@ export async function uploadToR2(
   const publicUrl = env.R2_PUBLIC_URL
   if (!bucket || !publicUrl) return null
 
-  const ext = file.name.split(".").pop() ?? "png"
+  const ext = options.ext ?? file.name.split(".").pop() ?? "png"
   const folder = options.folder ?? "logos"
   const key = `${folder}/${crypto.randomUUID()}.${ext}`
 
@@ -40,7 +40,13 @@ export async function uploadToR2(
       Bucket: bucket,
       Key: key,
       Body: buffer,
-      ContentType: file.type,
+      ContentType: options.contentType ?? file.type,
+      // Images and PDFs open in the browser; everything else downloads.
+      ContentDisposition: /^(image\/|application\/pdf$)/.test(
+        options.contentType ?? file.type,
+      )
+        ? "inline"
+        : "attachment",
     }),
   )
 
