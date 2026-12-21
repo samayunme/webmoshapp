@@ -19,8 +19,6 @@ import {
 import { StepCountry } from "./steps/step-country"
 import { StepPackage } from "./steps/step-package"
 import { StepServices } from "./steps/step-services"
-import { StepDocuments } from "./steps/step-documents"
-import { StepDirector } from "./steps/step-director"
 import { StepDetails } from "./steps/step-details"
 import { StepUsDetails } from "./steps/step-us-details"
 import { StepReview } from "./steps/step-review"
@@ -38,6 +36,7 @@ import {
   LayoutDashboardIcon,
 } from "lucide-react"
 import { trpc } from "@/lib/trpc/client"
+import { BrandLoader } from "@/components/brand-loader"
 
 const directorSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -71,8 +70,6 @@ export type FormValues = {
 type StepId =
   | "country"
   | "usDetails"
-  | "documents"
-  | "director"
   | "package"
   | "details"
   | "services"
@@ -80,12 +77,11 @@ type StepId =
 
 type StepDef = { id: StepId; label: string }
 
-// US keeps the original step-by-step wizard.
+// US combines name / SIC / state / documents / director into one
+// "Company Details" step.
 const US_STEPS: StepDef[] = [
   { id: "country", label: "Country" },
   { id: "usDetails", label: "Company Details" },
-  { id: "documents", label: "Documents" },
-  { id: "director", label: "Director" },
   { id: "package", label: "Package" },
   { id: "services", label: "Services" },
   { id: "review", label: "Review" },
@@ -125,7 +121,6 @@ export default function OnboardPage() {
   const [currentStep, setCurrentStep] = useState<StepId>(firstStep)
   const [formData, setFormData] = useState<Partial<FormValues>>({})
   const [isUploading, setIsUploading] = useState(false)
-  const [documentsReady, setDocumentsReady] = useState(false)
 
   const [importCompanyId, setImportCompanyId] = useState("")
   const [importAuthCode, setImportAuthCode] = useState("")
@@ -247,8 +242,8 @@ export default function OnboardPage() {
 
   if (authPending) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-background">
-        <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+      <div className="neu flex min-h-dvh items-center justify-center bg-background">
+        <BrandLoader />
       </div>
     )
   }
@@ -264,9 +259,12 @@ export default function OnboardPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="neu flex min-h-dvh flex-col bg-background">
       {/* Header */}
-      <header className="flex h-14 items-center border-b border-border px-6">
+      <header
+        data-neu="bar"
+        className="flex h-14 items-center border-b border-border px-6"
+      >
         <div className="mx-auto flex w-full max-w-7xl items-center gap-2">
           <Image
             src="/logo.png"
@@ -402,6 +400,8 @@ export default function OnboardPage() {
               <button
                 type="button"
                 onClick={() => setImportKind("uk")}
+                data-neu="tile"
+                data-selected={importKind === "uk"}
                 className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
                   importKind === "uk"
                     ? "border-sky-500 bg-sky-500/5 text-foreground"
@@ -413,6 +413,8 @@ export default function OnboardPage() {
               <button
                 type="button"
                 onClick={() => setImportKind("us")}
+                data-neu="tile"
+                data-selected={importKind === "us"}
                 className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
                   importKind === "us"
                     ? "border-sky-500 bg-sky-500/5 text-foreground"
@@ -498,7 +500,7 @@ export default function OnboardPage() {
                 </p>
 
                 {/* Items summary */}
-                <div className="mt-6 rounded-xl border border-border">
+                <div className="mt-6 rounded-xl border border-border bg-card">
                   <div className="border-b border-border px-5 py-3 text-sm font-semibold">
                     Order summary
                   </div>
@@ -531,7 +533,7 @@ export default function OnboardPage() {
                 </div>
 
                 {/* QR + txn id */}
-                <div className="mt-6 rounded-xl border border-border">
+                <div className="mt-6 rounded-xl border border-border bg-card">
                   <div className="border-b border-border px-5 py-3 text-sm font-semibold">
                     Pay with Bangla QR
                   </div>
@@ -631,10 +633,13 @@ export default function OnboardPage() {
 
             {servicesLoading ? (
               <div className="flex items-center justify-center py-16">
-                <div className="size-5 animate-pulse rounded-full bg-sky-500/50" />
+                <BrandLoader size="sm" />
               </div>
             ) : !services?.length ? (
-              <div className="mt-8 rounded-xl border border-border px-5 py-8 text-center text-sm text-muted-foreground">
+              <div
+                data-neu="well"
+                className="mt-8 rounded-xl border border-border px-5 py-8 text-center text-sm text-muted-foreground"
+              >
                 No services are available right now.
               </div>
             ) : (
@@ -746,6 +751,7 @@ export default function OnboardPage() {
                                     togglePersonalService(svc.id)
                                   }
                                 }}
+                                data-selected={isSelected}
                                 className={`relative flex cursor-pointer flex-col transition-all ${
                                   isSelected
                                     ? "ring-2 ring-sky-500"
@@ -806,7 +812,10 @@ export default function OnboardPage() {
             )}
 
             {/* Footer with total + continue */}
-            <div className="mt-8 flex items-center justify-between rounded-xl border border-border bg-muted/30 px-5 py-4">
+            <div
+              data-neu="well"
+              className="mt-8 flex items-center justify-between rounded-xl border border-border bg-muted/30 px-5 py-4"
+            >
               <div>
                 <p className="text-xs text-muted-foreground">
                   {personalServiceIds.length} service
@@ -857,6 +866,14 @@ export default function OnboardPage() {
                     return (
                       <div key={s.id} className="flex items-center gap-2">
                         <div
+                          data-neu="step"
+                          data-status={
+                            i < currentIdx
+                              ? "done"
+                              : i === currentIdx
+                                ? "current"
+                                : "todo"
+                          }
                           className={`flex size-8 items-center justify-center rounded-full text-sm font-medium transition-colors ${
                             i < currentIdx
                               ? "bg-sky-500 text-white"
@@ -901,21 +918,8 @@ export default function OnboardPage() {
                       onNext={handleNext}
                       country={formData.country}
                       formData={formData}
-                    />
-                  )}
-                  {currentStep === "documents" && (
-                    <StepDocuments
-                      onNext={handleNext}
-                      passportUrl={formData.passportUrl}
-                      bankStatementUrl={formData.bankStatementUrl}
+                      isUploading={isUploading}
                       setIsUploading={setIsUploading}
-                      onFilesReady={setDocumentsReady}
-                    />
-                  )}
-                  {currentStep === "director" && (
-                    <StepDirector
-                      onNext={handleNext}
-                      initialValues={formData.director}
                     />
                   )}
                   {currentStep === "package" && (
@@ -957,7 +961,7 @@ export default function OnboardPage() {
             </div>
 
             {/* Navigation — pinned to bottom */}
-            <div className="border-t border-border px-6">
+            <div data-neu="footbar" className="border-t border-border px-6">
               <div className="mx-auto flex w-full max-w-7xl items-center justify-between py-4">
                 <Button
                   variant="outline"
@@ -972,13 +976,7 @@ export default function OnboardPage() {
                   // The combined UK/US steps render their own "Continue" button.
                   <span />
                 ) : currentStep !== lastStep ? (
-                  <Button
-                    onClick={triggerNext}
-                    disabled={
-                      isUploading ||
-                      (currentStep === "documents" && !documentsReady)
-                    }
-                  >
+                  <Button onClick={triggerNext} disabled={isUploading}>
                     {isUploading ? (
                       <>
                         <Loader2Icon className="mr-1 size-4 animate-spin" />

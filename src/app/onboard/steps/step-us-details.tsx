@@ -2,25 +2,35 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { ChevronRightIcon, LockIcon, CheckIcon } from "lucide-react"
+import {
+  ChevronRightIcon,
+  CheckIcon,
+  Loader2Icon,
+  LockIcon,
+} from "lucide-react"
 import type { FormValues } from "../page"
 import { StepName } from "./step-name"
 import { StepSic } from "./step-sic"
 import { StepState } from "./step-state"
+import { StepDocuments } from "./step-documents"
+import { StepDirector } from "./step-director"
 
-// The three sub-steps, combined into one screen for US LLC creation.
-const SECTIONS = ["name", "sic", "state"] as const
+// The five sub-steps, combined into one screen for US LLC creation.
+const SECTIONS = ["name", "sic", "state", "documents", "director"] as const
 type SectionKey = (typeof SECTIONS)[number]
 
 interface StepUsDetailsProps {
   onNext: (data: Partial<FormValues>) => void
   country: "us" | "uk" | undefined
   formData: Partial<FormValues>
+  isUploading: boolean
+  setIsUploading: (v: boolean) => void
 }
 
 /**
  * US "Company Details" step: Company Name first, then — once the name is
- * confirmed available — SIC code and the registration state on the same page.
+ * confirmed available — SIC code, registration state, documents and director
+ * on the same page.
  * Each section stays its own form (with a unique id); Continue submits them
  * together and advances only when every section reports valid data.
  */
@@ -28,9 +38,12 @@ export function StepUsDetails({
   onNext,
   country,
   formData,
+  isUploading,
+  setIsUploading,
 }: StepUsDetailsProps) {
   const [nameReady, setNameReady] = useState(false)
   const [stateReady, setStateReady] = useState(false)
+  const [docsReady, setDocsReady] = useState(false)
   const [reported, setReported] = useState<SectionKey[]>([])
   const [submitting, setSubmitting] = useState(false)
   const collected = useRef<Partial<FormValues>>({})
@@ -74,8 +87,8 @@ export function StepUsDetails({
           Company Details
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Secure your company name, then choose your industry and registration
-          state.
+          Secure your company name, then provide the remaining details to
+          complete your registration.
         </p>
       </div>
 
@@ -95,10 +108,14 @@ export function StepUsDetails({
         </SectionCard>
 
         {!nameReady ? (
-          <div className="relative ml-9 flex items-start gap-2.5 rounded-xl border border-dashed border-border bg-muted/30 px-5 py-5 text-sm text-muted-foreground sm:ml-12">
+          <div
+            data-neu="well"
+            className="relative ml-9 flex items-start gap-2.5 rounded-xl border border-dashed border-border bg-muted/30 px-5 py-5 text-sm text-muted-foreground sm:ml-12"
+          >
             <LockIcon className="mt-0.5 size-4 shrink-0" />
             <span>
-              Run the availability check above to unlock SIC code and state.
+              Run the availability check above to unlock SIC code, state,
+              documents and director.
             </span>
           </div>
         ) : (
@@ -123,6 +140,25 @@ export function StepUsDetails({
                 compact
               />
             </SectionCard>
+
+            <SectionCard step={4} done={docsReady}>
+              <StepDocuments
+                formId="us-details-documents"
+                onNext={(d) => report("documents", d)}
+                passportUrl={formData.passportUrl}
+                bankStatementUrl={formData.bankStatementUrl}
+                setIsUploading={setIsUploading}
+                onFilesReady={setDocsReady}
+              />
+            </SectionCard>
+
+            <SectionCard step={5}>
+              <StepDirector
+                formId="us-details-director"
+                onNext={(d) => report("director", d)}
+                initialValues={formData.director}
+              />
+            </SectionCard>
           </>
         )}
       </div>
@@ -130,14 +166,29 @@ export function StepUsDetails({
       {/* Action bar */}
       {nameReady && (
         <div className="sticky bottom-0 mt-6 flex items-center justify-end gap-4 rounded-xl border border-border bg-card/80 px-5 py-4 shadow-sm backdrop-blur">
-          {!stateReady && (
+          {(!stateReady || !docsReady) && (
             <span className="text-xs text-muted-foreground">
-              Choose a registration state to continue.
+              {!stateReady
+                ? "Choose a registration state to continue."
+                : "Upload passport & bank statement to continue."}
             </span>
           )}
-          <Button size="lg" onClick={handleContinue} disabled={!stateReady}>
-            Continue
-            <ChevronRightIcon className="ml-1 size-4" />
+          <Button
+            size="lg"
+            onClick={handleContinue}
+            disabled={isUploading || !stateReady || !docsReady}
+          >
+            {isUploading ? (
+              <>
+                <Loader2Icon className="mr-1 size-4 animate-spin" />
+                Uploading…
+              </>
+            ) : (
+              <>
+                Continue to package
+                <ChevronRightIcon className="ml-1 size-4" />
+              </>
+            )}
           </Button>
         </div>
       )}
