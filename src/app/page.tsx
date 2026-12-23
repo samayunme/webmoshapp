@@ -9,6 +9,7 @@ import { authClient } from "@/lib/auth-client"
 import { trpc } from "@/lib/trpc/client"
 import styles from "./soft-auth.module.css"
 import { BrandLoader } from "@/components/brand-loader"
+import { capturePackageIntent, readPackageIntent } from "@/lib/package-intent"
 
 /** Sign in and Join both run the same Google OAuth flow — Google creates the
  *  account on first use — so the tab only swaps the copy. */
@@ -58,6 +59,11 @@ export default function LoginPage() {
   useEffect(() => setMounted(true), [])
   const isDark = mounted && resolvedTheme === "dark"
 
+  // Package links from webmosh.com may land here directly; remember the pick.
+  useEffect(() => {
+    capturePackageIntent(window.location.search)
+  }, [])
+
   useEffect(() => {
     if (isPending || !session) return
     const role = session.user?.role
@@ -78,10 +84,11 @@ export default function LoginPage() {
         if (result.role === "freelancer") {
           router.push("/freelancer")
         } else {
-          router.push("/dashboard")
+          router.push(readPackageIntent() ? "/onboard" : "/dashboard")
         }
       },
-      onError: () => router.push("/dashboard"),
+      onError: () =>
+        router.push(readPackageIntent() ? "/onboard" : "/dashboard"),
     })
   }, [session, isPending, router, claimInvite])
 

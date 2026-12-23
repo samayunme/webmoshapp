@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect, useRef } from "react"
 import { z } from "zod"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
@@ -37,6 +37,13 @@ import {
 } from "lucide-react"
 import { trpc } from "@/lib/trpc/client"
 import { BrandLoader } from "@/components/brand-loader"
+import {
+  capturePackageIntent,
+  clearPackageIntent,
+  matchPackage,
+  readPackageIntent,
+  type PackageIntent,
+} from "@/lib/package-intent"
 
 const directorSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -127,6 +134,35 @@ export default function OnboardPage() {
   const [importKind, setImportKind] = useState<"uk" | "us">("uk")
 
   const utils = trpc.useUtils()
+
+  // A package picked on webmosh.com arrives as ?country=…&package=…. Save it
+  // first (it must survive a sign-in redirect), then apply it once signed in.
+  const [intent, setIntent] = useState<PackageIntent | null>(null)
+  const intentApplied = useRef(false)
+  useEffect(() => {
+    capturePackageIntent(window.location.search)
+    setIntent(readPackageIntent())
+  }, [])
+  const { data: intentPackages } = trpc.packages.list.useQuery(undefined, {
+    enabled: !!session && !!intent,
+  })
+  useEffect(() => {
+    if (!intent || !intentPackages || intentApplied.current) return
+    intentApplied.current = true
+    clearPackageIntent()
+    if (window.location.search) {
+      window.history.replaceState(null, "", window.location.pathname)
+    }
+    const pkg = matchPackage(intentPackages, intent)
+    setFormData((prev) => ({
+      ...prev,
+      country: intent.country,
+      ...(pkg ? { packageId: pkg.id } : {}),
+    }))
+    setCurrentStep(intent.country === "uk" ? "details" : "usDetails")
+    setMode("create")
+    if (pkg) toast.success(`${pkg.title} selected`)
+  }, [intent, intentPackages])
 
   const { data: settings } = trpc.settings.getAll.useQuery(undefined, {
     enabled: mode === "personal",
