@@ -139,6 +139,8 @@ export default function OnboardPage() {
   // first (it must survive a sign-in redirect), then apply it once signed in.
   const [intent, setIntent] = useState<PackageIntent | null>(null)
   const intentApplied = useRef(false)
+  /** Package keyword from the website that has no match in the dashboard. */
+  const [missingPackage, setMissingPackage] = useState<string | null>(null)
   useEffect(() => {
     capturePackageIntent(window.location.search)
     setIntent(readPackageIntent())
@@ -161,7 +163,12 @@ export default function OnboardPage() {
     }))
     setCurrentStep(intent.country === "uk" ? "details" : "usDetails")
     setMode("create")
-    if (pkg) toast.success(`${pkg.title} selected`)
+    if (pkg) {
+      toast.success(`${pkg.title} selected`)
+    } else {
+      // The package linked from the website no longer exists in the dashboard.
+      setMissingPackage(intent.package)
+    }
   }, [intent, intentPackages])
 
   const { data: settings } = trpc.settings.getAll.useQuery(undefined, {
@@ -940,6 +947,31 @@ export default function OnboardPage() {
                     )
                   })}
                 </div>
+
+                {missingPackage && (
+                  <div
+                    role="status"
+                    className="mb-6 flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground"
+                  >
+                    <span className="flex-1">
+                      The{" "}
+                      <span className="font-semibold capitalize">
+                        {missingPackage.replace(/-/g, " ")}
+                      </span>{" "}
+                      package you picked on our website isn&rsquo;t available
+                      right now. You can pick one of our current packages in the
+                      Package section.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMissingPackage(null)}
+                      className="text-muted-foreground hover:text-foreground"
+                      aria-label="Dismiss"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
 
                 {/* Step content */}
                 <div className="w-full">
