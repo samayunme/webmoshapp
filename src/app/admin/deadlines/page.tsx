@@ -5,7 +5,7 @@ import Link from "next/link"
 import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
-import { Loader2Icon, PlusIcon, ExternalLinkIcon } from "lucide-react"
+import { Loader2Icon, PlusIcon, ExternalLinkIcon, MailIcon } from "lucide-react"
 
 type Country = "all" | "uk" | "us"
 type Status = "all" | "overdue" | "soon" | "upcoming"
@@ -31,6 +31,11 @@ export default function DeadlinesPage() {
       toast.success("Filing order created — issue a quote to bill it")
       utils.admin.actionCounts.invalidate()
     },
+    onError: (e) => toast.error(e.message),
+  })
+
+  const sendReminder = trpc.admin.sendDeadlineReminder.useMutation({
+    onSuccess: (r) => toast.success(`Reminder sent to ${r.sentTo}`),
     onError: (e) => toast.error(e.message),
   })
 
@@ -127,6 +132,27 @@ export default function DeadlinesPage() {
                       : `in ${d.days}d`}
                   </p>
                 </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  title="Email this deadline to the company owner now"
+                  disabled={sendReminder.isPending}
+                  onClick={() =>
+                    sendReminder.mutate({
+                      organizationId: d.orgId,
+                      kind: d.kind,
+                    })
+                  }
+                >
+                  {sendReminder.isPending &&
+                  sendReminder.variables?.organizationId === d.orgId &&
+                  sendReminder.variables?.kind === d.kind ? (
+                    <Loader2Icon className="size-3.5 animate-spin" />
+                  ) : (
+                    <MailIcon className="size-3.5" />
+                  )}
+                  Send reminder
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"

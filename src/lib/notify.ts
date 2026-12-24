@@ -537,7 +537,9 @@ export async function emailComplianceReminder(opts: {
   days: number
   /** Set false to skip the client copy. */
   toClient?: boolean
-}) {
+  /** Set false to skip the admin copy (e.g. admin sent it by hand). */
+  toAdmin?: boolean
+}): Promise<{ clientEmail: string | null }> {
   const dueStr = opts.due.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -562,7 +564,10 @@ export async function emailComplianceReminder(opts: {
     { label: "Due", value: dueStr },
   ]
 
-  const adminT = await resolveTemplate("admin.compliance_reminder", vars)
+  const adminT =
+    opts.toAdmin === false
+      ? null
+      : await resolveTemplate("admin.compliance_reminder", vars)
   if (adminT) {
     await notifyAdmin(adminT.subject, {
       heading: adminT.heading,
@@ -575,15 +580,15 @@ export async function emailComplianceReminder(opts: {
     }).catch((e) => console.error("[compliance] admin email failed:", e))
   }
 
-  if (opts.toClient === false) return
+  if (opts.toClient === false) return { clientEmail: null }
   const owner = await orgOwner(opts.organizationId)
-  if (!owner?.email) return
+  if (!owner?.email) return { clientEmail: null }
   const name = owner.name?.split(" ")[0] || "there"
   const userT = await resolveTemplate("user.compliance_reminder", {
     ...vars,
     name,
   })
-  if (!userT) return
+  if (!userT) return { clientEmail: null }
   await sendMail(owner.email, userT.subject, {
     heading: userT.heading,
     greeting: `Hi ${name},`,
@@ -594,6 +599,7 @@ export async function emailComplianceReminder(opts: {
       url: appUrl(`/companies/${opts.organizationId}/overview`),
     },
   })
+  return { clientEmail: owner.email }
 }
 
 export async function emailAdminPaymentSubmitted(

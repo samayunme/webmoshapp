@@ -105,6 +105,15 @@ const ORG_SELECT = {
   accountsFilingDue: true,
 } as const
 
+// One company's deadlines (used by the admin "Send reminder" button).
+export async function deadlinesForOrgId(orgId: string): Promise<Deadline[]> {
+  const org = await prisma.organization.findFirst({
+    where: { id: orgId, deletedAt: null },
+    select: ORG_SELECT,
+  })
+  return org ? deadlinesForOrg(org) : []
+}
+
 // All deadlines across all live companies, sorted by due date (soonest first).
 export async function allDeadlines(
   opts: { fetchCh?: boolean } = {},

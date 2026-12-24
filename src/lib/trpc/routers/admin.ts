@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server"
 import { z } from "zod"
 import { adminProcedure, router } from "../server"
 import { prisma } from "@/lib/prisma"
@@ -13,7 +14,9 @@ import {
   WalletTxStatus,
 } from "@/generated/prisma/enums"
 import { getCompaniesHouseDates } from "@/lib/companies-house"
-import { allDeadlines } from "@/lib/compliance"
+import { allDeadlines, deadlinesForOrgId } from "@/lib/compliance"
+import { emailComplianceReminder } from "@/lib/notify"
+import { logAudit } from "@/lib/audit"
 import { stuckItems } from "@/lib/stuck"
 import { createAdminNotification } from "@/lib/notifications"
 
@@ -276,6 +279,58 @@ export const adminRouter = router({
         link: "/admin/orders",
       })
       return { id: order.id }
+    }),
+
+  /**
+   * Admin "Send reminder" on the Deadlines page: email the company owner about
+   * one filing now. The deadline is looked up server-side (never trusted from
+   * the browser); the admin copy is skipped since the admin sent it.
+   */
+  sendDeadlineReminder: adminProcedure
+    .input(
+      z.object({
+        organizationId: z.string().min(1),
+        kind: z.enum([
+          "confirmation",
+          "accounts",
+          "us_annual_report",
+          "registered_agent",
+          "boi",
+        ]),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      const d = (await deadlinesForOrgId(input.organizationId)).find(
+        (x) => x.kind === input.kind,
+      )
+      if (!d)
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "That deadline no longer exists for this company.",
+        })
+      const { clientEmail } = await emailComplianceReminder({
+        organizationId: d.orgId,
+        orgName: d.orgName,
+        label: d.label,
+        due: d.due,
+        days: d.days,
+        toAdmin: false,
+      })
+      if (!clientEmail)
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message:
+            "Not sent: this company has no owner email, or the client reminder email is switched off in Emails.",
+        })
+      await logAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: "deadline.reminder_sent",
+        targetType: "organization",
+        targetId: d.orgId,
+        meta: { filing: d.label, due: d.due.toISOString(), to: clientEmail },
+      })
+      return { sentTo: clientEmail }
     }),
 
   /** Documents awaiting admin review (status = submitted). */
