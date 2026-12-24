@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto"
 import type { NextRequest } from "next/server"
 import { runComplianceReminders } from "@/lib/compliance"
 import { pollUkFormations } from "@/lib/ch-poll"
+import { sealStoredOrderSecrets } from "@/lib/secret-fields"
 
 // Daily background job, triggered by an external scheduler. Protect with
 // CRON_SECRET and POST with `Authorization: Bearer $CRON_SECRET`. Idempotent:
@@ -28,5 +29,9 @@ export async function POST(req: NextRequest) {
     error: String(e),
   }))
 
-  return Response.json({ ok: true, reminders, companiesHouse })
+  const passwords = await sealStoredOrderSecrets().catch((e) => ({
+    error: String(e),
+  }))
+
+  return Response.json({ ok: true, reminders, companiesHouse, passwords })
 }

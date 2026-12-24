@@ -265,6 +265,27 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
     },
   },
   {
+    event: "user.compliance_reminder",
+    label: "Compliance deadline reminder",
+    description:
+      "Sent to the client 30, 14 and 7 days before a filing is due (confirmation statement, annual accounts, US annual report, registered agent renewal, BOI).",
+    audience: "customer",
+    variables: [
+      NAME,
+      v("companyName", "Company name", "Acme Ltd"),
+      v("filing", "What is due", "Confirmation statement"),
+      v("dueDate", "Due date", "24 Jan 2027"),
+      v("when", 'e.g. "due in 14 days" or "3 days overdue"', "due in 14 days"),
+    ],
+    defaults: {
+      subject: "{{filing}} {{when}}: {{companyName}}",
+      heading: "{{filing}} {{when}}",
+      intro:
+        "The {{filing}} for {{companyName}} is {{when}} ({{dueDate}}). Our team will take care of it with you; reply to this email or open a support ticket if you have any questions.",
+      ctaLabel: "View company",
+    },
+  },
+  {
     event: "user.welcome",
     label: "Welcome",
     description: "Sent to every new user after their first sign-in.",
@@ -463,6 +484,25 @@ export const EMAIL_EVENTS: EmailEventDef[] = [
       heading: "New user registration",
       intro: "A new user just created an account.",
       ctaLabel: "View Users",
+    },
+  },
+  {
+    event: "admin.compliance_reminder",
+    label: "Compliance deadline reminder",
+    description:
+      "Sent to the admin 30, 14 and 7 days before a client's filing is due.",
+    audience: "admin",
+    variables: [
+      v("companyName", "Company name", "Acme Ltd"),
+      v("filing", "What is due", "Confirmation statement"),
+      v("dueDate", "Due date", "24 Jan 2027"),
+      v("when", 'e.g. "due in 14 days" or "3 days overdue"', "due in 14 days"),
+    ],
+    defaults: {
+      subject: "Reminder: {{filing}} {{when}} for {{companyName}}",
+      heading: "Compliance deadline {{when}}",
+      intro: "{{filing}} for {{companyName}} is {{when}} ({{dueDate}}).",
+      ctaLabel: "View deadlines",
     },
   },
   {

@@ -525,44 +525,75 @@ export async function emailAdminNewOrder(
 
 // Compliance deadline reminder (admin, and optionally the client). Template-free
 // so it works without seeding a DB template.
+/**
+ * Deadline reminder (30 / 14 / 7 days before): goes to the admin and to the
+ * company's owner. Each copy can be edited or switched off in Admin → Emails.
+ */
 export async function emailComplianceReminder(opts: {
   organizationId: string
   orgName: string
   label: string
   due: Date
   days: number
+  /** Set false to skip the client copy. */
   toClient?: boolean
 }) {
-  const dueStr = opts.due.toLocaleDateString()
+  const dueStr = opts.due.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  })
   const when =
     opts.days < 0
-      ? `${Math.abs(opts.days)} day(s) overdue`
-      : `due in ${opts.days} day(s)`
+      ? `${Math.abs(opts.days)} day${Math.abs(opts.days) === 1 ? "" : "s"} overdue`
+      : opts.days === 0
+        ? "due today"
+        : `due in ${opts.days} day${opts.days === 1 ? "" : "s"}`
+  const vars = {
+    companyName: opts.orgName,
+    filing: opts.label,
+    dueDate: dueStr,
+    when,
+  }
   const details = [
     { label: "Company", value: opts.orgName },
     { label: "Filing", value: opts.label },
     { label: "Due", value: dueStr },
   ]
-  await notifyAdmin(`Reminder: ${opts.label} ${when} — ${opts.orgName}`, {
-    heading: `Compliance deadline ${when}`,
-    intro: `${opts.label} for ${opts.orgName} is ${when} (${dueStr}).`,
-    details,
-    cta: { label: "View deadlines", url: appUrl("/admin/deadlines") },
-  })
-  if (opts.toClient) {
-    const owner = await orgOwner(opts.organizationId)
-    if (owner?.email)
-      await sendMail(owner.email, `${opts.label} ${when}`, {
-        heading: `${opts.label} ${when}`,
-        greeting: `Hi ${owner.name ?? "there"},`,
-        intro: `A compliance filing for ${opts.orgName} is ${when} (${dueStr}). We'll be in touch; reply if you have questions.`,
-        details,
-        cta: {
-          label: "View company",
-          url: appUrl(`/companies/${opts.organizationId}/overview`),
-        },
-      })
+
+  const adminT = await resolveTemplate("admin.compliance_reminder", vars)
+  if (adminT) {
+    await notifyAdmin(adminT.subject, {
+      heading: adminT.heading,
+      intro: adminT.intro,
+      details,
+      cta: {
+        label: adminT.ctaLabel ?? "View deadlines",
+        url: appUrl("/admin/deadlines"),
+      },
+    }).catch((e) => console.error("[compliance] admin email failed:", e))
   }
+
+  if (opts.toClient === false) return
+  const owner = await orgOwner(opts.organizationId)
+  if (!owner?.email) return
+  const name = owner.name?.split(" ")[0] || "there"
+  const userT = await resolveTemplate("user.compliance_reminder", {
+    ...vars,
+    name,
+  })
+  if (!userT) return
+  await sendMail(owner.email, userT.subject, {
+    heading: userT.heading,
+    greeting: `Hi ${name},`,
+    intro: userT.intro,
+    details,
+    cta: {
+      label: userT.ctaLabel ?? "View company",
+      url: appUrl(`/companies/${opts.organizationId}/overview`),
+    },
+  })
 }
 
 export async function emailAdminPaymentSubmitted(
