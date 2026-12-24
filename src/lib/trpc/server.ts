@@ -3,6 +3,7 @@ import superjson from "superjson"
 import { auth } from "../auth"
 import { prisma } from "../prisma"
 import { headers } from "next/headers"
+import { serveFileUrls } from "../file-url"
 
 export async function assertOrgMember(userId: string, organizationId: string) {
   const member = await prisma.member.findFirst({
@@ -44,7 +45,15 @@ const t = initTRPC
   })
 
 export const router = t.router
-export const publicProcedure = t.procedure
+
+// Responses never carry a direct bucket link: stored file URLs are swapped for
+// /api/files/… which checks access and hands out a short-lived signed link.
+const baseProcedure = t.procedure.use(async ({ next }) => {
+  const result = await next()
+  return result.ok ? { ...result, data: serveFileUrls(result.data) } : result
+})
+
+export const publicProcedure = baseProcedure
 
 const enforceUserIsAuthed = t.middleware(({ ctx, next }) => {
   if (!ctx.user) {
@@ -57,7 +66,7 @@ const enforceUserIsAuthed = t.middleware(({ ctx, next }) => {
   })
 })
 
-export const protectedProcedure = t.procedure.use(enforceUserIsAuthed)
+export const protectedProcedure = baseProcedure.use(enforceUserIsAuthed)
 
 const enforceUserIsAdmin = t.middleware(({ ctx, next }) => {
   if (!ctx.user) {
@@ -73,7 +82,7 @@ const enforceUserIsAdmin = t.middleware(({ ctx, next }) => {
   })
 })
 
-export const adminProcedure = t.procedure.use(enforceUserIsAdmin)
+export const adminProcedure = baseProcedure.use(enforceUserIsAdmin)
 
 const enforceUserIsFreelancer = t.middleware(({ ctx, next }) => {
   if (!ctx.user) {
@@ -89,7 +98,7 @@ const enforceUserIsFreelancer = t.middleware(({ ctx, next }) => {
   })
 })
 
-export const freelancerProcedure = t.procedure.use(enforceUserIsFreelancer)
+export const freelancerProcedure = baseProcedure.use(enforceUserIsFreelancer)
 
 const enforceAdminOrFreelancer = t.middleware(({ ctx, next }) => {
   if (!ctx.user) {
@@ -105,6 +114,6 @@ const enforceAdminOrFreelancer = t.middleware(({ ctx, next }) => {
   })
 })
 
-export const adminOrFreelancerProcedure = t.procedure.use(
+export const adminOrFreelancerProcedure = baseProcedure.use(
   enforceAdminOrFreelancer,
 )

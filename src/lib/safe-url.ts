@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { env } from "@/lib/env"
+import { fileKeyFromUrl, storedFileUrl } from "@/lib/file-url"
 
 /** A normal web link. Blocks `javascript:`, `data:` and other schemes. */
 export const httpUrl = z
@@ -16,16 +16,18 @@ export const httpUrl = z
 
 /**
  * A file this app stored via /api/upload. Clients can't point a "document"
- * at an arbitrary site (phishing) or a script URL.
+ * at an arbitrary site (phishing) or a script URL. Accepts the stored form or
+ * the `/api/files/…` form the browser sees, and always yields the stored form.
  */
 export const uploadedFileUrl = z
   .string()
   .trim()
   .min(1)
   .refine(
-    (v) => !!env.R2_PUBLIC_URL && v.startsWith(`${env.R2_PUBLIC_URL}/`),
+    (v) => !!fileKeyFromUrl(v),
     "Upload the file instead of pasting a link",
   )
+  .transform((v) => storedFileUrl(fileKeyFromUrl(v) as string))
 
 /**
  * Loose link field (e.g. "example.com/cpanel" typed without a scheme):

@@ -2,13 +2,14 @@ import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
 import { uploadToR2 } from "@/lib/r2"
+import { fileKeyFromUrl, servedFileUrl } from "@/lib/file-url"
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024 // 20 MB per file
 const MAX_FILES = 10
 
 // Extension → the content type we store it with. Anything not listed (HTML,
 // SVG, scripts, executables) is refused: those could run code when opened
-// from the public storage link.
+// in the browser.
 const ALLOWED: Record<string, string> = {
   pdf: "application/pdf",
   png: "image/png",
@@ -73,12 +74,15 @@ export async function POST(request: Request) {
       // characters so it can't point somewhere else in the bucket.
       const safeKey = key.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40) || "file"
       const ext = file.name.split(".").pop()?.toLowerCase() ?? ""
-      const url = await uploadToR2(file, {
+      const stored = await uploadToR2(file, {
         folder: `companies/${safeKey}`,
         ext,
         contentType: ALLOWED[ext],
+        ownerId: session.user.id,
       })
-      if (url) files.push({ name: key, url })
+      const objectKey = stored ? fileKeyFromUrl(stored) : null
+      // The browser gets the access-checked link, never the bucket address.
+      if (objectKey) files.push({ name: key, url: servedFileUrl(objectKey) })
     }
 
     if (files.length === 0) {

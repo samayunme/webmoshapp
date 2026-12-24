@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { toStoredFileUrl } from "@/lib/file-url"
 import { httpUrl, noScriptUrl } from "@/lib/safe-url"
 import {
   adminProcedure,
@@ -780,7 +781,11 @@ export const serviceOrdersRouter = router({
         status: z.nativeEnum(ServiceOrderStatus).optional(),
         amount: z.number().nonnegative().optional(),
         themeId: z.string().nullable().optional(),
-        customDesignUrl: z.string().nullable().optional(),
+        customDesignUrl: z
+          .string()
+          .transform(toStoredFileUrl)
+          .nullable()
+          .optional(),
         contactCompany: z.string().nullable().optional(),
         contactAddress: z.string().nullable().optional(),
         contactEmail: z.string().nullable().optional(),

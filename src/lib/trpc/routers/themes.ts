@@ -1,11 +1,22 @@
 import { z } from "zod"
 import { adminProcedure, protectedProcedure, router } from "../server"
 import { prisma } from "@/lib/prisma"
+import { fileKeyFromUrl, toStoredFileUrl } from "@/lib/file-url"
+import { httpUrl } from "@/lib/safe-url"
 
 const themeSchema = z.object({
   title: z.string().min(1, "Title is required"),
   description: z.string().min(1, "Description is required"),
-  image: z.string().url().optional().or(z.literal("")),
+  // An uploaded image (either link form) or an external http(s) link.
+  image: z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === "" || !!fileKeyFromUrl(v) || httpUrl.safeParse(v).success,
+      "Upload an image or enter a valid link",
+    )
+    .transform(toStoredFileUrl)
+    .optional(),
   demoUrl: z.string().url().optional().or(z.literal("")),
 })
 

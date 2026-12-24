@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { toStoredFileUrl } from "@/lib/file-url"
 import {
   adminProcedure,
   assertOrgMember,
@@ -16,7 +17,7 @@ export const mailsRouter = router({
         from: z.string().min(1),
         subject: z.string().min(1),
         body: z.string().min(1),
-        attachments: z.array(z.string()).default([]),
+        attachments: z.array(z.string().transform(toStoredFileUrl)).default([]),
       }),
     )
     .mutation(async ({ input }) => {
