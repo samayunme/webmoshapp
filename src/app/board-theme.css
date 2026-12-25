@@ -15,7 +15,10 @@
  */
 
 body:has(.board) {
-  --board-page: #f7f7f7;
+  --board-page: #ffffff;
+  --board-panel: #f5f5f5;
+  --board-inner: #ffffff;
+  --board-track: #e8e8e8;
   --board-surface: #ffffff;
   --board-line: #ebebeb;
   --board-line-strong: #e0e0e0;
@@ -72,8 +75,11 @@ body:has(.board) {
 }
 
 html.dark body:has(.board) {
-  --board-page: #0b0b0c;
-  --board-surface: #141415;
+  --board-page: #0e0e0f;
+  --board-panel: #18181a;
+  --board-inner: #222225;
+  --board-track: #2a2a2d;
+  --board-surface: #161618;
   --board-line: #242426;
   --board-line-strong: #2e2e31;
   --board-hover: #1c1c1e;

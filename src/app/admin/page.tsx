@@ -3,20 +3,55 @@
 import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  BuildingIcon,
+  CheckIcon,
+  ClipboardCheckIcon,
+  DollarSignIcon,
+  ExternalLinkIcon,
+  LifeBuoyIcon,
+  PlusIcon,
+  SearchIcon,
+  ShoppingBagIcon,
+  UsersIcon,
+  XIcon,
+} from "lucide-react"
+import { authClient } from "@/lib/auth-client"
 import { formatInvoiceNumber } from "@/lib/invoice-number"
 import { trpc } from "@/lib/trpc/client"
-import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
-import { AdminTaskManager } from "@/components/admin-task-manager"
-import { authClient } from "@/lib/auth-client"
+import { BrandLoader } from "@/components/brand-loader"
+import { InitialsAvatar, relativeDay } from "@/components/board/board-ui"
 import {
-  InitialsAvatar,
-  KpiCard,
-  RoundedBars,
-  Segmented,
-  StatusChip,
-  percentChange,
-} from "@/components/board/board-ui"
+  Change,
+  Heatmap,
+  Inner,
+  KpiTile,
+  LimeArea,
+  Panel,
+  type Period,
+  PeriodToggle,
+  SolidChip,
+  TrackBars,
+  WidgetHead,
+} from "@/components/board/widgets"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   Table,
   TableBody,
@@ -25,7 +60,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Textarea } from "@/components/ui/textarea"
 import {
   Dialog,
   DialogContent,
@@ -34,65 +69,48 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  Building2Icon,
-  DollarSignIcon,
-  FileTextIcon,
-  ArrowRightIcon,
-  AlertTriangleIcon,
-  CalendarIcon,
-  CheckIcon,
-  XIcon,
-  ExternalLinkIcon,
-  ShoppingCartIcon,
-  PlusIcon,
-} from "lucide-react"
-import { BrandLoader } from "@/components/brand-loader"
 
-const bucketLabels: Record<"overdue" | "d30" | "d60" | "d90", string> = {
-  overdue: "Overdue",
-  d30: "30 days",
-  d60: "60 days",
-  d90: "90 days",
-}
+type OrderStatus =
+  | "pending"
+  | "processing"
+  | "completed"
+  | "awaiting_quote"
+  | "action_needed"
 
-type Tone = "violet" | "sky" | "amber" | "emerald" | "rose" | "red" | "muted"
-
-/** Quiet section header: muted icon + title. */
-function SectionTitle({
-  icon: Icon,
-  children,
-}: {
-  icon: typeof Building2Icon
-  tone?: Tone
-  children: React.ReactNode
-}) {
-  return (
-    <span className="flex items-center gap-2">
-      <Icon className="size-4 text-muted-foreground" />
-      {children}
-    </span>
-  )
-}
+const usd = (n: number) =>
+  `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
 
 export default function AdminDashboardPage() {
-  const { data: stats, isLoading } = trpc.companies.getStats.useQuery()
-  const { data: counts } = trpc.admin.actionCounts.useQuery()
-  const { data: chartData } = trpc.companies.getChartData.useQuery()
+  const { data: session } = authClient.useSession()
+  const { data: dash, isLoading } = trpc.admin.dashboard.useQuery()
   const { data: compliance } = trpc.admin.complianceDeadlines.useQuery()
   const { data: docsToReview, refetch: refetchDocs } =
     trpc.admin.docsToReview.useQuery()
   const { data: invoicesToReview, refetch: refetchInvoices } =
     trpc.admin.invoicesToReview.useQuery()
-  const { data: recentOrders } = trpc.admin.recentOrders.useQuery()
-  const { data: kpis } = trpc.admin.homeKpis.useQuery()
-  const { data: session } = authClient.useSession()
 
-  const [bucket, setBucket] = useState<"overdue" | "d30" | "d60" | "d90">(
-    "overdue",
-  )
+  const [earnPeriod, setEarnPeriod] = useState<Period>("monthly")
+  const [orderPeriod, setOrderPeriod] = useState<Period>("monthly")
+  const [clientPage, setClientPage] = useState(0)
 
-  const [reviewTab, setReviewTab] = useState<"docs" | "payments">("docs")
+  // Orders table
+  const [page, setPage] = useState(1)
+  const [status, setStatus] = useState<"all" | OrderStatus>("all")
+  const [country, setCountry] = useState<"all" | "uk" | "us">("all")
+  const [search, setSearch] = useState("")
+  const { data: orders, isFetching: ordersLoading } =
+    trpc.admin.dashboardOrders.useQuery(
+      {
+        page,
+        status: status === "all" ? undefined : status,
+        country: country === "all" ? undefined : country,
+        search: search.trim() || undefined,
+      },
+      { placeholderData: (prev) => prev },
+    )
+
+  // Review drawer
+  const [reviewOpen, setReviewOpen] = useState(false)
   const [rejectDoc, setRejectDoc] = useState<{
     id: string
     name: string
@@ -114,7 +132,6 @@ export default function AdminDashboardPage() {
     },
     onError: (e) => toast.error(e.message),
   })
-
   const approveInvoice = trpc.invoices.approve.useMutation({
     onSuccess: () => {
       refetchInvoices()
@@ -132,7 +149,7 @@ export default function AdminDashboardPage() {
     onError: (e) => toast.error(e.message),
   })
 
-  if (isLoading || !stats) {
+  if (isLoading || !dash) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
         <BrandLoader />
@@ -140,34 +157,42 @@ export default function AdminDashboardPage() {
     )
   }
 
-  const bucketItems = compliance?.items.filter((i) => i.bucket === bucket) ?? []
-  const paymentsToReview =
+  const payments =
     invoicesToReview?.filter((i) => i.status === "processing") ?? []
-  const reviewCount = (docsToReview?.length ?? 0) + paymentsToReview.length
-
-  const today = new Date().toLocaleDateString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  })
+  const reviewCount = (docsToReview?.length ?? 0) + payments.length
+  const earn = dash.series[earnPeriod]
+  const ord = dash.series[orderPeriod]
+  const month = dash.series.monthly.points
+  const revNow = month[month.length - 1]?.revenue ?? 0
+  const revPrev = month[month.length - 2]?.revenue ?? 0
+  const clients = dash.recentClients.slice(clientPage * 4, clientPage * 4 + 4)
+  const clientPages = Math.max(1, Math.ceil(dash.recentClients.length / 4))
+  const dueSoon =
+    (compliance?.counts.overdue ?? 0) + (compliance?.counts.d30 ?? 0)
+  const totalPages = orders
+    ? Math.max(1, Math.ceil(orders.total / orders.pageSize))
+    : 1
 
   return (
-    <div className="w-full space-y-5">
+    <div className="w-full space-y-4">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted-foreground">{today}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-            Welcome back, {session?.user?.name?.split(" ")[0] || "Admin"}
-          </h1>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <Link href="/admin/formations">
-              <Building2Icon className="size-4" />
-              Formations
-            </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Welcome {session?.user?.name?.split(" ")[0] || "back"}
+        </h1>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setReviewOpen(true)}
+            className="relative"
+          >
+            <ClipboardCheckIcon className="size-4" />
+            To review
+            {reviewCount > 0 && (
+              <span className="ml-0.5 rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white tabular-nums">
+                {reviewCount}
+              </span>
+            )}
           </Button>
           <Button asChild>
             <Link href="/admin/invoices">
@@ -178,264 +203,481 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Four numbers that matter */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <KpiCard
-          label="Revenue this month"
+      {/* Row 1: recent clients + earned so far */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+        <Panel className="flex flex-col">
+          <WidgetHead
+            label="Recent clients"
+            value={dash.kpis.clients.total.toLocaleString()}
+            right={
+              <Link
+                href="/admin/users"
+                className="flex items-center gap-1 text-sm font-medium text-foreground hover:opacity-70"
+              >
+                View all
+                <ArrowRightIcon className="size-3.5" />
+              </Link>
+            }
+          />
+          <div className="mt-3 grid flex-1 grid-cols-2 gap-2">
+            {clients.map((c) => (
+              <Link key={c.id} href={`/admin/users/${c.id}`} className="block">
+                <Inner className="h-full transition-shadow hover:shadow-md">
+                  <div className="flex items-center gap-2.5">
+                    <InitialsAvatar
+                      name={c.name || c.email}
+                      image={c.image}
+                      className="size-9"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {c.name || c.email}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Joined {relativeDay(c.createdAt).toLowerCase()}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-2.5 rounded-md bg-[var(--board-panel)] py-1 text-center text-xs text-muted-foreground">
+                    {c.companies} {c.companies === 1 ? "company" : "companies"}
+                  </p>
+                </Inner>
+              </Link>
+            ))}
+            {clients.length === 0 && (
+              <p className="col-span-2 py-8 text-center text-sm text-muted-foreground">
+                No clients yet.
+              </p>
+            )}
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Button
+              variant="outline"
+              disabled={clientPage === 0}
+              onClick={() => setClientPage((p) => p - 1)}
+            >
+              <ArrowLeftIcon className="size-4" />
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              disabled={clientPage >= clientPages - 1}
+              onClick={() => setClientPage((p) => p + 1)}
+            >
+              Next
+              <ArrowRightIcon className="size-4" />
+            </Button>
+          </div>
+        </Panel>
+
+        <Panel>
+          <WidgetHead
+            label="Earned so far"
+            value={usd(earn.revenue.now)}
+            change={<Change now={earn.revenue.now} prev={earn.revenue.prev} />}
+            right={<PeriodToggle value={earnPeriod} onChange={setEarnPeriod} />}
+          />
+          <div className="mt-4">
+            <TrackBars
+              data={earn.points}
+              dataKey="revenue"
+              isMoney
+              height={210}
+            />
+          </div>
+        </Panel>
+      </div>
+
+      {/* Row 2: orders trend + formations/activity */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel>
+          <WidgetHead
+            label="New orders"
+            value={ord.orders.now.toLocaleString()}
+            change={<Change now={ord.orders.now} prev={ord.orders.prev} />}
+            right={
+              <PeriodToggle value={orderPeriod} onChange={setOrderPeriod} />
+            }
+          />
+          <div className="mt-4">
+            <LimeArea
+              data={ord.points}
+              dataKey="orders"
+              name="Orders"
+              height={200}
+            />
+          </div>
+        </Panel>
+
+        <Panel>
+          <WidgetHead
+            label="Company formations"
+            value={dash.kpis.formations.total.toLocaleString()}
+            change={
+              <Change
+                now={dash.kpis.formations.now}
+                prev={dash.kpis.formations.prev}
+              />
+            }
+          />
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              {
+                v: dash.formations.completed,
+                l: "Completed",
+                href: "/admin/formations?status=completed",
+              },
+              {
+                v: dash.formations.processing,
+                l: "In progress",
+                href: "/admin/formations?status=processing",
+              },
+              {
+                v: dash.formations.pending,
+                l: "Pending",
+                href: "/admin/formations?status=pending",
+              },
+              { v: dueSoon, l: "Deadlines ≤ 30d", href: "/admin/deadlines" },
+            ].map((s) => (
+              <Link key={s.l} href={s.href}>
+                <Inner className="transition-shadow hover:shadow-md">
+                  <p className="text-base font-semibold tabular-nums text-foreground">
+                    {s.v}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {s.l}
+                  </p>
+                </Inner>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-4 flex items-center justify-between">
+            <p className="text-sm text-muted-foreground">Activity</p>
+            <span className="text-xs text-muted-foreground">
+              Orders, companies & tickets · 6 months
+            </span>
+          </div>
+          <div className="mt-2">
+            <Heatmap days={dash.activity} />
+          </div>
+        </Panel>
+      </div>
+
+      {/* Row 3: KPI tiles */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <KpiTile
+          icon={UsersIcon}
+          label="Clients"
+          value={dash.kpis.clients.total.toLocaleString()}
+          change={
+            <Change now={dash.kpis.clients.now} prev={dash.kpis.clients.prev} />
+          }
+        />
+        <KpiTile
           icon={DollarSignIcon}
-          value={`$${(kpis?.revenue.now ?? 0).toLocaleString()}`}
-          delta={
-            kpis
-              ? percentChange(kpis.revenue.now, kpis.revenue.prev)
-              : undefined
-          }
-          hint={`$${stats.revenue.toLocaleString()} all time`}
-          href="/admin/invoices"
+          label="Revenue this month"
+          value={usd(revNow)}
+          change={<Change now={revNow} prev={revPrev} />}
         />
-        <KpiCard
-          label="New orders"
-          icon={ShoppingCartIcon}
-          value={kpis?.orders.now ?? 0}
-          delta={
-            kpis ? percentChange(kpis.orders.now, kpis.orders.prev) : undefined
-          }
-          hint={
-            counts?.stuck
-              ? `${counts.stuck} stuck — needs a push`
-              : `${stats.pendingFormations} formations pending`
-          }
-          href={counts?.stuck ? "/admin/orders?stuck=1" : "/admin/orders"}
-        />
-        <KpiCard
-          label="Needs your review"
-          icon={FileTextIcon}
-          value={reviewCount}
-          hint={
-            reviewCount
-              ? `${docsToReview?.length ?? 0} documents · ${paymentsToReview.length} payments`
-              : "All caught up"
+        <KpiTile
+          icon={ShoppingBagIcon}
+          label="Orders"
+          value={dash.kpis.orders.total.toLocaleString()}
+          change={
+            <Change now={dash.kpis.orders.now} prev={dash.kpis.orders.prev} />
           }
         />
-        <KpiCard
-          label="Deadlines ≤ 30 days"
-          icon={CalendarIcon}
-          value={
-            (compliance?.counts.overdue ?? 0) + (compliance?.counts.d30 ?? 0)
+        <KpiTile
+          icon={LifeBuoyIcon}
+          label="Open tickets"
+          value={dash.kpis.tickets.total.toLocaleString()}
+          change={
+            <Change now={dash.kpis.tickets.now} prev={dash.kpis.tickets.prev} />
           }
-          hint={
-            compliance?.counts.overdue
-              ? `${compliance.counts.overdue} overdue`
-              : "None overdue"
-          }
-          href="/admin/deadlines"
         />
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-3">
-        {/* Left: money + orders */}
-        <div className="min-w-0 space-y-5 xl:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <SectionTitle icon={DollarSignIcon}>Revenue</SectionTitle>
-                <span className="text-xs font-normal text-muted-foreground">
-                  Last 6 months
-                </span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <RoundedBars
-                data={chartData?.revenueTrend ?? []}
-                xKey="month"
-                yKey="revenue"
-                label="Revenue"
-                money
-                height={200}
+      {/* Orders table */}
+      <section className="overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <p className="text-xs text-muted-foreground">Total results</p>
+            <p className="text-sm font-semibold text-foreground">
+              {(orders?.total ?? 0).toLocaleString()} orders
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={status}
+              onValueChange={(v) => {
+                setStatus(v as typeof status)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="h-9 w-[150px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="processing">Processing</SelectItem>
+                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="awaiting_quote">Awaiting quote</SelectItem>
+                <SelectItem value="action_needed">Action needed</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
+              value={country}
+              onValueChange={(v) => {
+                setCountry(v as typeof country)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="h-9 w-[140px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All countries</SelectItem>
+                <SelectItem value="uk">United Kingdom</SelectItem>
+                <SelectItem value="us">United States</SelectItem>
+              </SelectContent>
+            </Select>
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="Search company"
+                className="h-9 w-[180px] pl-8"
+                aria-label="Search orders by company"
               />
-            </CardContent>
-          </Card>
+            </div>
+          </div>
+        </div>
+        <div className={ordersLoading ? "opacity-60 transition-opacity" : ""}>
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-[var(--board-panel)]">
+                <TableHead className="pl-4">Company</TableHead>
+                <TableHead>Service</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead className="pr-4 text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {orders?.rows.map((o) => (
+                <TableRow key={o.id}>
+                  <TableCell className="pl-4">
+                    <div className="flex items-center gap-2.5">
+                      <InitialsAvatar
+                        name={o.organization?.name ?? "?"}
+                        className="size-7 text-[10px]"
+                      />
+                      <span className="max-w-[200px] truncate font-medium uppercase">
+                        {o.organization?.name ?? "—"}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="max-w-[200px] truncate text-muted-foreground">
+                    {o.service?.title ?? "Service"}
+                  </TableCell>
+                  <TableCell>
+                    <SolidChip status={o.status} />
+                  </TableCell>
+                  <TableCell className="tabular-nums">
+                    {new Date(o.createdAt).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "2-digit",
+                      year: "numeric",
+                    })}
+                  </TableCell>
+                  <TableCell>
+                    {o.amount != null ? (
+                      <span className="rounded-md bg-[var(--board-panel)] px-2 py-1 text-xs font-medium tabular-nums">
+                        {usd(o.amount)}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="pr-4 text-right">
+                    <div className="flex justify-end gap-1.5">
+                      {o.organization && (
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="size-8"
+                          asChild
+                        >
+                          <Link
+                            href={`/admin/formations/${o.organization.id}`}
+                            title="Open company"
+                          >
+                            <BuildingIcon className="size-4" />
+                          </Link>
+                        </Button>
+                      )}
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="size-8"
+                        asChild
+                      >
+                        <Link href={`/admin/orders/${o.id}`} title="Open order">
+                          <ExternalLinkIcon className="size-4" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {orders && orders.rows.length === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={6}
+                    className="py-10 text-center text-muted-foreground"
+                  >
+                    No orders match these filters.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-border p-3 text-sm">
+          <span className="text-muted-foreground">
+            Page {page} of {totalPages}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => p - 1)}
+            >
+              <ArrowLeftIcon className="size-4" />
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+              <ArrowRightIcon className="size-4" />
+            </Button>
+          </div>
+        </div>
+      </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <SectionTitle icon={ShoppingCartIcon}>
-                  Recent orders
-                </SectionTitle>
-                <Link
-                  href="/admin/orders"
-                  className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-                >
-                  View all
-                  <ArrowRightIcon className="size-3" />
-                </Link>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-0">
-              {!recentOrders?.length ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  No orders yet.
+      {/* Review drawer: documents + payments waiting for the admin */}
+      <Sheet open={reviewOpen} onOpenChange={setReviewOpen}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>To review</SheetTitle>
+            <SheetDescription>
+              Documents and payments waiting for your decision.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="space-y-5 px-4 pb-6">
+            <div>
+              <p className="mb-2 text-sm font-medium">
+                Documents{" "}
+                <span className="text-muted-foreground">
+                  {docsToReview?.length ?? 0}
+                </span>
+              </p>
+              {!docsToReview?.length ? (
+                <p className="rounded-xl bg-[var(--board-panel)] py-6 text-center text-sm text-muted-foreground">
+                  No documents waiting.
                 </p>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="pl-6">Company</TableHead>
-                      <TableHead>Service</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="hidden sm:table-cell">
-                        Date
-                      </TableHead>
-                      <TableHead className="pr-6 text-right">Amount</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {recentOrders.map((o) => (
-                      <TableRow key={o.id}>
-                        <TableCell className="pl-6">
-                          <Link
-                            href={
-                              o.organization
-                                ? `/admin/formations/${o.organization.id}`
-                                : "/admin/orders"
-                            }
-                            className="flex items-center gap-2.5"
-                          >
-                            <InitialsAvatar
-                              name={o.organization?.name ?? "?"}
-                              className="size-7 text-[10px]"
-                            />
-                            <span className="max-w-[180px] truncate font-medium uppercase">
-                              {o.organization?.name ?? "—"}
-                            </span>
-                          </Link>
-                        </TableCell>
-                        <TableCell className="max-w-[200px] truncate text-muted-foreground">
-                          {o.service?.title ?? "Service"}
-                        </TableCell>
-                        <TableCell>
-                          <StatusChip status={o.status} />
-                        </TableCell>
-                        <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
-                          {new Date(o.createdAt).toLocaleDateString(undefined, {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </TableCell>
-                        <TableCell className="pr-6 text-right font-medium tabular-nums">
-                          {o.amount != null
-                            ? `$${o.amount.toLocaleString()}`
-                            : "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Right: things to act on */}
-        <div className="min-w-0 space-y-5">
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <SectionTitle icon={AlertTriangleIcon}>To review</SectionTitle>
-              </CardTitle>
-              <Segmented
-                value={reviewTab}
-                onChange={setReviewTab}
-                className="mt-1 w-full [&>button]:flex-1 [&>button]:justify-center"
-                options={[
-                  {
-                    value: "docs",
-                    label: "Documents",
-                    count: docsToReview?.length ?? 0,
-                  },
-                  {
-                    value: "payments",
-                    label: "Payments",
-                    count: paymentsToReview.length,
-                  },
-                ]}
-              />
-            </CardHeader>
-            <CardContent>
-              {reviewTab === "docs" ? (
-                !docsToReview?.length ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">
-                    No documents waiting.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-border">
-                    {docsToReview.map((d) => (
-                      <div key={d.id} className="py-3 first:pt-0 last:pb-0">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium">
-                              {d.name}
-                            </p>
-                            <p className="truncate text-xs text-muted-foreground uppercase">
-                              {d.organization?.name ?? "—"}
-                            </p>
-                          </div>
-                          {d.value && (
-                            <a
-                              href={d.value}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-                            >
-                              <ExternalLinkIcon className="size-3.5" />
-                              View
-                            </a>
-                          )}
+                <div className="space-y-2">
+                  {docsToReview.map((d) => (
+                    <div
+                      key={d.id}
+                      className="rounded-xl border border-border p-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">
+                            {d.name}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground uppercase">
+                            {d.organization?.name ?? "—"}
+                          </p>
                         </div>
-                        <div className="mt-2 flex gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 flex-1 gap-1 text-emerald-600"
-                            disabled={reviewDoc.isPending}
-                            onClick={() =>
-                              reviewDoc.mutate({
-                                documentId: d.id,
-                                status: "approved",
-                              })
-                            }
+                        {d.value && (
+                          <a
+                            href={d.value}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                           >
-                            <CheckIcon className="size-3.5" />
-                            Accept
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 flex-1 gap-1 text-rose-600"
-                            onClick={() =>
-                              setRejectDoc({ id: d.id, name: d.name })
-                            }
-                          >
-                            <XIcon className="size-3.5" />
-                            Reject
-                          </Button>
-                        </div>
+                            <ExternalLinkIcon className="size-3.5" />
+                            View
+                          </a>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                )
-              ) : !paymentsToReview.length ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
+                      <div className="mt-2 flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 flex-1 gap-1 text-lime-700 dark:text-lime-400"
+                          disabled={reviewDoc.isPending}
+                          onClick={() =>
+                            reviewDoc.mutate({
+                              documentId: d.id,
+                              status: "approved",
+                            })
+                          }
+                        >
+                          <CheckIcon className="size-3.5" />
+                          Accept
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 flex-1 gap-1 text-red-600"
+                          onClick={() =>
+                            setRejectDoc({ id: d.id, name: d.name })
+                          }
+                        >
+                          <XIcon className="size-3.5" />
+                          Reject
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium">
+                Payments{" "}
+                <span className="text-muted-foreground">{payments.length}</span>
+              </p>
+              {!payments.length ? (
+                <p className="rounded-xl bg-[var(--board-panel)] py-6 text-center text-sm text-muted-foreground">
                   No payments waiting.
                 </p>
               ) : (
-                <div className="divide-y divide-border">
-                  {paymentsToReview.map((inv) => (
-                    <div key={inv.id} className="py-3 first:pt-0 last:pb-0">
+                <div className="space-y-2">
+                  {payments.map((inv) => (
+                    <div
+                      key={inv.id}
+                      className="rounded-xl border border-border p-3"
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-sm font-semibold tabular-nums">
-                            ${inv.amount}{" "}
+                            {usd(inv.amount)}{" "}
                             <span className="font-mono text-xs font-normal text-muted-foreground">
                               {formatInvoiceNumber(inv.number)}
                             </span>
@@ -455,7 +697,7 @@ export default function AdminDashboardPage() {
                           </p>
                         </div>
                         <Link
-                          href="/admin/invoices"
+                          href={`/admin/invoices/${inv.id}`}
                           className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                         >
                           <ExternalLinkIcon className="size-3.5" />
@@ -466,7 +708,7 @@ export default function AdminDashboardPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 flex-1 gap-1 text-emerald-600"
+                          className="h-7 flex-1 gap-1 text-lime-700 dark:text-lime-400"
                           disabled={approveInvoice.isPending}
                           onClick={() => approveInvoice.mutate({ id: inv.id })}
                         >
@@ -476,12 +718,9 @@ export default function AdminDashboardPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 flex-1 gap-1 text-rose-600"
+                          className="h-7 flex-1 gap-1 text-red-600"
                           onClick={() =>
-                            setRejectInvoice({
-                              id: inv.id,
-                              amount: inv.amount,
-                            })
+                            setRejectInvoice({ id: inv.id, amount: inv.amount })
                           }
                         >
                           <XIcon className="size-3.5" />
@@ -492,87 +731,10 @@ export default function AdminDashboardPage() {
                   ))}
                 </div>
               )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <SectionTitle icon={CalendarIcon}>Deadlines</SectionTitle>
-                <Link
-                  href="/admin/deadlines"
-                  className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-                >
-                  View all
-                  <ArrowRightIcon className="size-3" />
-                </Link>
-              </CardTitle>
-              <Segmented
-                value={bucket}
-                onChange={setBucket}
-                className="mt-1 w-full [&>button]:min-w-0 [&>button]:flex-1 [&>button]:justify-center [&>button]:px-1.5"
-                options={(["overdue", "d30", "d60", "d90"] as const).map(
-                  (b) => ({
-                    value: b,
-                    label: bucketLabels[b],
-                    count: compliance?.counts[b] ?? 0,
-                  }),
-                )}
-              />
-            </CardHeader>
-            <CardContent>
-              {bucketItems.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  Nothing here.
-                </p>
-              ) : (
-                <div className="max-h-72 divide-y divide-border overflow-y-auto">
-                  {bucketItems.map((item, i) => (
-                    <Link
-                      key={`${item.orgId}-${item.kind}-${i}`}
-                      href={`/admin/formations/${item.orgId}`}
-                      className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 hover:opacity-80"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">
-                          {item.orgName}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.kind === "confirmation"
-                            ? "Confirmation statement"
-                            : "Annual accounts"}
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p
-                          className={`text-sm font-medium tabular-nums ${
-                            item.days <= 30
-                              ? "text-rose-600 dark:text-rose-400"
-                              : ""
-                          }`}
-                        >
-                          {new Date(item.due).toLocaleDateString(undefined, {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.days < 0
-                            ? `${Math.abs(item.days)}d overdue`
-                            : `in ${item.days}d`}
-                        </p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <AdminTaskManager />
-        </div>
-      </div>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* Reject document dialog */}
       <Dialog

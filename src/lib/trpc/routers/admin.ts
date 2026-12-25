@@ -450,6 +450,258 @@ export const adminRouter = router({
    * Home dashboard KPIs: this calendar month vs last month (for the change
    * pills), plus the newest client sign-ups.
    */
+  /**
+   * Home dashboard in one round trip: period series (weekly / monthly /
+   * yearly) for revenue and new orders, KPI totals with month-on-month
+   * change, newest clients and a 26-week daily activity grid.
+   */
+  dashboard: adminProcedure.query(async () => {
+    const now = new Date()
+    const DAY = 86_400_000
+    const since = new Date(now.getFullYear() - 10, 0, 1)
+
+    const [paid, orders, orgs, tickets, users, clientTotal] = await Promise.all(
+      [
+        prisma.invoice.findMany({
+          where: {
+            status: PaymentStatus.paid,
+            deletedAt: null,
+            createdAt: { gte: since },
+          },
+          select: { amount: true, createdAt: true },
+        }),
+        prisma.serviceOrder.findMany({
+          where: { createdAt: { gte: since } },
+          select: { createdAt: true },
+        }),
+        prisma.organization.findMany({
+          where: { deletedAt: null, type: "company" },
+          select: { createdAt: true, status: true },
+        }),
+        prisma.ticket.findMany({
+          select: { createdAt: true, status: true },
+        }),
+        prisma.user.findMany({
+          where: { role: "user" },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            image: true,
+            createdAt: true,
+            _count: { select: { members: true } },
+          },
+        }),
+        prisma.user.count({ where: { role: "user" } }),
+      ],
+    )
+
+    // ---- period buckets ----
+    type Bucket = { label: string; start: Date; end: Date }
+    const weekStart = (d: Date) => {
+      const x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+      x.setDate(x.getDate() - ((x.getDay() + 6) % 7)) // Monday
+      return x
+    }
+    const buckets = (period: "weekly" | "monthly" | "yearly", back = 0) => {
+      const out: Bucket[] = []
+      if (period === "weekly") {
+        const w0 = weekStart(now)
+        for (let i = 11 + back; i >= back; i--) {
+          const start = new Date(w0.getTime() - i * 7 * DAY)
+          const end = new Date(start.getTime() + 7 * DAY)
+          out.push({
+            label: start.toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+            }),
+            start,
+            end,
+          })
+        }
+      } else if (period === "monthly") {
+        for (let i = 11 + back; i >= back; i--) {
+          const start = new Date(now.getFullYear(), now.getMonth() - i, 1)
+          const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1)
+          out.push({
+            label: start.toLocaleDateString("en-US", { month: "short" }),
+            start,
+            end,
+          })
+        }
+      } else {
+        for (let i = 4 + back; i >= back; i--) {
+          const y = now.getFullYear() - i
+          out.push({
+            label: String(y),
+            start: new Date(y, 0, 1),
+            end: new Date(y + 1, 0, 1),
+          })
+        }
+      }
+      return out
+    }
+    const sumIn = (b: Bucket) =>
+      paid
+        .filter((r) => r.createdAt >= b.start && r.createdAt < b.end)
+        .reduce((a, r) => a + r.amount, 0)
+    const countIn = (b: Bucket) =>
+      orders.filter((r) => r.createdAt >= b.start && r.createdAt < b.end).length
+    const series = (period: "weekly" | "monthly" | "yearly") => {
+      const cur = buckets(period)
+      const back = period === "yearly" ? 5 : 12
+      const prev = buckets(period, back)
+      const points = cur.map((b) => ({
+        label: b.label,
+        revenue: Math.round(sumIn(b) * 100) / 100,
+        orders: countIn(b),
+      }))
+      const revenue = points.reduce((a, p) => a + p.revenue, 0)
+      const ordersTotal = points.reduce((a, p) => a + p.orders, 0)
+      return {
+        points,
+        revenue: { now: revenue, prev: prev.reduce((a, b) => a + sumIn(b), 0) },
+        orders: {
+          now: ordersTotal,
+          prev: prev.reduce((a, b) => a + countIn(b), 0),
+        },
+      }
+    }
+
+    // ---- KPIs: totals + this month vs last month ----
+    const mStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    const lStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    const monthly = (rows: { createdAt: Date }[]) => ({
+      now: rows.filter((r) => r.createdAt >= mStart).length,
+      prev: rows.filter((r) => r.createdAt >= lStart && r.createdAt < mStart)
+        .length,
+    })
+
+    // ---- activity grid: last 26 weeks, one cell per day ----
+    const gridStart = new Date(weekStart(now).getTime() - 25 * 7 * DAY)
+    const days = new Map<string, number>()
+    const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+    for (const r of [...orders, ...orgs, ...tickets]) {
+      if (r.createdAt < gridStart) continue
+      days.set(key(r.createdAt), (days.get(key(r.createdAt)) ?? 0) + 1)
+    }
+    const activity: { date: string; count: number }[] = []
+    for (let i = 0; i < 26 * 7; i++) {
+      const d = new Date(gridStart.getTime() + i * DAY)
+      if (d > now) break
+      activity.push({ date: d.toISOString(), count: days.get(key(d)) ?? 0 })
+    }
+
+    return {
+      series: {
+        weekly: series("weekly"),
+        monthly: series("monthly"),
+        yearly: series("yearly"),
+      },
+      kpis: {
+        clients: { total: clientTotal, ...monthly(users) },
+        formations: { total: orgs.length, ...monthly(orgs) },
+        orders: {
+          total: await prisma.serviceOrder.count(),
+          ...monthly(orders),
+        },
+        tickets: {
+          total: tickets.filter((t) => t.status !== TicketStatus.closed).length,
+          ...monthly(tickets),
+        },
+      },
+      formations: {
+        completed: orgs.filter((o) => o.status === CompanyStatus.completed)
+          .length,
+        pending: orgs.filter((o) => o.status === CompanyStatus.pending).length,
+        processing: orgs.filter((o) => o.status === CompanyStatus.processing)
+          .length,
+      },
+      recentClients: users.slice(0, 12).map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        image: u.image,
+        createdAt: u.createdAt,
+        companies: u._count.members,
+      })),
+      activity,
+    }
+  }),
+
+  /** Paged, filterable order list for the dashboard table. */
+  dashboardOrders: adminProcedure
+    .input(
+      z.object({
+        page: z.number().int().min(1).max(1000).default(1),
+        status: z.nativeEnum(ServiceOrderStatus).optional(),
+        country: z.enum(["uk", "us"]).optional(),
+        search: z.string().trim().max(100).optional(),
+      }),
+    )
+    .query(async ({ input }) => {
+      const PAGE = 8
+      const where = {
+        ...(input.status ? { status: input.status } : {}),
+        ...(input.country || input.search
+          ? {
+              organization: {
+                ...(input.country
+                  ? {
+                      country: {
+                        equals: input.country,
+                        mode: "insensitive" as const,
+                      },
+                    }
+                  : {}),
+                ...(input.search
+                  ? {
+                      name: {
+                        contains: input.search,
+                        mode: "insensitive" as const,
+                      },
+                    }
+                  : {}),
+              },
+            }
+          : {}),
+      }
+      const [total, rows] = await Promise.all([
+        prisma.serviceOrder.count({ where }),
+        prisma.serviceOrder.findMany({
+          where,
+          orderBy: { createdAt: "desc" },
+          skip: (input.page - 1) * PAGE,
+          take: PAGE,
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            invoiceId: true,
+            service: { select: { title: true } },
+            organization: { select: { id: true, name: true, country: true } },
+          },
+        }),
+      ])
+      const ids = rows.map((r) => r.invoiceId).filter((x): x is string => !!x)
+      const invoices = ids.length
+        ? await prisma.invoice.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, amount: true },
+          })
+        : []
+      const amountOf = new Map(invoices.map((i) => [i.id, i.amount]))
+      return {
+        total,
+        pageSize: PAGE,
+        rows: rows.map(({ invoiceId, ...r }) => ({
+          ...r,
+          amount: invoiceId ? (amountOf.get(invoiceId) ?? null) : null,
+        })),
+      }
+    }),
+
   homeKpis: adminProcedure.query(async () => {
     const now = new Date()
     const thisStart = new Date(now.getFullYear(), now.getMonth(), 1)

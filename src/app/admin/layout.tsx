@@ -50,6 +50,7 @@ import Link from "next/link"
 import { BrandLoader } from "@/components/brand-loader"
 
 const breadcrumbTitles: Record<string, string> = {
+  "/admin/my-tasks": "My tasks",
   "/admin": "Admin Dashboard",
   "/admin/packages": "Packages",
   "/admin/users": "Clients",

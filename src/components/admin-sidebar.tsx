@@ -50,6 +50,7 @@ import {
   Settings,
   CalendarClockIcon,
   SearchIcon,
+  ListTodoIcon,
 } from "lucide-react"
 import { trpc } from "@/lib/trpc/client"
 
@@ -108,6 +109,7 @@ const groups: { label: string; links: NavLink[] }[] = [
       },
       { title: "Clients", href: "/admin/users", icon: UsersIcon },
       { title: "Deadlines", href: "/admin/deadlines", icon: CalendarClockIcon },
+      { title: "My tasks", href: "/admin/my-tasks", icon: ListTodoIcon },
     ],
   },
   {
