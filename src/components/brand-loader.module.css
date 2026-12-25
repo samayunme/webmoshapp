@@ -1,23 +1,17 @@
-/* Brand loader — the login page emblem (a sunken ring holding a raised logo
-   disc) with an arc in the logo blue sweeping around it.
-
-   Colours: inside the dashboard shells the page background comes from
-   neu-theme.css (--neu-*), so use that where it exists and fall back to the
-   same palette everywhere else (login splash, public pages). The emblem must
-   match the surface behind it or the soft shadows read as smudges. */
+/* Brand loader in the "board" style: the logo on a soft grey rounded tile
+   with a thin logo-blue arc sweeping around it. Flat surfaces only, so it
+   sits cleanly on white or dark pages. */
 
 .root {
-  --bl-bg: var(--neu-bg, #e6e4e0);
-  --bl-light: var(--neu-light, #ffffff);
-  --bl-dark: var(--neu-dark, #c3c0bb);
+  --bl-tile: #f5f5f5;
+  --bl-line: #e5e5e5;
   /* Sampled from public/logo.png. */
   --bl-arc: #31b5f2;
 
   /* Page size; .sm overrides. */
-  --bl-size: 120px;
-  --bl-inner: 78px;
-  --bl-logo: 34px;
-  --bl-depth: 5px;
+  --bl-size: 96px;
+  --bl-inner: 60px;
+  --bl-logo: 32px;
 
   position: relative;
   display: grid;
@@ -25,26 +19,17 @@
   place-items: center;
   width: var(--bl-size);
   height: var(--bl-size);
-  border-radius: 999px;
-  background: var(--bl-bg);
-  box-shadow:
-    inset var(--bl-depth) var(--bl-depth) calc(var(--bl-depth) * 2)
-    var(--bl-dark),
-    inset calc(var(--bl-depth) * -1) calc(var(--bl-depth) * -1)
-    calc(var(--bl-depth) * 2) var(--bl-light);
 }
 
 :global(.dark) .root {
-  --bl-bg: var(--neu-bg, #191b1f);
-  --bl-light: var(--neu-light, #282c33);
-  --bl-dark: var(--neu-dark, #0a0b0d);
+  --bl-tile: #18181a;
+  --bl-line: #2e2e31;
 }
 
 .sm {
-  --bl-size: 56px;
-  --bl-inner: 36px;
+  --bl-size: 48px;
+  --bl-inner: 32px;
   --bl-logo: 16px;
-  --bl-depth: 3px;
 }
 
 .inner {
@@ -52,12 +37,9 @@
   place-items: center;
   width: var(--bl-inner);
   height: var(--bl-inner);
-  border-radius: 999px;
-  background: var(--bl-bg);
-  box-shadow:
-    var(--bl-depth) var(--bl-depth) calc(var(--bl-depth) * 2) var(--bl-dark),
-    calc(var(--bl-depth) * -1) calc(var(--bl-depth) * -1)
-    calc(var(--bl-depth) * 2) var(--bl-light);
+  border-radius: 30%;
+  background: var(--bl-tile);
+  border: 1px solid var(--bl-line);
 }
 
 .logo {

@@ -2,7 +2,7 @@
  * "Board" theme — clean dashboard look (soft grey page, white cards with a
  * hairline border, floating sidebar, blue accent, Inter), in light and dark.
  *
- * HOW THIS WORKS (same mechanism as neu-theme.css):
+ * HOW THIS WORKS:
  * - Scope: a shell opts in by putting `.board` on its SidebarProvider. Every
  *   rule is scoped to `body:has(.board)` so Radix portals (dialogs, menus,
  *   selects rendered on <body>) inherit the same tokens. Shells without the
@@ -276,4 +276,80 @@ body:has(.board) .board-kbd {
 /* Compact 14px navigation, like the reference layout */
 body:has(.board) :is([data-slot="sidebar-menu-button"], [data-slot="sidebar-menu-sub-button"]) {
   font-size: 0.875rem;
+}
+
+/* ---------- Onboarding pieces (marked with data-neu by the pages) ---------- */
+
+/* Top bar and footer bar: plain white with a hairline */
+body:has(.board) [data-neu="bar"] {
+  background: var(--board-page);
+  border-bottom: 1px solid var(--board-line);
+}
+body:has(.board) [data-neu="footbar"] {
+  background: var(--board-page);
+  border-top: 1px solid var(--board-line);
+}
+
+/* Option tiles (country, package): grey panel; chosen = white + blue ring */
+body:has(.board) [data-neu="tile"] {
+  border-color: transparent;
+  background: var(--board-panel);
+  box-shadow: none;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+body:has(.board) [data-neu="tile"]:hover {
+  background: var(--board-track);
+}
+body:has(.board) [data-neu="tile"][data-selected="true"] {
+  background: var(--board-inner);
+  box-shadow:
+    var(--board-shadow-card),
+    inset 0 0 0 2px var(--board-accent);
+}
+
+/* Clickable cards keep a visible hover / selected state */
+body:has(.board) [data-slot="card"][class*="cursor-pointer"]:hover {
+  border-color: var(--board-line-strong);
+  box-shadow: var(--board-shadow-pop);
+}
+body:has(.board) [data-slot="card"][data-selected="true"],
+body:has(.board) [data-slot="card"][data-selected="true"]:hover {
+  box-shadow: inset 0 0 0 2px var(--board-accent);
+}
+
+/* Hint boxes, empty states, totals: soft grey well */
+body:has(.board) [data-neu="well"] {
+  border-color: transparent;
+  background: var(--board-panel);
+  box-shadow: none;
+}
+
+/* Upload drop zone keeps its dashed edge */
+body:has(.board) [data-neu="drop"] {
+  background: var(--board-panel);
+  box-shadow: none;
+}
+body:has(.board) [data-neu="drop"][data-dragging="true"] {
+  border-color: var(--board-accent);
+  background: var(--board-accent-soft);
+}
+
+/* Step dots */
+body:has(.board) [data-neu="step"][data-status="todo"] {
+  background: var(--board-panel);
+  box-shadow: inset 0 0 0 1px var(--board-line-strong);
+}
+body:has(.board) [data-neu="step"][data-status="current"] {
+  background: var(--board-inner);
+  box-shadow: inset 0 0 0 2px var(--board-accent);
+}
+
+/* Searchable pickers (comboboxes) look like the other fields */
+body:has(.board) button[role="combobox"] {
+  background: var(--board-surface);
+  border: 1px solid var(--board-line-strong);
+  border-radius: 10px;
+  box-shadow: var(--board-shadow-card);
 }

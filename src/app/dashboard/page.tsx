@@ -6,7 +6,8 @@ import { authClient } from "@/lib/auth-client"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { RevenueAreaChart, OrdersBarChart } from "@/components/dashboard-charts"
+import { OrdersBarChart } from "@/components/dashboard-charts"
+import { Panel, TrackBars, WidgetHead } from "@/components/board/widgets"
 import {
   UserIcon,
   CalendarIcon,
@@ -23,7 +24,6 @@ import {
   StarIcon,
   DollarSignIcon,
   WalletIcon,
-  TrendingUpIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -77,18 +77,8 @@ function initials(name: string) {
 
 type Tone = "violet" | "sky" | "amber" | "emerald" | "rose" | "muted"
 
-const sectionChip: Record<Tone, string> = {
-  violet: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  sky: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  rose: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-  muted: "border border-border bg-muted/40 text-muted-foreground",
-}
-
 function SectionTitle({
   icon: Icon,
-  tone = "muted",
   children,
 }: {
   icon: LucideIcon
@@ -97,27 +87,10 @@ function SectionTitle({
 }) {
   return (
     <CardTitle className="flex items-center gap-2.5 text-base font-semibold">
-      <div
-        className={`flex size-8 items-center justify-center rounded-lg ${sectionChip[tone]}`}
-      >
-        <Icon className="size-4" />
-      </div>
+      <Icon className="size-4 text-muted-foreground" />
       {children}
     </CardTitle>
   )
-}
-
-const tileTones: Record<
-  "violet" | "sky" | "amber" | "emerald",
-  { bg: string; chip: string }
-> = {
-  violet: { bg: "bg-violet-50 dark:bg-violet-500/10", chip: "bg-violet-500" },
-  sky: { bg: "bg-sky-50 dark:bg-sky-500/10", chip: "bg-sky-500" },
-  amber: { bg: "bg-amber-50 dark:bg-amber-500/10", chip: "bg-amber-500" },
-  emerald: {
-    bg: "bg-emerald-50 dark:bg-emerald-500/10",
-    chip: "bg-emerald-500",
-  },
 }
 
 /** Colourful pastel stat tile with a solid icon chip. */
@@ -127,33 +100,27 @@ function StatTile({
   value,
   hint,
   href,
-  tone,
 }: {
   icon: LucideIcon
   label: string
   value: number | string
   hint: string
   href: string
-  tone: keyof typeof tileTones
+  tone: "violet" | "sky" | "amber" | "emerald"
 }) {
-  const t = tileTones[tone]
   return (
     <Link
       href={href}
-      className={`group relative overflow-hidden rounded-2xl p-5 ring-1 ring-inset ring-black/5 transition-all hover:-translate-y-0.5 hover:shadow-md dark:ring-white/5 ${t.bg}`}
+      className="group block rounded-2xl bg-[var(--board-panel)] p-4 transition-colors hover:bg-[var(--board-track)]"
     >
-      <span
-        className={`flex size-11 items-center justify-center rounded-xl text-white shadow-sm ${t.chip}`}
-      >
-        <Icon className="size-5" />
+      <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--board-inner)] shadow-[0_1px_2px_rgb(0_0_0/0.06)]">
+        <Icon className="size-[18px] text-foreground" />
       </span>
-      <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums text-foreground">
+      <p className="mt-3 text-sm text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
         {value}
       </p>
-      <p className="mt-1 text-sm font-medium text-foreground/80">{label}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground transition-colors group-hover:text-foreground/60">
-        {hint}
-      </p>
+      <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>
     </Link>
   )
 }
@@ -242,17 +209,15 @@ export default function DashboardPage() {
     .slice(0, 3)
 
   return (
-    <div className="w-full space-y-8">
+    <div className="w-full space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-violet-600 dark:text-violet-400">
-            {today}
-          </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">
-            Welcome back, {firstName} <span className="ml-1">👋</span>
+          <p className="text-sm text-muted-foreground">{today}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+            Welcome back, {firstName}
           </h1>
-          <p className="mt-1.5 text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Here&apos;s what&apos;s happening with your business today.
           </p>
         </div>
@@ -278,7 +243,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Colourful stat tiles */}
+      {/* Stat tiles */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
           icon={WalletIcon}
@@ -322,22 +287,26 @@ export default function DashboardPage() {
 
       {/* Charts */}
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="rounded-2xl shadow-sm lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between text-base font-semibold">
-              <SectionTitle icon={TrendingUpIcon} tone="violet">
-                Spending
-              </SectionTitle>
-              <span className="text-xs font-medium text-muted-foreground">
-                Last 6 months
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <RevenueAreaChart data={spendTrend} label="Spent" color="#8b5cf6" />
-          </CardContent>
-        </Card>
-        <Card className="rounded-2xl shadow-sm">
+        <Panel className="lg:col-span-2">
+          <WidgetHead
+            label="Spent · last 6 months"
+            value={`$${spendTrend
+              .reduce((a, m) => a + m.revenue, 0)
+              .toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+          />
+          <div className="mt-4">
+            <TrackBars
+              data={spendTrend.map((m) => ({
+                label: m.month,
+                revenue: m.revenue,
+              }))}
+              dataKey="revenue"
+              isMoney
+              height={210}
+            />
+          </div>
+        </Panel>
+        <Card>
           <CardHeader>
             <SectionTitle icon={ShoppingCartIcon} tone="sky">
               Orders by status
@@ -357,7 +326,7 @@ export default function DashboardPage() {
 
       {/* Account + companies */}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <Card className="rounded-2xl shadow-sm">
+        <Card>
           <CardHeader>
             <SectionTitle icon={UserIcon} tone="violet">
               Account overview
@@ -409,7 +378,7 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl shadow-sm">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <SectionTitle icon={Building2Icon} tone="sky">
               Your companies

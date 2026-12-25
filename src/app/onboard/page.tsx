@@ -285,7 +285,7 @@ export default function OnboardPage() {
 
   if (authPending) {
     return (
-      <div className="neu flex min-h-dvh items-center justify-center bg-background">
+      <div className="board flex min-h-dvh items-center justify-center bg-background">
         <BrandLoader />
       </div>
     )
@@ -302,7 +302,7 @@ export default function OnboardPage() {
   }
 
   return (
-    <div className="neu flex min-h-dvh flex-col bg-background">
+    <div className="board flex min-h-dvh flex-col bg-background">
       {/* Header */}
       <header
         data-neu="bar"

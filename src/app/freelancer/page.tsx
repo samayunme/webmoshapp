@@ -95,17 +95,15 @@ export default function FreelancerDashboardPage() {
   ]
 
   return (
-    <div className="w-full space-y-8">
+    <div className="w-full space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-sky-600 dark:text-sky-400">
-            {today}
-          </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">
-            Welcome back, {firstName} <span className="ml-1">👋</span>
+          <p className="text-sm text-muted-foreground">{today}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+            Welcome back, {firstName}
           </h1>
-          <p className="mt-1.5 text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Here&apos;s your workspace at a glance.
           </p>
         </div>
@@ -126,36 +124,27 @@ export default function FreelancerDashboardPage() {
       </div>
 
       {/* Earnings hero */}
-      <div className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 text-white sm:p-8">
-        <div className="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full bg-emerald-500/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 left-1/4 size-72 rounded-full bg-sky-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute inset-0 rounded-3xl ring-1 ring-inset ring-white/10" />
-        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+      <div className="rounded-2xl bg-[var(--board-panel)] p-5 sm:p-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="flex items-center gap-2 text-sm font-medium text-slate-400">
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <WalletIcon className="size-4" />
               Available to withdraw
             </p>
-            <p className="mt-2 text-5xl font-bold tracking-tight text-emerald-400">
+            <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums text-foreground">
               ${(balance?.available ?? 0).toFixed(2)}
-              <span className="ml-2 align-middle text-base font-medium text-slate-400">
+              <span className="ml-2 align-middle text-base font-medium text-muted-foreground">
                 USD
               </span>
             </p>
             <div className="mt-4 flex flex-wrap gap-2.5">
-              <Button
-                asChild
-                className="bg-white text-slate-900 shadow-none hover:bg-slate-200"
-              >
+              <Button asChild>
                 <Link href="/freelancer/payouts">
                   <BanknoteIcon className="size-4" />
                   Request payout
                 </Link>
               </Button>
-              <Button
-                asChild
-                className="border border-white/15 bg-white/5 text-white shadow-none backdrop-blur hover:bg-white/15"
-              >
+              <Button variant="outline" asChild>
                 <Link href="/freelancer/payouts">
                   Payout history
                   <ArrowUpRightIcon className="size-4" />
@@ -163,7 +152,7 @@ export default function FreelancerDashboardPage() {
               </Button>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-white/10 ring-1 ring-inset ring-white/10">
+          <div className="grid grid-cols-3 gap-2">
             <HeroStat
               icon={ClockIcon}
               label="Awaiting"
@@ -187,22 +176,21 @@ export default function FreelancerDashboardPage() {
       </div>
 
       {/* Stat strip */}
-      <div className="overflow-hidden rounded-2xl border border-border">
-        <div className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
-          {statCards.map((s) => (
-            <div key={s.label} className="bg-card p-5">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-muted-foreground">
-                  {s.label}
-                </p>
-                <s.icon className={`size-4 ${s.tint}`} />
-              </div>
-              <p className="mt-3 text-3xl font-bold tracking-tight text-foreground">
-                {s.value}
-              </p>
-            </div>
-          ))}
-        </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {statCards.map((s) => (
+          <div
+            key={s.label}
+            className="rounded-2xl bg-[var(--board-panel)] p-4"
+          >
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--board-inner)] shadow-[0_1px_2px_rgb(0_0_0/0.06)]">
+              <s.icon className={`size-[18px] ${s.tint}`} />
+            </span>
+            <p className="mt-3 text-sm text-muted-foreground">{s.label}</p>
+            <p className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {s.value}
+            </p>
+          </div>
+        ))}
       </div>
 
       {(stats?.blocked ?? 0) > 0 && (
@@ -229,7 +217,7 @@ export default function FreelancerDashboardPage() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Recent discussions */}
-        <Card className="rounded-2xl shadow-none">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="flex items-center gap-2.5 text-base font-semibold">
               <div className="flex size-8 items-center justify-center rounded-lg border border-border bg-muted/40">
@@ -295,7 +283,7 @@ export default function FreelancerDashboardPage() {
         </Card>
 
         {/* Recent tasks */}
-        <Card className="rounded-2xl shadow-none">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="flex items-center gap-2.5 text-base font-semibold">
               <div className="flex size-8 items-center justify-center rounded-lg border border-border bg-muted/40">
@@ -374,15 +362,15 @@ function HeroStat({
   hint: string
 }) {
   return (
-    <div className="bg-slate-950 px-4 py-3.5 sm:px-5">
-      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+    <div className="rounded-xl bg-[var(--board-inner)] px-4 py-3 shadow-[0_1px_2px_rgb(0_0_0/0.05)]">
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Icon className="size-3.5" />
         {label}
       </div>
-      <p className="mt-1.5 text-xl font-bold tabular-nums text-white">
+      <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
         ${value.toFixed(2)}
       </p>
-      <p className="mt-0.5 text-[11px] text-slate-500">{hint}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
     </div>
   )
 }

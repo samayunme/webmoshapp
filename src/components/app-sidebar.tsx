@@ -33,7 +33,6 @@ import {
 } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { trpc } from "@/lib/trpc/client"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
 export function AppSidebar({
@@ -116,23 +115,23 @@ export function AppSidebar({
     : scopedLinks.slice(1)
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar collapsible="icon" variant="floating" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <Link
               href="/dashboard"
-              className="flex items-center gap-2.5 px-2 py-2 transition-opacity hover:opacity-80"
+              className="flex items-center gap-2.5 px-1.5 py-1.5 transition-opacity hover:opacity-80"
             >
               <Image
                 src="/logo.png"
                 alt="Webmosh"
                 width={36}
                 height={36}
-                className="size-9 shrink-0 object-contain"
+                className="size-8 shrink-0 rounded-lg object-contain"
                 priority
               />
-              <span className="truncate text-xl font-bold uppercase tracking-tight">
+              <span className="truncate text-sm font-semibold tracking-tight">
                 Webmosh
               </span>
             </Link>
@@ -182,23 +181,23 @@ export function AppSidebar({
                     {link.title === "Documents" &&
                       pendingDocCount !== undefined &&
                       pendingDocCount > 0 && (
-                        <Badge className="ml-auto size-5 rounded-full p-0 text-[10px]">
+                        <span className="ml-auto text-xs font-medium tabular-nums text-muted-foreground">
                           {pendingDocCount}
-                        </Badge>
+                        </span>
                       )}
                     {link.title === "Mail" &&
                       unreadMailCount !== undefined &&
                       unreadMailCount > 0 && (
-                        <Badge className="ml-auto size-5 rounded-full p-0 text-[10px]">
+                        <span className="ml-auto text-xs font-medium tabular-nums text-muted-foreground">
                           {unreadMailCount}
-                        </Badge>
+                        </span>
                       )}
                     {link.title === "Support" &&
                       pendingTicketCount !== undefined &&
                       pendingTicketCount > 0 && (
-                        <Badge className="ml-auto size-5 rounded-full p-0 text-[10px]">
+                        <span className="ml-auto text-xs font-medium tabular-nums text-muted-foreground">
                           {pendingTicketCount}
-                        </Badge>
+                        </span>
                       )}
                     {link.title === "Wallet" && (
                       <span className="ml-auto text-xs font-semibold tabular-nums text-sky-600 dark:text-sky-400">
@@ -217,7 +216,7 @@ export function AppSidebar({
           href="/account/wallet"
           className="group/wallet block group-data-[collapsible=icon]:hidden"
         >
-          <div className="relative mx-1 overflow-hidden rounded-xl border border-sky-500/25 bg-gradient-to-br from-sky-500/15 via-sky-500/5 to-transparent p-3 transition-colors group-hover/wallet:border-sky-500/40 group-hover/wallet:bg-sky-500/10">
+          <div className="relative mx-1 overflow-hidden rounded-xl bg-[var(--board-panel)] p-3 transition-colors group-hover/wallet:bg-[var(--board-track)]">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <WalletIcon className="size-3.5 text-sky-500" />

@@ -96,7 +96,7 @@ export default function DashboardLayout({
   }
 
   return (
-    <SidebarProvider className="neu">
+    <SidebarProvider className="board">
       <AppSidebar
         user={{
           name: session.user?.name || "",
@@ -105,9 +105,9 @@ export default function DashboardLayout({
         onSignOut={handleSignOut}
       />
       <SidebarInset>
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
           <div className="flex flex-1 items-center gap-2 px-3">
-            <SidebarTrigger />
+            <SidebarTrigger className="text-muted-foreground" />
             <Separator orientation="vertical" className="h-4" />
             <Breadcrumb>
               <BreadcrumbList>
@@ -118,7 +118,7 @@ export default function DashboardLayout({
             </Breadcrumb>
           </div>
         </header>
-        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip px-4 pt-4 pb-24 md:px-6 md:pt-6 lg:pb-6">
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip px-4 pt-2 pb-24 md:px-6 md:pt-3 lg:pb-8">
           {children}
         </main>
         <MobileTabBar items={CLIENT_TABS} more={CLIENT_MORE} />

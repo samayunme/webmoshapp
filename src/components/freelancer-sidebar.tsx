@@ -27,7 +27,6 @@ import {
 } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { trpc } from "@/lib/trpc/client"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
 const links = [
@@ -65,24 +64,24 @@ export function FreelancerSidebar({
   )
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar collapsible="icon" variant="floating" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <div className="flex items-center gap-2.5 px-2 py-2">
+            <div className="flex items-center gap-2.5 px-1.5 py-1.5">
               <Image
                 src="/logo.png"
                 alt="Webmosh"
                 width={36}
                 height={36}
-                className="size-9 shrink-0 object-contain"
+                className="size-8 shrink-0 rounded-lg object-contain"
                 priority
               />
               <div className="grid flex-1 leading-tight">
-                <span className="truncate text-xl font-bold uppercase tracking-tight">
+                <span className="truncate text-sm font-semibold tracking-tight">
                   Webmosh
                 </span>
-                <span className="truncate text-xs font-medium uppercase tracking-widest text-muted-foreground">
+                <span className="truncate text-xs text-muted-foreground">
                   Freelancer
                 </span>
               </div>
@@ -111,9 +110,9 @@ export function FreelancerSidebar({
                     {link.title === "Discussions" &&
                       unreadDiscussions !== undefined &&
                       unreadDiscussions > 0 && (
-                        <Badge className="ml-auto size-5 rounded-full p-0 text-[10px]">
+                        <span className="ml-auto text-xs font-medium tabular-nums text-muted-foreground">
                           {unreadDiscussions}
-                        </Badge>
+                        </span>
                       )}
                   </Link>
                 </SidebarMenuButton>
