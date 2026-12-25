@@ -9,7 +9,27 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { AdminTaskManager } from "@/components/admin-task-manager"
-import { RevenueAreaChart, OrdersBarChart } from "@/components/dashboard-charts"
+import { OrdersBarChart } from "@/components/dashboard-charts"
+import { authClient } from "@/lib/auth-client"
+import {
+  InitialsAvatar,
+  KpiCard,
+  RoundedBars,
+  Segmented,
+  StatStrip,
+  StatusChip,
+  percentChange,
+  relativeDay,
+  DeltaPill,
+} from "@/components/board/board-ui"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
@@ -33,7 +53,7 @@ import {
   XIcon,
   ExternalLinkIcon,
   ShoppingCartIcon,
-  TrendingUpIcon,
+  PlusIcon,
 } from "lucide-react"
 import { BrandLoader } from "@/components/brand-loader"
 
@@ -84,33 +104,16 @@ function PriorityPill({ priority }: { priority: "high" | "medium" | "low" }) {
 
 const bucketLabels: Record<"overdue" | "d30" | "d60" | "d90", string> = {
   overdue: "Overdue",
-  d30: "Next 30 days",
-  d60: "31–60 days",
-  d90: "61–90 days",
-}
-const bucketStyles: Record<"overdue" | "d30" | "d60" | "d90", string> = {
-  overdue: "bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20",
-  d30: "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20",
-  d60: "bg-sky-500/10 text-sky-600 dark:text-sky-400 ring-sky-500/20",
-  d90: "bg-muted text-muted-foreground ring-border",
+  d30: "30 days",
+  d60: "60 days",
+  d90: "90 days",
 }
 
 type Tone = "violet" | "sky" | "amber" | "emerald" | "rose" | "red" | "muted"
 
-const sectionChip: Record<Tone, string> = {
-  violet: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  sky: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  rose: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-  red: "bg-red-500/10 text-red-600 dark:text-red-400",
-  muted: "border border-border bg-muted/40 text-muted-foreground",
-}
-
-/** Colourful icon-chip section header. */
+/** Quiet section header: muted icon + title. */
 function SectionTitle({
   icon: Icon,
-  tone = "muted",
   children,
 }: {
   icon: typeof Building2Icon
@@ -118,75 +121,10 @@ function SectionTitle({
   children: React.ReactNode
 }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <span
-        className={`flex size-8 items-center justify-center rounded-lg ${sectionChip[tone]}`}
-      >
-        <Icon className="size-4" />
-      </span>
+    <span className="flex items-center gap-2">
+      <Icon className="size-4 text-muted-foreground" />
       {children}
     </span>
-  )
-}
-
-// The tile surface is deliberately neutral (`bg-card`). A neumorphic shape is
-// produced by a light/dark shadow pair over the shared page colour, so a
-// tinted surface cannot read as raised — the tint cancels the illusion. The
-// colour that carries the meaning lives on the solid icon chip instead, which
-// keeps each tile identifiable at a glance. See src/app/neu-theme.css.
-const tileTones: Record<
-  "violet" | "sky" | "amber" | "emerald" | "rose",
-  { bg: string; chip: string }
-> = {
-  violet: { bg: "bg-card", chip: "bg-violet-500" },
-  sky: { bg: "bg-card", chip: "bg-sky-500" },
-  amber: { bg: "bg-card", chip: "bg-amber-500" },
-  emerald: { bg: "bg-card", chip: "bg-emerald-500" },
-  rose: { bg: "bg-card", chip: "bg-rose-500" },
-}
-
-/** Stat tile: neutral soft surface with a solid colour-coded icon chip. */
-function StatTile({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  href,
-  tone,
-  title,
-}: {
-  icon: typeof Building2Icon
-  label: string
-  value: number | string
-  hint: string
-  href: string
-  tone: keyof typeof tileTones
-  title?: string
-}) {
-  const t = tileTones[tone]
-  return (
-    <Link
-      href={href}
-      title={title}
-      className={`group flex items-center gap-4 rounded-2xl p-4 ring-1 ring-inset ring-black/5 transition-all hover:-translate-y-0.5 hover:shadow-md dark:ring-white/5 ${t.bg}`}
-    >
-      <span
-        className={`flex size-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ${t.chip}`}
-      >
-        <Icon className="size-5" />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-sm font-medium text-muted-foreground">
-          {label}
-        </span>
-        <span className="block text-2xl font-bold leading-tight tracking-tight tabular-nums text-foreground">
-          {value}
-        </span>
-        <span className="block truncate text-xs text-muted-foreground transition-colors group-hover:text-foreground/60">
-          {hint}
-        </span>
-      </span>
-    </Link>
   )
 }
 
@@ -202,6 +140,8 @@ export default function AdminDashboardPage() {
     trpc.admin.invoicesToReview.useQuery()
   const { data: recentOrders } = trpc.admin.recentOrders.useQuery()
   const { data: recentTickets } = trpc.admin.recentTickets.useQuery()
+  const { data: kpis } = trpc.admin.homeKpis.useQuery()
+  const { data: session } = authClient.useSession()
 
   const [bucket, setBucket] = useState<"overdue" | "d30" | "d60" | "d90">(
     "overdue",
@@ -268,19 +208,14 @@ export default function AdminDashboardPage() {
     (invoicesToReview?.filter((i) => i.status === "processing").length ?? 0)
 
   return (
-    <div className="w-full space-y-8">
+    <div className="w-full space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-violet-600 dark:text-violet-400">
-            {today}
-          </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-foreground">
-            Admin Dashboard
+          <p className="text-sm text-muted-foreground">{today}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+            Welcome back, {session?.user?.name?.split(" ")[0] || "Admin"}
           </h1>
-          <p className="mt-1.5 text-muted-foreground">
-            Overview of formations, revenue, and items needing attention.
-          </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" asChild>
@@ -291,84 +226,186 @@ export default function AdminDashboardPage() {
           </Button>
           <Button asChild>
             <Link href="/admin/invoices">
-              <ReceiptIcon className="size-4" />
-              Invoices
+              <PlusIcon className="size-4" />
+              New invoice
             </Link>
           </Button>
         </div>
       </div>
 
-      {/* Colourful stat tiles */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <StatTile
+      {/* KPIs: this month vs last month */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <KpiCard
+          label="Revenue this month"
           icon={DollarSignIcon}
-          tone="violet"
-          label="Total revenue"
-          value={`$${stats.revenue.toLocaleString()}`}
-          hint={
-            attentionCount > 0
-              ? `${attentionCount} item${attentionCount === 1 ? "" : "s"} need attention`
-              : "All caught up"
+          value={`$${(kpis?.revenue.now ?? 0).toLocaleString()}`}
+          delta={
+            kpis
+              ? percentChange(kpis.revenue.now, kpis.revenue.prev)
+              : undefined
           }
+          hint={`vs $${(kpis?.revenue.prev ?? 0).toLocaleString()} last month`}
           href="/admin/invoices"
         />
-        <StatTile
+        <KpiCard
+          label="New formations"
           icon={Building2Icon}
-          tone="sky"
-          label="Formations"
-          value={stats.totalFormations}
-          hint={`${stats.pendingFormations} pending`}
-          href="/admin/formations?status=pending"
-          title="All company formations. 'pending' = awaiting setup."
+          value={kpis?.formations.now ?? 0}
+          delta={
+            kpis
+              ? percentChange(kpis.formations.now, kpis.formations.prev)
+              : undefined
+          }
+          hint={`${stats.pendingFormations} pending · ${stats.totalFormations} total`}
+          href="/admin/formations"
         />
-        <StatTile
+        <KpiCard
+          label="New clients"
           icon={UsersIcon}
-          tone="amber"
-          label="Clients"
-          value={stats.totalUsers}
-          hint="Registered"
+          value={kpis?.clients.now ?? 0}
+          delta={
+            kpis
+              ? percentChange(kpis.clients.now, kpis.clients.prev)
+              : undefined
+          }
+          hint={`${stats.totalUsers} registered`}
           href="/admin/users"
-          title="Total registered client accounts."
         />
-        <StatTile
-          icon={CheckIcon}
-          tone="emerald"
-          label="Completed"
-          value={stats.completedFormations}
-          hint="Finished formations"
-          href="/admin/formations?status=completed"
-          title="Formations marked completed."
-        />
-        <StatTile
-          icon={AlertTriangleIcon}
-          tone="rose"
-          label="Stuck"
-          value={counts?.stuck ?? 0}
-          hint={counts?.stuck ? "Needs a push" : "Nothing stuck"}
-          href="/admin/orders?stuck=1"
-          title="Orders/formations with no change past their stuck threshold (default 5 days)."
+        <KpiCard
+          label="New orders"
+          icon={ShoppingCartIcon}
+          value={kpis?.orders.now ?? 0}
+          delta={
+            kpis ? percentChange(kpis.orders.now, kpis.orders.prev) : undefined
+          }
+          hint="This month"
+          href="/admin/orders"
         />
       </div>
+
+      {/* Earnings + recent clients */}
+      <div className="grid items-stretch gap-5 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <span className="text-sm font-medium text-muted-foreground">
+                  Earned so far
+                </span>
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="text-3xl font-semibold tracking-tight tabular-nums">
+                    ${stats.revenue.toLocaleString()}
+                  </span>
+                  {kpis && (
+                    <DeltaPill
+                      value={percentChange(kpis.revenue.now, kpis.revenue.prev)}
+                    />
+                  )}
+                </div>
+              </div>
+              <span className="rounded-lg bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                Last 6 months
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <RoundedBars
+              data={chartData?.revenueTrend ?? []}
+              xKey="month"
+              yKey="revenue"
+              label="Revenue"
+              money
+              height={220}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between">
+              <span>
+                Recent clients
+                <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">
+                  {stats.totalUsers}
+                </span>
+              </span>
+              <Link
+                href="/admin/users"
+                className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                View all
+                <ArrowRightIcon className="size-3" />
+              </Link>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!kpis?.recentClients.length ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No clients yet.
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {kpis.recentClients.map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      href={`/admin/users/${c.id}`}
+                      className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-muted/60"
+                    >
+                      <InitialsAvatar
+                        name={c.name || c.email}
+                        image={c.image}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-foreground">
+                          {c.name || c.email}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {relativeDay(c.createdAt)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+                        {c.companies}{" "}
+                        {c.companies === 1 ? "company" : "companies"}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Operations at a glance */}
+      <StatStrip
+        items={[
+          {
+            label: "Pending formations",
+            value: stats.pendingFormations,
+            href: "/admin/formations?status=pending",
+          },
+          {
+            label: "Completed formations",
+            value: stats.completedFormations,
+            href: "/admin/formations?status=completed",
+          },
+          {
+            label: "Need your review",
+            value: attentionCount,
+            href: "/admin/invoices",
+          },
+          {
+            label: "Stuck orders",
+            value: counts?.stuck ?? 0,
+            href: "/admin/orders?stuck=1",
+            tone: "danger",
+          },
+        ]}
+      />
 
       {/* Two-column layout: day-to-day work on the left, status at a glance on the right */}
       <div className="grid items-start gap-5 xl:grid-cols-3">
         <div className="space-y-5 xl:col-span-2">
-          <Card className="rounded-2xl shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between text-base font-semibold">
-                <SectionTitle icon={TrendingUpIcon} tone="violet">
-                  Revenue trend
-                </SectionTitle>
-                <span className="text-xs font-medium text-muted-foreground">
-                  Last 6 months
-                </span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <RevenueAreaChart data={chartData?.revenueTrend ?? []} />
-            </CardContent>
-          </Card>
-
           {/* Needs attention: the two queues with actions */}
           <section aria-labelledby="attention-heading" className="space-y-3">
             <div className="flex items-center gap-2">
@@ -382,9 +419,9 @@ export default function AdminDashboardPage() {
             </div>
             <div className="grid gap-5 md:grid-cols-2">
               {/* Documents to review */}
-              <Card className="rounded-2xl shadow-sm">
+              <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center justify-between text-base font-semibold">
+                  <CardTitle className="flex items-center justify-between">
                     <SectionTitle icon={FileTextIcon} tone="violet">
                       Documents
                     </SectionTitle>
@@ -476,9 +513,9 @@ export default function AdminDashboardPage() {
               </Card>
 
               {/* Invoices to review */}
-              <Card className="rounded-2xl shadow-sm">
+              <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center justify-between text-base font-semibold">
+                  <CardTitle className="flex items-center justify-between">
                     <SectionTitle icon={ReceiptIcon} tone="emerald">
                       Invoices
                     </SectionTitle>
@@ -593,60 +630,95 @@ export default function AdminDashboardPage() {
 
           <div className="grid gap-5 md:grid-cols-2">
             {/* Recent orders */}
-            <Card className="rounded-2xl shadow-sm">
+            <Card className="md:col-span-2">
               <CardHeader>
-                <CardTitle className="flex items-center justify-between text-base font-semibold">
-                  <SectionTitle icon={ShoppingCartIcon} tone="sky">
-                    Orders
+                <CardTitle className="flex items-center justify-between">
+                  <SectionTitle icon={ShoppingCartIcon}>
+                    Recent orders
                   </SectionTitle>
                   <Link
                     href="/admin/orders"
-                    className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-sky-500"
+                    className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                   >
                     View all
                     <ArrowRightIcon className="size-3" />
                   </Link>
                 </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="px-0">
                 {!recentOrders?.length ? (
-                  <p className="py-6 text-center text-base text-muted-foreground">
+                  <p className="py-6 text-center text-sm text-muted-foreground">
                     No orders yet.
                   </p>
                 ) : (
-                  <div className="divide-y divide-border">
-                    {recentOrders.map((o) => (
-                      <Link
-                        key={o.id}
-                        href="/admin/orders"
-                        className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 transition-colors hover:opacity-80"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-base font-medium">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="pl-6">Company</TableHead>
+                        <TableHead>Service</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="hidden sm:table-cell">
+                          Date
+                        </TableHead>
+                        <TableHead className="pr-6 text-right">
+                          Amount
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {recentOrders.map((o) => (
+                        <TableRow key={o.id}>
+                          <TableCell className="pl-6">
+                            <Link
+                              href={
+                                o.organization
+                                  ? `/admin/formations/${o.organization.id}`
+                                  : "/admin/orders"
+                              }
+                              className="flex items-center gap-2.5"
+                            >
+                              <InitialsAvatar
+                                name={o.organization?.name ?? "?"}
+                                className="size-7 text-[10px]"
+                              />
+                              <span className="max-w-[180px] truncate font-medium uppercase">
+                                {o.organization?.name ?? "—"}
+                              </span>
+                            </Link>
+                          </TableCell>
+                          <TableCell className="max-w-[200px] truncate text-muted-foreground">
                             {o.service?.title ?? "Service"}
-                          </p>
-                          <p className="truncate text-sm text-muted-foreground">
-                            <span className="uppercase">
-                              {o.organization?.name ?? "—"}
-                            </span>{" "}
-                            · {new Date(o.createdAt).toLocaleDateString()}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-3">
-                          <FilingStatusPill status={o.status} />
-                          <ArrowRightIcon className="size-4 text-muted-foreground" />
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
+                          </TableCell>
+                          <TableCell>
+                            <StatusChip status={o.status} />
+                          </TableCell>
+                          <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                            {new Date(o.createdAt).toLocaleDateString(
+                              undefined,
+                              {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              },
+                            )}
+                          </TableCell>
+                          <TableCell className="pr-6 text-right font-medium tabular-nums">
+                            {o.amount != null
+                              ? `$${o.amount.toLocaleString()}`
+                              : "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 )}
               </CardContent>
             </Card>
 
             {/* Recent tickets */}
-            <Card className="rounded-2xl shadow-sm">
+            <Card className="md:col-span-2">
               <CardHeader>
-                <CardTitle className="flex items-center justify-between text-base font-semibold">
+                <CardTitle className="flex items-center justify-between">
                   <SectionTitle icon={LifeBuoyIcon} tone="amber">
                     Tickets
                   </SectionTitle>
@@ -705,9 +777,9 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="space-y-5">
-          <Card className="rounded-2xl shadow-sm">
+          <Card>
             <CardHeader>
-              <CardTitle className="text-base font-semibold">
+              <CardTitle>
                 <SectionTitle icon={ShoppingCartIcon} tone="sky">
                   Orders by status
                 </SectionTitle>
@@ -725,33 +797,25 @@ export default function AdminDashboardPage() {
           </Card>
 
           {/* Compliance deadline tracker */}
-          <Card className="rounded-2xl shadow-sm">
+          <Card>
             <CardHeader>
-              <CardTitle className="text-base font-semibold">
+              <CardTitle>
                 <SectionTitle icon={AlertTriangleIcon} tone="red">
                   Compliance deadlines
                 </SectionTitle>
               </CardTitle>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
-                {(["overdue", "d30", "d60", "d90"] as const).map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    onClick={() => setBucket(b)}
-                    aria-pressed={bucket === b}
-                    className={`flex items-center justify-center rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap ring-1 ring-inset transition-colors ${
-                      bucket === b
-                        ? bucketStyles[b]
-                        : "bg-transparent text-muted-foreground ring-border hover:bg-muted/40"
-                    }`}
-                  >
-                    {bucketLabels[b]}
-                    <span className="ml-1.5 text-xs opacity-70">
-                      {compliance?.counts[b] ?? 0}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                value={bucket}
+                onChange={setBucket}
+                className="mt-1 w-full justify-between [&>button]:flex-1 [&>button]:min-w-0 [&>button]:justify-center [&>button]:px-1.5"
+                options={(["overdue", "d30", "d60", "d90"] as const).map(
+                  (b) => ({
+                    value: b,
+                    label: bucketLabels[b],
+                    count: compliance?.counts[b] ?? 0,
+                  }),
+                )}
+              />
             </CardHeader>
             <CardContent>
               {bucketItems.length === 0 ? (
@@ -810,9 +874,9 @@ export default function AdminDashboardPage() {
           </Card>
 
           {/* Recent activity */}
-          <Card className="rounded-2xl shadow-sm">
+          <Card>
             <CardHeader>
-              <CardTitle className="text-base font-semibold">
+              <CardTitle>
                 <SectionTitle icon={CalendarIcon} tone="violet">
                   Recent activity
                 </SectionTitle>

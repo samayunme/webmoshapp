@@ -1,0 +1,273 @@
+/*
+ * "Board" theme — clean dashboard look (soft grey page, white cards with a
+ * hairline border, floating sidebar, blue accent, Inter), in light and dark.
+ *
+ * HOW THIS WORKS (same mechanism as neu-theme.css):
+ * - Scope: a shell opts in by putting `.board` on its SidebarProvider. Every
+ *   rule is scoped to `body:has(.board)` so Radix portals (dialogs, menus,
+ *   selects rendered on <body>) inherit the same tokens. Shells without the
+ *   class are untouched.
+ * - Colour: the existing shadcn tokens are re-pointed, so every `bg-card`,
+ *   `text-muted-foreground`, `border-border` … in the pages follows.
+ * - Shape: unlayered rules on the `data-slot` attributes the shadcn
+ *   primitives render. Unlayered CSS outranks Tailwind's @layer utilities, so
+ *   these win over `shadow-sm` / `rounded-*` in markup without !important.
+ */
+
+body:has(.board) {
+  --board-page: #f7f7f7;
+  --board-surface: #ffffff;
+  --board-line: #ebebeb;
+  --board-line-strong: #e0e0e0;
+  --board-hover: #f4f4f5;
+  --board-text: #0a0a0a;
+  --board-text-2: #737373;
+  --board-text-3: #a3a3a3;
+  --board-accent: #1f7bff;
+  --board-accent-2: #0a66e8;
+  --board-accent-soft: #eaf3ff;
+
+  --board-shadow-card: 0 1px 1px 0 rgb(0 0 0 / 0.04);
+  --board-shadow-pop:
+    0 1px 1px 0 rgb(0 0 0 / 0.04), 0 8px 24px -6px rgb(0 0 0 / 0.12);
+  --board-shadow-sidebar:
+    0 1px 0 0 rgb(0 0 0 / 0.02), 0 1px 12px 0 rgb(0 0 0 / 0.06),
+    0 0 1px 0 rgb(0 0 0 / 0.32);
+
+  --background: var(--board-page);
+  --foreground: var(--board-text);
+  --card: var(--board-surface);
+  --card-foreground: var(--board-text);
+  --popover: var(--board-surface);
+  --popover-foreground: var(--board-text);
+  --primary: var(--board-accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--board-hover);
+  --secondary-foreground: var(--board-text);
+  --muted: var(--board-hover);
+  --muted-foreground: var(--board-text-2);
+  --accent: var(--board-hover);
+  --accent-foreground: var(--board-text);
+  --border: var(--board-line);
+  --input: var(--board-line-strong);
+  --ring: var(--board-accent);
+  --sidebar: var(--board-surface);
+  --sidebar-foreground: var(--board-text);
+  --sidebar-primary: var(--board-accent);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--board-hover);
+  --sidebar-accent-foreground: var(--board-text);
+  --sidebar-border: var(--board-line);
+  --sidebar-ring: var(--board-accent);
+  --chart-1: #3392ff;
+  --chart-2: #2dd4bf;
+  --chart-3: #a3e635;
+  --chart-4: #f472b6;
+  --chart-5: #c084fc;
+  --radius: 0.625rem;
+
+  background: var(--board-page);
+  font-feature-settings: "cv11", "ss01";
+  letter-spacing: -0.006em;
+}
+
+html.dark body:has(.board) {
+  --board-page: #0b0b0c;
+  --board-surface: #141415;
+  --board-line: #242426;
+  --board-line-strong: #2e2e31;
+  --board-hover: #1c1c1e;
+  --board-text: #fafafa;
+  --board-text-2: #a1a1aa;
+  --board-text-3: #71717a;
+  --board-accent: #3392ff;
+  --board-accent-2: #1f7bff;
+  --board-accent-soft: rgb(51 146 255 / 0.14);
+  --board-shadow-card: 0 1px 1px 0 rgb(0 0 0 / 0.4);
+  --board-shadow-pop:
+    0 1px 1px 0 rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  --board-shadow-sidebar: 0 0 0 1px var(--board-line);
+}
+
+/* ---------- Surfaces ---------- */
+
+body:has(.board) [data-slot="card"] {
+  background: var(--board-surface);
+  border: 1px solid var(--board-line);
+  border-radius: 16px;
+  box-shadow: var(--board-shadow-card);
+}
+
+body:has(.board) [data-slot="card-title"] {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+body:has(.board) :is(
+    [data-slot="dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="select-content"],
+    [data-slot="command"]
+  ) {
+  background: var(--board-surface);
+  border: 1px solid var(--board-line);
+  box-shadow: var(--board-shadow-pop);
+}
+body:has(.board) [data-slot="dialog-content"] {
+  border-radius: 18px;
+}
+body:has(.board) :is([data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="select-content"]) {
+  border-radius: 12px;
+}
+
+/* ---------- Buttons ---------- */
+
+body:has(.board) [data-slot="button"] {
+  border-radius: 10px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+body:has(.board) [data-slot="button"][data-variant="default"] {
+  background: linear-gradient(180deg, var(--board-accent) 0%, var(--board-accent-2) 100%);
+  color: #fff;
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.18),
+    0 1px 2px 0 rgb(16 80 200 / 0.3);
+}
+body:has(.board) [data-slot="button"][data-variant="default"]:hover {
+  filter: brightness(1.06);
+}
+body:has(.board) [data-slot="button"][data-variant="outline"] {
+  background: var(--board-surface);
+  border: 1px solid var(--board-line-strong);
+  box-shadow: var(--board-shadow-card);
+}
+body:has(.board) [data-slot="button"][data-variant="outline"]:hover {
+  background: var(--board-hover);
+}
+body:has(.board) [data-slot="button"][data-variant="secondary"] {
+  background: var(--board-hover);
+  border: 1px solid transparent;
+}
+body:has(.board) [data-slot="button"][data-variant="destructive"] {
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+  color: #fff;
+}
+
+/* ---------- Form fields ---------- */
+
+body:has(.board) :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-slot="input-group"]
+  ) {
+  background: var(--board-surface);
+  border: 1px solid var(--board-line-strong);
+  border-radius: 10px;
+  box-shadow: var(--board-shadow-card);
+}
+body:has(.board) :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):focus-visible {
+  border-color: var(--board-accent);
+  box-shadow: 0 0 0 3px var(--board-accent-soft);
+}
+
+/* ---------- Badges / chips ---------- */
+
+body:has(.board) [data-slot="badge"] {
+  border-radius: 999px;
+  font-weight: 500;
+}
+body:has(.board) [data-slot="badge"][data-variant="default"] {
+  background: var(--board-accent-soft);
+  color: var(--board-accent);
+  border-color: transparent;
+}
+body:has(.board) [data-slot="badge"][data-variant="outline"] {
+  border-color: var(--board-line-strong);
+  color: var(--board-text-2);
+}
+
+/* ---------- Tables ---------- */
+
+body:has(.board) [data-slot="table-header"] [data-slot="table-row"] {
+  background: transparent;
+  border-bottom: 1px solid var(--board-line);
+}
+body:has(.board) [data-slot="table-head"] {
+  color: var(--board-text-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  height: 2.5rem;
+}
+body:has(.board) [data-slot="table-body"] [data-slot="table-row"] {
+  border-bottom: 1px solid var(--board-line);
+}
+body:has(.board) [data-slot="table-body"] [data-slot="table-row"]:hover {
+  background: var(--board-hover);
+}
+body:has(.board) [data-slot="table-cell"] {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+/* ---------- Floating sidebar ---------- */
+
+body:has(.board) [data-slot="sidebar-inner"] {
+  background: var(--board-surface);
+}
+body:has(.board) [data-variant="floating"] [data-slot="sidebar-inner"] {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: var(--board-shadow-sidebar);
+}
+body:has(.board) [data-slot="sidebar-menu-button"] {
+  border-radius: 8px;
+  height: 2.125rem;
+  color: var(--board-text-2);
+  font-weight: 500;
+}
+body:has(.board) [data-slot="sidebar-menu-button"]:hover {
+  background: var(--board-hover);
+  color: var(--board-text);
+}
+body:has(.board) [data-slot="sidebar-menu-button"][data-active="true"] {
+  background: var(--board-hover);
+  color: var(--board-text);
+  box-shadow: inset 0 0 0 1px var(--board-line);
+}
+body:has(.board) [data-slot="sidebar-menu-sub-button"][data-active="true"] {
+  background: var(--board-hover);
+  color: var(--board-text);
+}
+body:has(.board) [data-slot="sidebar-group-label"] {
+  color: var(--board-text-3);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- Main area ---------- */
+
+body:has(.board) [data-slot="sidebar-inset"] {
+  background: var(--board-page);
+}
+
+/* Small helpers used by board-styled pages */
+body:has(.board) .board-kbd {
+  border: 1px solid var(--board-line-strong);
+  border-radius: 6px;
+  padding: 0 5px;
+  font-size: 0.6875rem;
+  color: var(--board-text-3);
+  background: var(--board-page);
+}
+
+/* Compact 14px navigation, like the reference layout */
+body:has(.board) :is([data-slot="sidebar-menu-button"], [data-slot="sidebar-menu-sub-button"]) {
+  font-size: 0.875rem;
+}

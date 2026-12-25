@@ -429,9 +429,102 @@ export const adminRouter = router({
         createdAt: true,
         service: { select: { title: true } },
         organization: { select: { id: true, name: true } },
+        invoiceId: true,
       },
     })
-    return orders
+    const ids = orders.map((o) => o.invoiceId).filter((x): x is string => !!x)
+    const invoices = ids.length
+      ? await prisma.invoice.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, amount: true },
+        })
+      : []
+    const amountOf = new Map(invoices.map((i) => [i.id, i.amount]))
+    return orders.map(({ invoiceId, ...o }) => ({
+      ...o,
+      amount: invoiceId ? (amountOf.get(invoiceId) ?? null) : null,
+    }))
+  }),
+
+  /**
+   * Home dashboard KPIs: this calendar month vs last month (for the change
+   * pills), plus the newest client sign-ups.
+   */
+  homeKpis: adminProcedure.query(async () => {
+    const now = new Date()
+    const thisStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    const lastStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    const range = (gte: Date, lt: Date) => ({ gte, lt })
+    const nextStart = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+
+    const sumPaid = async (gte: Date, lt: Date) =>
+      (
+        await prisma.invoice.aggregate({
+          where: {
+            status: PaymentStatus.paid,
+            deletedAt: null,
+            createdAt: range(gte, lt),
+          },
+          _sum: { amount: true },
+        })
+      )._sum.amount ?? 0
+    const countOrgs = (gte: Date, lt: Date) =>
+      prisma.organization.count({
+        where: { deletedAt: null, type: "company", createdAt: range(gte, lt) },
+      })
+    const countClients = (gte: Date, lt: Date) =>
+      prisma.user.count({ where: { role: "user", createdAt: range(gte, lt) } })
+    const countOrders = (gte: Date, lt: Date) =>
+      prisma.serviceOrder.count({ where: { createdAt: range(gte, lt) } })
+
+    const [
+      revenueNow,
+      revenuePrev,
+      formationsNow,
+      formationsPrev,
+      clientsNow,
+      clientsPrev,
+      ordersNow,
+      ordersPrev,
+      recentClients,
+    ] = await Promise.all([
+      sumPaid(thisStart, nextStart),
+      sumPaid(lastStart, thisStart),
+      countOrgs(thisStart, nextStart),
+      countOrgs(lastStart, thisStart),
+      countClients(thisStart, nextStart),
+      countClients(lastStart, thisStart),
+      countOrders(thisStart, nextStart),
+      countOrders(lastStart, thisStart),
+      prisma.user.findMany({
+        where: { role: "user" },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          image: true,
+          createdAt: true,
+          _count: { select: { members: true } },
+        },
+      }),
+    ])
+
+    return {
+      revenue: { now: revenueNow, prev: revenuePrev },
+      formations: { now: formationsNow, prev: formationsPrev },
+      clients: { now: clientsNow, prev: clientsPrev },
+      orders: { now: ordersNow, prev: ordersPrev },
+      recentClients: recentClients.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        image: u.image,
+        createdAt: u.createdAt,
+        companies: u._count.members,
+      })),
+    }
   }),
 
   /** Recent tickets across all clients with derived priority. */

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import {
   ShieldIcon,
@@ -19,7 +19,16 @@ import {
   CalendarClockIcon,
 } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
-import { AdminSidebar } from "@/components/admin-sidebar"
+import { AdminSidebar, ADMIN_PAGES } from "@/components/admin-sidebar"
+import {
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command"
 import { MobileTabBar, type MobileTab } from "@/components/mobile-tab-bar"
 import { NotificationBell } from "@/components/notification-bell"
 import {
@@ -32,9 +41,12 @@ import { Toaster } from "@/components/ui/sonner"
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
+  BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import Link from "next/link"
 import { BrandLoader } from "@/components/brand-loader"
 
 const breadcrumbTitles: Record<string, string> = {
@@ -101,6 +113,19 @@ export default function AdminLayout({
   const router = useRouter()
   const pathname = usePathname()
   const { data: session, isPending } = authClient.useSession()
+  const [searchOpen, setSearchOpen] = useState(false)
+
+  // ⌘K / Ctrl+K opens Quick search anywhere in the admin area.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault()
+        setSearchOpen((v) => !v)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
 
   useEffect(() => {
     if (!isPending && !session) {
@@ -132,36 +157,75 @@ export default function AdminLayout({
   }
 
   return (
-    <SidebarProvider className="neu">
+    <SidebarProvider className="board">
       <AdminSidebar
         user={{
           name: session.user?.name || "Admin",
           email: session.user?.email || "",
         }}
         onSignOut={handleSignOut}
+        onSearch={() => setSearchOpen(true)}
       />
       <SidebarInset>
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background">
-          <div className="flex flex-1 items-center gap-2 px-3">
-            <SidebarTrigger />
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+          <div className="flex flex-1 items-center gap-2 px-3 md:px-4">
+            <SidebarTrigger className="text-muted-foreground" />
             <Separator orientation="vertical" className="h-4" />
             <Breadcrumb>
-              <BreadcrumbList>
+              <BreadcrumbList className="text-sm">
+                <BreadcrumbItem className="hidden sm:inline-flex">
+                  <BreadcrumbLink asChild>
+                    <Link href="/admin">Webmosh</Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator className="hidden sm:inline-flex" />
                 <BreadcrumbItem>
-                  <BreadcrumbPage>{breadcrumbTitle(pathname)}</BreadcrumbPage>
+                  <BreadcrumbPage className="font-medium">
+                    {breadcrumbTitle(pathname)}
+                  </BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
           </div>
-          <div className="flex items-center gap-1 px-3">
+          <div className="flex items-center gap-1 px-3 md:px-4">
             <NotificationBell />
           </div>
         </header>
-        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip px-4 pt-4 pb-24 md:px-6 md:pt-6 lg:pb-6">
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-clip px-4 pt-2 pb-24 md:px-6 md:pt-3 lg:pb-8">
           {children}
         </main>
         <MobileTabBar items={ADMIN_TABS} more={ADMIN_MORE} />
       </SidebarInset>
+      <CommandDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        title="Quick search"
+        description="Jump to any admin page"
+      >
+        <Command>
+          <CommandInput placeholder="Search pages…" />
+          <CommandList>
+            <CommandEmpty>No page found.</CommandEmpty>
+            {[...new Set(ADMIN_PAGES.map((p) => p.group))].map((group) => (
+              <CommandGroup key={group} heading={group}>
+                {ADMIN_PAGES.filter((p) => p.group === group).map((p) => (
+                  <CommandItem
+                    key={p.href}
+                    value={`${p.title} ${p.group}`}
+                    onSelect={() => {
+                      setSearchOpen(false)
+                      router.push(p.href)
+                    }}
+                  >
+                    <p.icon className="size-4 text-muted-foreground" />
+                    {p.title}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
+          </CommandList>
+        </Command>
+      </CommandDialog>
       <Toaster />
     </SidebarProvider>
   )
