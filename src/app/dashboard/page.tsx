@@ -1,112 +1,130 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useState } from "react"
 import { authClient } from "@/lib/auth-client"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Change,
+  Inner,
+  KpiTile,
+  Panel,
+  type Period,
+  PeriodToggle,
+  SolidChip,
+  TrackBars,
+  WidgetHead,
+} from "@/components/board/widgets"
 import {
   AlertTriangleIcon,
-  CalendarIcon,
-  Building2Icon,
-  ReceiptIcon,
-  MailIcon,
-  ShoppingCartIcon,
-  ConciergeBellIcon,
-  LifeBuoyIcon,
   ArrowRightIcon,
+  CalendarClockIcon,
+  ConciergeBellIcon,
+  CreditCardIcon,
+  MailIcon,
   PlusIcon,
-  FileTextIcon,
+  ReceiptIcon,
+  ShoppingCartIcon,
   WalletIcon,
-  type LucideIcon,
 } from "lucide-react"
 
-const STATUS_STYLES: Record<string, string> = {
-  paid: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-emerald-500/20",
-  unpaid:
-    "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20",
-  processing: "bg-sky-500/10 text-sky-600 dark:text-sky-400 ring-sky-500/20",
-  rejected: "bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20",
-}
+const DAY = 86_400_000
 
-function StatusPill({ status }: { status: string }) {
-  const cls = STATUS_STYLES[status] ?? STATUS_STYLES.unpaid
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ring-1 ring-inset ${cls}`}
-    >
-      {status.replace(/_/g, " ")}
-    </span>
-  )
+function money(n: number) {
+  return `$${n.toLocaleString(undefined, {
+    minimumFractionDigits: n % 1 ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`
 }
 
 function initials(name: string) {
-  const parts = name.split(/\s+/).filter(Boolean).slice(0, 2)
-  const letters = parts.map((w) => w[0]?.toUpperCase() ?? "").join("")
-  return letters || "?"
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("")
 }
 
-type Tone = "violet" | "sky" | "amber" | "emerald" | "rose" | "muted"
-
-function SectionTitle({
-  icon: Icon,
-  children,
-}: {
-  icon: LucideIcon
-  tone?: Tone
-  children: React.ReactNode
-}) {
-  return (
-    <CardTitle className="flex items-center gap-2.5 text-base font-semibold">
-      <Icon className="size-4 text-muted-foreground" />
-      {children}
-    </CardTitle>
-  )
+function daysUntil(d: Date) {
+  return Math.ceil((d.getTime() - Date.now()) / DAY)
 }
 
-/** Colourful pastel stat tile with a solid icon chip. */
-function StatTile({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  href,
-}: {
-  icon: LucideIcon
-  label: string
-  value: number | string
-  hint: string
-  href: string
-  tone: "violet" | "sky" | "amber" | "emerald"
-}) {
+/** Spending buckets for the chart: weeks, months or years, oldest first. */
+function buckets(period: Period) {
+  const now = new Date()
+  if (period === "weekly") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    start.setDate(start.getDate() - start.getDay() - 7 * 7)
+    return Array.from({ length: 8 }, (_, i) => {
+      const s = new Date(start.getTime() + i * 7 * DAY)
+      return {
+        label: s.toLocaleDateString(undefined, {
+          day: "numeric",
+          month: "short",
+        }),
+        start: s,
+        end: new Date(s.getTime() + 7 * DAY),
+      }
+    })
+  }
+  if (period === "yearly") {
+    return Array.from({ length: 5 }, (_, i) => {
+      const y = now.getFullYear() - 4 + i
+      return {
+        label: String(y),
+        start: new Date(y, 0, 1),
+        end: new Date(y + 1, 0, 1),
+      }
+    })
+  }
+  return Array.from({ length: 12 }, (_, i) => {
+    const s = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1)
+    return {
+      label: s.toLocaleDateString("en-US", { month: "short" }),
+      start: s,
+      end: new Date(s.getFullYear(), s.getMonth() + 1, 1),
+    }
+  })
+}
+
+const ORDER_SEGMENTS = [
+  { key: "completed", label: "Completed", bar: "bg-lime-500" },
+  { key: "processing", label: "Processing", bar: "bg-sky-500" },
+  { key: "pending", label: "Pending", bar: "bg-yellow-400" },
+  { key: "awaiting_quote", label: "Awaiting quote", bar: "bg-violet-500" },
+  { key: "action_needed", label: "Action needed", bar: "bg-red-500" },
+] as const
+
+function ViewAll({ href }: { href: string }) {
   return (
     <Link
       href={href}
-      className="group block rounded-2xl bg-[var(--board-panel)] p-4 transition-colors hover:bg-[var(--board-track)]"
+      className="flex items-center gap-1 text-sm font-medium text-foreground hover:underline"
     >
-      <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--board-inner)] shadow-[0_1px_2px_rgb(0_0_0/0.06)]">
-        <Icon className="size-[18px] text-foreground" />
-      </span>
-      <p className="mt-3 text-sm text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-        {value}
-      </p>
-      <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>
+      View all
+      <ArrowRightIcon className="size-3.5" />
     </Link>
   )
 }
 
+function Empty({ children }: { children: React.ReactNode }) {
+  return (
+    <Inner className="py-8 text-center text-sm text-muted-foreground">
+      {children}
+    </Inner>
+  )
+}
+
 export default function DashboardPage() {
-  const router = useRouter()
+  const [period, setPeriod] = useState<Period>("monthly")
   const { data: session } = authClient.useSession()
   const { data: allCompanies } = trpc.companies.myCompanies.useQuery()
-  // Real companies only — a personal account isn't a company.
   const companies = allCompanies?.filter((c) => c.type !== "personal")
   const { data: invoices } = trpc.invoices.listForUser.useQuery()
   const { data: orders } = trpc.serviceOrders.listForUser.useQuery()
   const { data: mails } = trpc.mails.listForUser.useQuery()
-  const { data: openTicketsCount } = trpc.tickets.openCount.useQuery()
   const { data: walletBalance } = trpc.wallet.myBalance.useQuery()
 
   const firstName = session?.user?.name?.split(" ")[0] ?? "there"
@@ -116,39 +134,71 @@ export default function DashboardPage() {
     month: "long",
   })
 
-  const openOrders = (orders ?? []).filter((o) => o.status !== "completed")
-  const unpaid = (invoices ?? []).filter(
+  // ---- invoices / spending ----
+  const inv = invoices ?? []
+  const paidOf = (i: (typeof inv)[number]) =>
+    i.status === "paid" ? (i.amount ?? 0) : (i.amountPaid ?? 0)
+  const totalSpent = inv.reduce((s, i) => s + paidOf(i), 0)
+  const unpaid = inv.filter(
     (i) => i.status === "unpaid" || i.status === "partially_paid",
   )
   const amountDue = unpaid.reduce(
-    (sum, i) => sum + Math.max(0, (i.amount ?? 0) - (i.amountPaid ?? 0)),
+    (s, i) => s + Math.max(0, (i.amount ?? 0) - (i.amountPaid ?? 0)),
     0,
   )
-  const dueSoon = (companies ?? []).filter(
-    (c) =>
-      getDueUrgency(
-        c.confirmationStatementDue
-          ? new Date(c.confirmationStatementDue)
-          : null,
-      ) === "urgent" ||
-      getDueUrgency(
-        c.accountsFilingDue ? new Date(c.accountsFilingDue) : null,
-      ) === "urgent",
-  ).length
+  const spentBetween = (a: Date, b: Date) =>
+    inv
+      .filter((i) => {
+        const d = new Date(i.createdAt)
+        return d >= a && d < b
+      })
+      .reduce((s, i) => s + paidOf(i), 0)
+  const series = buckets(period).map((b) => ({
+    label: b.label,
+    spent: spentBetween(b.start, b.end),
+    start: b.start,
+    end: b.end,
+  }))
+  const periodTotal = series.reduce((s, b) => s + b.spent, 0)
+  const span =
+    series[series.length - 1].end.getTime() - series[0].start.getTime()
+  const prevTotal = spentBetween(
+    new Date(series[0].start.getTime() - span),
+    series[0].start,
+  )
 
-  const recentOrders = (orders ?? []).slice(0, 4)
-  const recentInvoices = (invoices ?? []).slice(0, 5)
+  // ---- orders ----
+  const ord = orders ?? []
+  const activeOrders = ord.filter((o) => o.status !== "completed")
+  const completedOrders = ord.length - activeOrders.length
+  const statusCount = (k: string) => ord.filter((o) => o.status === k).length
+
+  // ---- deadlines (next filings across all companies) ----
+  const deadlines = (companies ?? [])
+    .flatMap((c) => [
+      c.confirmationStatementDue && {
+        id: `${c.id}-cs`,
+        companyId: c.id,
+        company: c.name,
+        kind: "Confirmation statement",
+        date: new Date(c.confirmationStatementDue),
+      },
+      c.accountsFilingDue && {
+        id: `${c.id}-acc`,
+        companyId: c.id,
+        company: c.name,
+        kind: "Annual accounts",
+        date: new Date(c.accountsFilingDue),
+      },
+    ])
+    .filter((d): d is Exclude<typeof d, false | null | undefined> => !!d)
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+  const dueSoon = new Set(
+    deadlines.filter((d) => daysUntil(d.date) <= 30).map((d) => d.companyId),
+  ).size
+
   const recentMails = (mails ?? []).slice(0, 4)
-  const bottomCount = [recentOrders.length > 0, recentMails.length > 0].filter(
-    Boolean,
-  ).length
-
-  const fmtDate = (d: Date) =>
-    d.toLocaleDateString(undefined, {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    })
+  const unreadMail = (mails ?? []).filter((m) => !m.read).length
 
   return (
     <div className="w-full space-y-5">
@@ -184,7 +234,7 @@ export default function DashboardPage() {
             <span className="font-semibold">Action needed: </span>
             {[
               unpaid.length > 0 &&
-                `${unpaid.length} unpaid invoice${unpaid.length === 1 ? "" : "s"} ($${amountDue.toFixed(2)} due)`,
+                `${unpaid.length} unpaid invoice${unpaid.length === 1 ? "" : "s"} (${money(amountDue)} due)`,
               dueSoon > 0 &&
                 `${dueSoon} compan${dueSoon === 1 ? "y has a filing" : "ies have filings"} due within 30 days`,
             ]
@@ -208,335 +258,331 @@ export default function DashboardPage() {
 
       {/* Key numbers */}
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <StatTile
-          icon={WalletIcon}
-          tone="violet"
-          label="Wallet balance"
-          value={`$${(walletBalance?.available ?? 0).toFixed(2)}`}
-          hint={
-            (walletBalance?.pendingTopup ?? 0) > 0
-              ? `$${(walletBalance?.pendingTopup ?? 0).toFixed(2)} awaiting verification`
-              : "Add money"
-          }
-          href="/account/wallet"
-        />
-        <StatTile
-          icon={Building2Icon}
-          tone="sky"
-          label="Companies"
-          value={companies?.length ?? 0}
-          hint="View all"
-          href="/companies"
-        />
-        <StatTile
-          icon={ShoppingCartIcon}
-          tone="amber"
-          label="Open orders"
-          value={openOrders.length}
-          hint="Track progress"
-          href="/account/orders"
-        />
-        <StatTile
-          icon={LifeBuoyIcon}
-          tone="emerald"
-          label="Open tickets"
-          value={openTicketsCount ?? 0}
-          hint="Get support"
-          href="/account/tickets"
-        />
+        <Link href="/account/wallet" className="block">
+          <KpiTile
+            icon={WalletIcon}
+            label="Wallet balance"
+            value={money(walletBalance?.available ?? 0)}
+          />
+        </Link>
+        <Link href="/account/invoices" className="block">
+          <KpiTile
+            icon={CreditCardIcon}
+            label="Total spent"
+            value={money(totalSpent)}
+          />
+        </Link>
+        <Link href="/account/invoices" className="block">
+          <KpiTile
+            icon={ReceiptIcon}
+            label="Amount due"
+            value={money(amountDue)}
+            change={
+              unpaid.length > 0 ? (
+                <span className="rounded-md bg-yellow-200 px-1.5 py-0.5 text-xs font-medium text-yellow-900 dark:bg-yellow-400/20 dark:text-yellow-200">
+                  {unpaid.length} unpaid
+                </span>
+              ) : undefined
+            }
+          />
+        </Link>
+        <Link href="/account/orders" className="block">
+          <KpiTile
+            icon={ShoppingCartIcon}
+            label="Active orders"
+            value={activeOrders.length}
+            change={
+              ord.length > 0 ? (
+                <span className="rounded-md bg-lime-200 px-1.5 py-0.5 text-xs font-medium text-lime-900 dark:bg-lime-400/20 dark:text-lime-300">
+                  {completedOrders} done
+                </span>
+              ) : undefined
+            }
+          />
+        </Link>
       </div>
 
-      {/* Companies + invoices */}
+      {/* Spending + deadlines */}
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <SectionTitle icon={Building2Icon}>Your companies</SectionTitle>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/companies">
-                View all
-                <ArrowRightIcon className="size-3" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {companies === undefined ? null : !companies.length ? (
-              <EmptyRow
-                icon={Building2Icon}
-                message="No companies yet."
-                actionLabel="Create company"
-                actionHref="/onboard"
-              />
+        <Panel className="lg:col-span-2">
+          <WidgetHead
+            label="Spending"
+            value={money(periodTotal)}
+            change={<Change now={periodTotal} prev={prevTotal} />}
+            right={<PeriodToggle value={period} onChange={setPeriod} />}
+          />
+          <div className="mt-4">
+            <TrackBars data={series} dataKey="spent" isMoney height={200} />
+          </div>
+        </Panel>
+
+        <Panel>
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-muted-foreground">Upcoming deadlines</p>
+            <ViewAll href="/companies" />
+          </div>
+          <div className="mt-3 space-y-2">
+            {companies === undefined ? null : deadlines.length === 0 ? (
+              <Empty>No filings scheduled.</Empty>
             ) : (
-              <div className="divide-y divide-border">
-                {companies.slice(0, 5).map((c) => {
-                  const csDate = c.confirmationStatementDue
-                    ? new Date(c.confirmationStatementDue)
-                    : null
-                  const accDate = c.accountsFilingDue
-                    ? new Date(c.accountsFilingDue)
-                    : null
-                  const csUrgency = getDueUrgency(csDate)
-                  const accUrgency = getDueUrgency(accDate)
-                  const needsAction =
-                    csUrgency === "urgent" || accUrgency === "urgent"
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => router.push(`/companies/${c.id}/overview`)}
-                      className="group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3.5 rounded-xl px-2 py-3 text-left transition-colors hover:bg-[var(--board-panel)]"
-                    >
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--board-panel)] text-xs font-semibold text-foreground group-hover:bg-[var(--board-inner)]">
-                        {initials(c.name)}
-                      </div>
+              deadlines.slice(0, 4).map((d) => {
+                const days = daysUntil(d.date)
+                const tone =
+                  days <= 30
+                    ? "bg-red-200 text-red-900 dark:bg-red-400/20 dark:text-red-300"
+                    : days <= 60
+                      ? "bg-yellow-200 text-yellow-900 dark:bg-yellow-400/20 dark:text-yellow-200"
+                      : "bg-[var(--board-track)] text-muted-foreground"
+                return (
+                  <Link
+                    key={d.id}
+                    href={`/companies/${d.companyId}/overview`}
+                    className="block"
+                  >
+                    <Inner className="flex items-center gap-3 transition-shadow hover:shadow-md">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--board-panel)]">
+                        <CalendarClockIcon className="size-4 text-muted-foreground" />
+                      </span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-sm font-medium">
-                            {c.name}
-                          </p>
-                          {needsAction && (
-                            <span className="shrink-0 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-400">
-                              Due soon
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {c.country === "uk"
-                            ? "United Kingdom"
-                            : "United States"}
+                        <p className="truncate text-sm font-medium">
+                          {d.company}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {d.kind} ·{" "}
+                          {d.date.toLocaleDateString(undefined, {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-5">
-                        {csDate && (
-                          <DateColumn
-                            label="Confirmation"
-                            value={fmtDate(csDate)}
-                            icon={CalendarIcon}
-                            urgency={csUrgency}
-                          />
-                        )}
-                        {accDate && (
-                          <DateColumn
-                            label="Accounts"
-                            value={fmtDate(accDate)}
-                            icon={FileTextIcon}
-                            urgency={accUrgency}
-                          />
-                        )}
-                        <ArrowRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
+                      <span
+                        className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium tabular-nums ${tone}`}
+                      >
+                        {days < 0 ? "Overdue" : `${days}d`}
+                      </span>
+                    </Inner>
+                  </Link>
+                )
+              })
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </Panel>
+      </div>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <SectionTitle icon={ReceiptIcon}>Invoices</SectionTitle>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/account/invoices">
-                View all
-                <ArrowRightIcon className="size-3" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {invoices === undefined ? null : !recentInvoices.length ? (
-              <EmptyRow icon={ReceiptIcon} message="No invoices yet." />
-            ) : (
-              <div className="divide-y divide-border">
-                {recentInvoices.map((inv) => (
-                  <Link
-                    key={inv.id}
-                    href={`/account/invoices/${inv.id}`}
-                    className="group flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold tabular-nums">
-                        ${inv.amount}
-                      </p>
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                        {inv.organization?.name ?? "—"} ·{" "}
-                        {new Date(inv.createdAt).toLocaleDateString()}
+      {/* Companies + orders */}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Panel className="lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-muted-foreground">Your companies</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
+                {companies?.length ?? 0}
+              </p>
+            </div>
+            <ViewAll href="/companies" />
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {(companies ?? []).slice(0, 5).map((c) => {
+              const next = deadlines.find((d) => d.companyId === c.id)
+              return (
+                <Link
+                  key={c.id}
+                  href={`/companies/${c.id}/overview`}
+                  className="block min-w-0"
+                >
+                  <Inner className="flex h-full items-center gap-3 transition-shadow hover:shadow-md">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--board-panel)] text-xs font-semibold">
+                      {initials(c.name)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{c.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {c.country === "uk"
+                          ? "United Kingdom"
+                          : "United States"}
+                        {next &&
+                          ` · next filing ${next.date.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`}
                       </p>
                     </div>
-                    <StatusPill status={inv.status} />
-                  </Link>
-                ))}
+                    <SolidChip status={c.status} />
+                  </Inner>
+                </Link>
+              )
+            })}
+            <Link href="/onboard" className="block">
+              <div className="flex h-full min-h-16 items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--board-line)] text-sm text-muted-foreground transition-colors hover:bg-[var(--board-inner)] hover:text-foreground">
+                <PlusIcon className="size-4" />
+                Add company
               </div>
+            </Link>
+          </div>
+        </Panel>
+
+        <Panel>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-muted-foreground">Orders</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
+                {ord.length}
+              </p>
+            </div>
+            <ViewAll href="/account/orders" />
+          </div>
+          {ord.length > 0 && (
+            <>
+              <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-[var(--board-track)]">
+                {ORDER_SEGMENTS.map((s) => {
+                  const n = statusCount(s.key)
+                  return n ? (
+                    <div
+                      key={s.key}
+                      className={s.bar}
+                      style={{ width: `${(n / ord.length) * 100}%` }}
+                    />
+                  ) : null
+                })}
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1">
+                {ORDER_SEGMENTS.filter((s) => statusCount(s.key) > 0).map(
+                  (s) => (
+                    <span
+                      key={s.key}
+                      className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                    >
+                      <span className={`size-2 rounded-full ${s.bar}`} />
+                      {s.label} {statusCount(s.key)}
+                    </span>
+                  ),
+                )}
+              </div>
+            </>
+          )}
+          <div className="mt-3 space-y-2">
+            {orders === undefined ? null : ord.length === 0 ? (
+              <Empty>
+                No orders yet.{" "}
+                <Link href="/account/services" className="underline">
+                  Browse services
+                </Link>
+              </Empty>
+            ) : (
+              ord.slice(0, 3).map((o) => (
+                <Link
+                  key={o.id}
+                  href={`/account/orders/${o.id}`}
+                  className="block"
+                >
+                  <Inner className="flex items-center justify-between gap-3 transition-shadow hover:shadow-md">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {o.service?.title ?? "Service"}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {o.organization?.name ?? "—"}
+                      </p>
+                    </div>
+                    <SolidChip status={o.status} />
+                  </Inner>
+                </Link>
+              ))
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </Panel>
       </div>
 
-      {/* Orders + mail — each only when there is something to show */}
-      {bottomCount > 0 && (
-        <div
-          className={`grid gap-5 ${bottomCount === 2 ? "lg:grid-cols-2" : ""}`}
-        >
-          {recentOrders.length > 0 && (
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <SectionTitle icon={ShoppingCartIcon}>
-                  Recent orders
-                </SectionTitle>
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="/account/orders">
-                    View all
-                    <ArrowRightIcon className="size-3" />
-                  </Link>
-                </Button>
-              </CardHeader>
-              <CardContent>
-                <div className="divide-y divide-border">
-                  {recentOrders.map((o) => (
-                    <Link
-                      key={o.id}
-                      href={`/account/orders/${o.id}`}
-                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">
-                          {o.service?.title ?? "Service"}
-                        </p>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {o.organization?.name ?? "—"}
-                        </p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-[var(--board-panel)] px-2.5 py-0.5 text-xs font-medium capitalize text-muted-foreground">
-                        {o.status.replace(/_/g, " ")}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
+      {/* Invoices + mail */}
+      <div
+        className={`grid gap-5 ${recentMails.length ? "lg:grid-cols-3" : ""}`}
+      >
+        <Panel className={recentMails.length ? "lg:col-span-2" : ""}>
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-muted-foreground">Invoices</p>
+            <ViewAll href="/account/invoices" />
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {[
+              { label: "Paid", value: money(totalSpent) },
+              { label: "Due", value: money(amountDue) },
+              { label: "Invoices", value: inv.length },
+            ].map((s) => (
+              <Inner key={s.label}>
+                <p className="text-lg font-semibold tabular-nums">{s.value}</p>
+                <p className="text-xs text-muted-foreground">{s.label}</p>
+              </Inner>
+            ))}
+          </div>
+          <div className="mt-2 overflow-hidden rounded-xl bg-[var(--board-inner)] shadow-[0_1px_2px_rgb(0_0_0/0.05)]">
+            {invoices === undefined ? null : inv.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                No invoices yet.
+              </p>
+            ) : (
+              inv.slice(0, 4).map((i) => (
+                <Link
+                  key={i.id}
+                  href={`/account/invoices/${i.id}`}
+                  className="flex items-center gap-3 border-b border-[var(--board-line)] px-3 py-2.5 last:border-0 hover:bg-[var(--board-panel)]/60"
+                >
+                  <ReceiptIcon className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {i.organization?.name ?? "—"}
+                  </span>
+                  <span className="hidden text-xs text-muted-foreground sm:block">
+                    {new Date(i.createdAt).toLocaleDateString(undefined, {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                  <span className="w-16 text-right text-sm font-semibold tabular-nums">
+                    {money(i.amount ?? 0)}
+                  </span>
+                  <SolidChip status={i.status} />
+                </Link>
+              ))
+            )}
+          </div>
+        </Panel>
 
-          {recentMails.length > 0 && (
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <SectionTitle icon={MailIcon}>Recent mail</SectionTitle>
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="/account/mail">
-                    View all
-                    <ArrowRightIcon className="size-3" />
-                  </Link>
-                </Button>
-              </CardHeader>
-              <CardContent>
-                <div className="divide-y divide-border">
-                  {recentMails.map((m) => (
-                    <Link
-                      key={m.id}
-                      href="/account/mail"
-                      className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          {!m.read && (
-                            <span className="size-2 shrink-0 rounded-full bg-sky-500" />
-                          )}
-                          <p
-                            className={`truncate text-sm ${m.read ? "" : "font-semibold"}`}
-                          >
-                            {m.subject}
-                          </p>
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {m.organization?.name ?? "—"} · {m.from}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-xs text-muted-foreground">
+        {recentMails.length > 0 && (
+          <Panel>
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">
+                Mail
+                {unreadMail > 0 && (
+                  <span className="ml-2 rounded-md bg-sky-200 px-1.5 py-0.5 text-xs font-medium text-sky-900 dark:bg-sky-400/20 dark:text-sky-300">
+                    {unreadMail} new
+                  </span>
+                )}
+              </p>
+              <ViewAll href="/account/mail" />
+            </div>
+            <div className="mt-3 space-y-2">
+              {recentMails.map((m) => (
+                <Link key={m.id} href="/account/mail" className="block">
+                  <Inner className="flex items-start gap-3 transition-shadow hover:shadow-md">
+                    <MailIcon
+                      className={`mt-0.5 size-4 shrink-0 ${m.read ? "text-muted-foreground" : "text-sky-500"}`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={`truncate text-sm ${m.read ? "" : "font-semibold"}`}
+                      >
+                        {m.subject}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {m.organization?.name ?? "—"} ·{" "}
                         {new Date(m.createdAt).toLocaleDateString()}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-type DueUrgency = "urgent" | "soon" | "normal"
-
-function getDueUrgency(date: Date | null): DueUrgency {
-  if (!date) return "normal"
-  const days = Math.floor((date.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-  if (days <= 30) return "urgent"
-  if (days <= 60) return "soon"
-  return "normal"
-}
-
-function DateColumn({
-  label,
-  value,
-  icon: Icon,
-  urgency,
-}: {
-  label: string
-  value: string
-  icon: LucideIcon
-  urgency: DueUrgency
-}) {
-  const isUrgent = urgency === "urgent"
-  return (
-    <div className="hidden items-center gap-2 sm:flex">
-      <Icon
-        className={`size-4 shrink-0 ${
-          isUrgent ? "text-red-500" : "text-muted-foreground"
-        }`}
-      />
-      <div className="text-left leading-tight">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {label}
-        </p>
-        <p
-          className={`text-xs font-semibold ${
-            isUrgent ? "text-red-500" : "text-foreground"
-          }`}
-        >
-          {value}
-        </p>
+                      </p>
+                    </div>
+                  </Inner>
+                </Link>
+              ))}
+            </div>
+          </Panel>
+        )}
       </div>
-    </div>
-  )
-}
-
-function EmptyRow({
-  icon: Icon,
-  message,
-  description,
-  actionLabel,
-  actionHref,
-}: {
-  icon: React.ComponentType<{ className?: string }>
-  message: string
-  description?: string
-  actionLabel?: string
-  actionHref?: string
-}) {
-  return (
-    <div className="flex flex-col items-center gap-2 py-10 text-center">
-      <div className="mb-1 flex size-12 items-center justify-center rounded-2xl border border-border bg-muted/40">
-        <Icon className="size-6 text-muted-foreground/60" />
-      </div>
-      <p className="text-sm font-medium text-foreground">{message}</p>
-      {description && (
-        <p className="max-w-xs text-xs text-muted-foreground">{description}</p>
-      )}
-      {actionLabel && actionHref && (
-        <Button size="sm" variant="outline" asChild className="mt-2">
-          <Link href={actionHref}>{actionLabel}</Link>
-        </Button>
-      )}
     </div>
   )
 }

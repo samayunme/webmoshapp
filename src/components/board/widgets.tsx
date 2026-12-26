@@ -434,6 +434,13 @@ const SOLID: Record<string, string> = {
   awaiting_quote:
     "bg-violet-200 text-violet-900 dark:bg-violet-400/20 dark:text-violet-300",
   action_needed: "bg-red-200 text-red-900 dark:bg-red-400/20 dark:text-red-300",
+  // invoice statuses
+  paid: "bg-lime-200 text-lime-900 dark:bg-lime-400/20 dark:text-lime-300",
+  unpaid:
+    "bg-yellow-200 text-yellow-900 dark:bg-yellow-400/20 dark:text-yellow-200",
+  partially_paid:
+    "bg-orange-200 text-orange-900 dark:bg-orange-400/20 dark:text-orange-300",
+  rejected: "bg-red-200 text-red-900 dark:bg-red-400/20 dark:text-red-300",
 }
 
 export function SolidChip({ status }: { status: string }) {
