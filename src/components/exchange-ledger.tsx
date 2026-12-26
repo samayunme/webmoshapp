@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent } from "@/components/ui/card"
+import { Inner, KpiTile, Panel } from "@/components/board/widgets"
 import {
   Select,
   SelectContent,
@@ -36,6 +36,11 @@ import {
   PencilIcon,
   CheckIcon,
   BanknoteIcon,
+  ClockIcon,
+  DollarSignIcon,
+  ListIcon,
+  PercentIcon,
+  SearchIcon,
 } from "lucide-react"
 import { BrandLoader } from "@/components/brand-loader"
 
@@ -99,6 +104,7 @@ export function ExchangeLedger({
   const [toDate, setToDate] = useState("")
   const [toAccount, setToAccount] = useState(ALL)
   const [fromAccount, setFromAccount] = useState(ALL)
+  const [search, setSearch] = useState("")
 
   const filterInput = useMemo(
     () => ({
@@ -320,173 +326,263 @@ export function ExchangeLedger({
   const hasFilters =
     fromDate || toDate || toAccount !== ALL || fromAccount !== ALL
   const items = (data?.items ?? []) as Tx[]
+  const q = search.trim().toLowerCase()
+  const shown = q
+    ? items.filter((tx) =>
+        [
+          tx.fromAccount,
+          tx.toAccount,
+          tx.remark ?? "",
+          String(tx.amount),
+          money(tx.amount),
+          String(tx.rate),
+          new Date(tx.date).toLocaleDateString(),
+          new Date(tx.date).toLocaleDateString(undefined, {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }),
+          tx.isFee ? "fee" : tx.status,
+        ].some((v) => v.toLowerCase().includes(q)),
+      )
+    : items
 
   // Current fee settings used to show the per-row fee (gated by start date).
   const feePct = fee?.feePercent ?? 0
   const feeStart = fee?.feeStartDate ? new Date(fee.feeStartDate) : null
 
   return (
-    <div className="space-y-6">
-      {/* Add transaction */}
-      <Card className="overflow-visible">
-        <CardContent className="p-5">
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-7">
-            <Labeled label="Date">
-              <Input
-                type="date"
-                value={form.date}
-                onChange={(e) => setField({ date: e.target.value })}
-              />
-            </Labeled>
-            <Labeled label="Amount">
-              <Input
-                type="number"
-                min={0}
-                step="0.01"
-                placeholder="0.00"
-                value={form.amount}
-                onChange={(e) => setField({ amount: e.target.value })}
-              />
-            </Labeled>
-            <Labeled label="Rate (BDT)">
-              <AutoInput
-                type="number"
-                placeholder="e.g. 125"
-                value={form.rate}
-                onChange={(v) => setField({ rate: v })}
-                options={accounts?.rates ?? []}
-              />
-            </Labeled>
-            <Labeled label="From account">
-              <AutoInput
-                placeholder="e.g. Payoneer"
-                value={form.fromAccount}
-                onChange={(v) => setField({ fromAccount: v })}
-                options={accounts?.from ?? []}
-              />
-            </Labeled>
-            <Labeled label="To account">
-              <AutoInput
-                placeholder="e.g. bKash"
-                value={form.toAccount}
-                onChange={(v) => setField({ toAccount: v })}
-                options={accounts?.to ?? []}
-              />
-            </Labeled>
-            <Labeled label="Remark (optional)">
-              <AutoInput
-                placeholder="Note…"
-                value={form.remark}
-                onChange={(v) => setField({ remark: v })}
-                options={accounts?.remarks ?? []}
-              />
-            </Labeled>
-            <div className="flex items-end">
-              <Button className="w-full" disabled={creating} onClick={submit}>
-                <PlusIcon className="size-4" />
-                {creating ? "Saving…" : isAdmin ? "Add" : "Submit"}
-              </Button>
+    <div className="space-y-5">
+      {/* Key numbers */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <KpiTile
+          icon={ListIcon}
+          label="Transactions"
+          value={data?.count ?? 0}
+        />
+        <KpiTile
+          icon={ClockIcon}
+          label="Pending"
+          value={data?.pendingCount ?? 0}
+          change={
+            (data?.pendingCount ?? 0) > 0 ? (
+              <Chip tone="yellow">needs approval</Chip>
+            ) : undefined
+          }
+        />
+        <KpiTile
+          icon={DollarSignIcon}
+          label="Total amount"
+          value={`$${money(data?.totalAmount ?? 0)}`}
+        />
+        <KpiTile
+          icon={BanknoteIcon}
+          label="Total in BDT"
+          value={`৳${money(data?.totalBdt ?? 0)}`}
+        />
+        <KpiTile
+          icon={PercentIcon}
+          label="Fee charged"
+          value={`$${money(fee?.accruedFee ?? 0)}`}
+          change={
+            fee?.feePercent ? (
+              <Chip tone="red">{money(fee.feePercent)}%</Chip>
+            ) : undefined
+          }
+        />
+      </div>
+
+      <div className={`grid gap-5 ${isAdmin ? "lg:grid-cols-3" : ""}`}>
+        {/* New transaction */}
+        <Panel className={isAdmin ? "lg:col-span-2" : ""}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                New transaction
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {isAdmin
+                  ? "Added as approved."
+                  : "Your entries are added once an admin approves them."}
+              </p>
             </div>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {form.amount && form.rate ? (
-              <>
-                Amount in BDT:{" "}
-                <span className="font-semibold text-foreground">
+          <Inner className="mt-3 p-4">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <Labeled label="Date">
+                <Input
+                  type="date"
+                  value={form.date}
+                  onChange={(e) => setField({ date: e.target.value })}
+                />
+              </Labeled>
+              <Labeled label="Amount (USD)">
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="0.00"
+                  value={form.amount}
+                  onChange={(e) => setField({ amount: e.target.value })}
+                />
+              </Labeled>
+              <Labeled label="Rate (BDT)">
+                <AutoInput
+                  type="number"
+                  placeholder="e.g. 125"
+                  value={form.rate}
+                  onChange={(v) => setField({ rate: v })}
+                  options={accounts?.rates ?? []}
+                />
+              </Labeled>
+              <Labeled label="From account">
+                <AutoInput
+                  placeholder="e.g. Payoneer"
+                  value={form.fromAccount}
+                  onChange={(v) => setField({ fromAccount: v })}
+                  options={accounts?.from ?? []}
+                />
+              </Labeled>
+              <Labeled label="To account">
+                <AutoInput
+                  placeholder="e.g. bKash"
+                  value={form.toAccount}
+                  onChange={(v) => setField({ toAccount: v })}
+                  options={accounts?.to ?? []}
+                />
+              </Labeled>
+              <Labeled label="Remark (optional)">
+                <AutoInput
+                  placeholder="Note…"
+                  value={form.remark}
+                  onChange={(v) => setField({ remark: v })}
+                  options={accounts?.remarks ?? []}
+                />
+              </Labeled>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--board-line)] pt-4">
+              <div>
+                <p className="text-xs text-muted-foreground">Amount in BDT</p>
+                <p className="text-lg font-semibold tabular-nums text-foreground">
                   ৳
                   {money(
                     (parseFloat(form.amount) || 0) *
                       (parseFloat(form.rate) || 0),
                   )}
-                </span>
-              </>
-            ) : !isAdmin ? (
-              "Your entries are added once an admin approves them."
-            ) : null}
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* Fee control (admin) */}
-      {isAdmin && (
-        <Card className="border-red-500/20">
-          <CardContent className="flex flex-wrap items-end justify-between gap-4 p-5">
-            <div className="flex flex-wrap items-end gap-3">
-              <Labeled label="Transaction fee (%)">
-                <Input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.01"
-                  className="w-32"
-                  placeholder="0"
-                  value={feeInput}
-                  onChange={(e) => setFeeInput(e.target.value)}
-                />
-              </Labeled>
-              <Labeled label="Fee from">
-                <div className="flex items-center gap-1">
-                  <Input
-                    type="date"
-                    className="w-40"
-                    value={feeStartInput}
-                    onChange={(e) => setFeeStartInput(e.target.value)}
-                  />
-                  {feeStartInput && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-9 shrink-0 text-muted-foreground"
-                      title="Clear start date"
-                      onClick={() => setFeeStartInput("")}
-                    >
-                      <XIcon className="size-4" />
-                    </Button>
-                  )}
-                </div>
-              </Labeled>
-              <Button
-                variant="outline"
-                disabled={saveFee.isPending}
-                onClick={submitFee}
-              >
-                {saveFee.isPending ? "Saving…" : "Save fee"}
-              </Button>
-              <p className="pb-2 text-xs text-muted-foreground">
-                {feeStartInput
-                  ? "Charged on transactions from this date onward."
-                  : "Charged on every transaction. Set a start date to limit it."}
-              </p>
-            </div>
-            <div className="flex items-end gap-4">
-              <div className="text-right">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                  Fee to withdraw
-                </p>
-                <p className="text-xl font-bold tabular-nums text-red-600 dark:text-red-400">
-                  ${money(fee?.outstandingFee ?? 0)}
                 </p>
               </div>
+              <Button disabled={creating} onClick={submit}>
+                <PlusIcon className="size-4" />
+                {creating
+                  ? "Saving…"
+                  : isAdmin
+                    ? "Add transaction"
+                    : "Submit for approval"}
+              </Button>
+            </div>
+          </Inner>
+        </Panel>
+
+        {/* Fee control (admin) */}
+        {isAdmin && (
+          <Panel className="flex flex-col">
+            <p className="text-sm font-medium text-foreground">Fee</p>
+            <Inner className="mt-3 p-4">
+              <p className="text-xs text-muted-foreground">Fee to withdraw</p>
+              <p className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums text-red-600 dark:text-red-400">
+                ${money(fee?.outstandingFee ?? 0)}
+              </p>
               <Button
                 variant="outline"
-                className="border-red-500/40 text-red-600 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400"
+                className="mt-3 w-full border-red-500/40 text-red-600 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400"
                 disabled={!fee || fee.outstandingFee <= 0}
                 onClick={openWithdraw}
               >
                 <BanknoteIcon className="size-4" />
                 Withdraw fee
               </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </Inner>
+            <Inner className="mt-2 flex-1 p-4">
+              <div className="grid grid-cols-[5.5rem_1fr] gap-3">
+                <Labeled label="Fee (%)">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    placeholder="0"
+                    value={feeInput}
+                    onChange={(e) => setFeeInput(e.target.value)}
+                  />
+                </Labeled>
+                <Labeled label="Charge from">
+                  <div className="relative">
+                    <Input
+                      type="date"
+                      className={feeStartInput ? "pr-8" : ""}
+                      value={feeStartInput}
+                      onChange={(e) => setFeeStartInput(e.target.value)}
+                    />
+                    {feeStartInput && (
+                      <button
+                        type="button"
+                        className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                        title="Clear start date"
+                        onClick={() => setFeeStartInput("")}
+                      >
+                        <XIcon className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </Labeled>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {feeStartInput
+                  ? "Charged on transactions from this date onward."
+                  : "Charged on every transaction. Set a date to limit it."}
+              </p>
+              <Button
+                variant="outline"
+                className="mt-3 w-full"
+                disabled={saveFee.isPending}
+                onClick={submitFee}
+              >
+                {saveFee.isPending ? "Saving…" : "Save fee"}
+              </Button>
+            </Inner>
+          </Panel>
+        )}
+      </div>
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="flex flex-wrap items-end gap-3 p-4">
+      {/* Ledger */}
+      <Panel>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-medium text-foreground">Transactions</p>
+            <Chip tone="gray">
+              {search.trim()
+                ? `${shown.length} of ${items.length}`
+                : items.length}
+            </Chip>
+          </div>
+          <div className="relative w-full sm:w-72">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search account, remark, amount…"
+              aria-label="Search transactions"
+              className="pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-end gap-3">
           <Labeled label="From date">
             <Input
               type="date"
+              className="w-40"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
             />
@@ -494,6 +590,7 @@ export function ExchangeLedger({
           <Labeled label="To date">
             <Input
               type="date"
+              className="w-40"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
             />
@@ -512,7 +609,7 @@ export function ExchangeLedger({
               options={accounts?.to ?? []}
             />
           </Labeled>
-          {hasFilters && (
+          {(hasFilters || search) && (
             <Button
               variant="ghost"
               onClick={() => {
@@ -520,185 +617,169 @@ export function ExchangeLedger({
                 setToDate("")
                 setToAccount(ALL)
                 setFromAccount(ALL)
+                setSearch("")
               }}
             >
               <XIcon className="size-4" />
               Clear
             </Button>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* Totals */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Stat label="Transactions" value={String(data?.count ?? 0)} />
-        <Stat
-          label="Pending"
-          value={String(data?.pendingCount ?? 0)}
-          valueClass={
-            (data?.pendingCount ?? 0) > 0
-              ? "text-amber-600 dark:text-amber-400"
-              : undefined
-          }
-        />
-        <Stat
-          label="Total amount (approved)"
-          value={`$${money(data?.totalAmount ?? 0)}`}
-        />
-        <Stat
-          label="Total in BDT (approved)"
-          value={`৳${money(data?.totalBdt ?? 0)}`}
-          valueClass="text-emerald-600 dark:text-emerald-400"
-        />
-        <Stat
-          label={`Fee charged${fee?.feePercent ? ` (${money(fee.feePercent)}%)` : ""}`}
-          value={`$${money(fee?.accruedFee ?? 0)}`}
-          valueClass="text-red-600 dark:text-red-400"
-        />
-      </div>
-
-      {/* Table */}
-      <div className="rounded-lg border border-border">
-        <Table>
-          <TableHeader className="bg-muted/50">
-            <TableRow>
-              <TableHead>Date</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-              <TableHead className="text-right">Fee</TableHead>
-              <TableHead className="text-right">Rate (BDT)</TableHead>
-              <TableHead>From</TableHead>
-              <TableHead>To</TableHead>
-              <TableHead>Remark</TableHead>
-              <TableHead className="text-right">Amount in BDT</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="w-24" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={10} className="py-10 text-center">
-                  <BrandLoader size="sm" />
-                </TableCell>
+        <div className="mt-3 overflow-hidden rounded-xl bg-[var(--board-inner)] shadow-[0_1px_2px_rgb(0_0_0/0.05)]">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-[var(--board-line)] hover:bg-transparent">
+                <TableHead>Date</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead className="text-right">Fee</TableHead>
+                <TableHead className="text-right">Rate</TableHead>
+                <TableHead>From</TableHead>
+                <TableHead>To</TableHead>
+                <TableHead>Remark</TableHead>
+                <TableHead className="text-right">Amount in BDT</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="w-24" />
               </TableRow>
-            ) : items.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={10}
-                  className="py-12 text-center text-sm text-muted-foreground"
-                >
-                  No transactions{hasFilters ? " match these filters" : " yet"}.
-                </TableCell>
-              </TableRow>
-            ) : (
-              items.map((tx) => {
-                const pending = tx.status === "pending"
-                const feeApplies =
-                  !tx.isFee &&
-                  feePct > 0 &&
-                  (!feeStart || new Date(tx.date) >= feeStart)
-                const rowFee = feeApplies ? (tx.amount * feePct) / 100 : 0
-                return (
-                  <TableRow
-                    key={tx.id}
-                    className={
-                      tx.isFee
-                        ? "bg-red-500/[0.05]"
-                        : pending
-                          ? "bg-amber-500/[0.04]"
-                          : ""
-                    }
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="py-10 text-center">
+                    <BrandLoader size="sm" className="mx-auto" />
+                  </TableCell>
+                </TableRow>
+              ) : shown.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell
+                    colSpan={10}
+                    className="py-12 text-center text-sm text-muted-foreground"
                   >
-                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                      {new Date(tx.date).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell
-                      className={`text-right font-medium tabular-nums ${
-                        tx.isFee ? "text-red-600 dark:text-red-400" : ""
-                      }`}
-                    >
-                      ${money(tx.amount)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">
-                      {rowFee ? `$${money(rowFee)}` : "—"}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">
-                      {money(tx.rate)}
-                    </TableCell>
-                    <TableCell className="text-sm">{tx.fromAccount}</TableCell>
-                    <TableCell className="text-sm font-medium">
-                      {tx.toAccount}
-                    </TableCell>
-                    <TableCell className="max-w-48 truncate text-sm text-muted-foreground">
-                      {tx.remark || "—"}
-                    </TableCell>
-                    <TableCell
-                      className={`text-right font-semibold tabular-nums ${
+                    {search.trim()
+                      ? `Nothing matches “${search.trim()}”.`
+                      : `No transactions${hasFilters ? " match these filters" : " yet"}.`}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                shown.map((tx) => {
+                  const pending = tx.status === "pending"
+                  const feeApplies =
+                    !tx.isFee &&
+                    feePct > 0 &&
+                    (!feeStart || new Date(tx.date) >= feeStart)
+                  const rowFee = feeApplies ? (tx.amount * feePct) / 100 : 0
+                  return (
+                    <TableRow
+                      key={tx.id}
+                      className={`border-[var(--board-line)] ${
                         tx.isFee
-                          ? "text-red-600 dark:text-red-400"
-                          : "text-emerald-600 dark:text-emerald-400"
+                          ? "bg-red-500/[0.05]"
+                          : pending
+                            ? "bg-amber-500/[0.05]"
+                            : ""
                       }`}
                     >
-                      ৳{money(tx.amount * tx.rate)}
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
-                          tx.isFee
-                            ? "bg-red-500/15 text-red-600 dark:text-red-400"
-                            : pending
-                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                              : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                        {new Date(tx.date).toLocaleDateString(undefined, {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </TableCell>
+                      <TableCell
+                        className={`text-right font-semibold tabular-nums ${
+                          tx.isFee ? "text-red-600 dark:text-red-400" : ""
                         }`}
                       >
-                        {tx.isFee ? "Fee" : pending ? "Pending" : "Approved"}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-0.5">
-                        {isAdmin && pending && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 text-emerald-600 hover:text-emerald-600"
-                            title="Approve"
-                            disabled={approve.isPending}
-                            onClick={() => approve.mutate({ id: tx.id })}
-                          >
-                            <CheckIcon className="size-4" />
-                          </Button>
+                        ${money(tx.amount)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                        {rowFee ? `$${money(rowFee)}` : "—"}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                        {money(tx.rate)}
+                      </TableCell>
+                      <TableCell className="text-sm">
+                        <span className="inline-flex max-w-44 items-center gap-2">
+                          <AccountDot name={tx.fromAccount} />
+                          <span className="truncate">{tx.fromAccount}</span>
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-sm font-medium">
+                        <span className="inline-flex max-w-52 items-center gap-2">
+                          <AccountDot name={tx.toAccount} />
+                          <span className="truncate">{tx.toAccount}</span>
+                        </span>
+                      </TableCell>
+                      <TableCell className="max-w-48 truncate text-sm text-muted-foreground">
+                        {tx.remark || "—"}
+                      </TableCell>
+                      <TableCell
+                        className={`text-right font-semibold tabular-nums ${
+                          tx.isFee
+                            ? "text-red-600 dark:text-red-400"
+                            : "text-foreground"
+                        }`}
+                      >
+                        ৳{money(tx.amount * tx.rate)}
+                      </TableCell>
+                      <TableCell>
+                        {tx.isFee ? (
+                          <Chip tone="red">Fee</Chip>
+                        ) : pending ? (
+                          <Chip tone="yellow">Pending</Chip>
+                        ) : (
+                          <Chip tone="lime">Approved</Chip>
                         )}
-                        {isAdmin && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 text-muted-foreground hover:text-foreground"
-                            title="Edit"
-                            onClick={() => openEdit(tx)}
-                          >
-                            <PencilIcon className="size-4" />
-                          </Button>
-                        )}
-                        {(isAdmin || pending) && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 text-muted-foreground hover:text-red-500"
-                            title={isAdmin ? "Delete" : "Remove pending entry"}
-                            onClick={() => setDeleteId(tx.id)}
-                          >
-                            <Trash2Icon className="size-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center justify-end gap-0.5">
+                          {isAdmin && pending && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 text-emerald-600 hover:text-emerald-600"
+                              title="Approve"
+                              disabled={approve.isPending}
+                              onClick={() => approve.mutate({ id: tx.id })}
+                            >
+                              <CheckIcon className="size-4" />
+                            </Button>
+                          )}
+                          {isAdmin && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 text-muted-foreground hover:text-foreground"
+                              title="Edit"
+                              onClick={() => openEdit(tx)}
+                            >
+                              <PencilIcon className="size-4" />
+                            </Button>
+                          )}
+                          {(isAdmin || pending) && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 text-muted-foreground hover:text-red-500"
+                              title={
+                                isAdmin ? "Delete" : "Remove pending entry"
+                              }
+                              onClick={() => setDeleteId(tx.id)}
+                            >
+                              <Trash2Icon className="size-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </Panel>
 
       {/* Edit dialog (admin) */}
       <Dialog open={!!editId} onOpenChange={(o) => !o && setEditId(null)}>
@@ -874,37 +955,54 @@ function Labeled({
   children: React.ReactNode
 }) {
   return (
-    <div className="space-y-1.5">
-      <label className="text-xs font-medium text-muted-foreground">
+    <label className="block space-y-1.5">
+      <span className="block text-xs font-medium text-muted-foreground">
         {label}
-      </label>
+      </span>
       {children}
-    </div>
+    </label>
   )
 }
 
-function Stat({
-  label,
-  value,
-  valueClass,
+const CHIP = {
+  lime: "bg-lime-200 text-lime-900 dark:bg-lime-400/20 dark:text-lime-300",
+  yellow:
+    "bg-yellow-200 text-yellow-900 dark:bg-yellow-400/20 dark:text-yellow-200",
+  red: "bg-red-200 text-red-900 dark:bg-red-500/20 dark:text-red-300",
+  gray: "bg-[var(--board-track)] text-muted-foreground",
+} as const
+
+function Chip({
+  tone,
+  children,
 }: {
-  label: string
-  value: string
-  valueClass?: string
+  tone: keyof typeof CHIP
+  children: React.ReactNode
 }) {
   return (
-    <Card>
-      <CardContent className="p-5">
-        <p className="text-xs uppercase tracking-wider text-muted-foreground">
-          {label}
-        </p>
-        <p
-          className={`mt-1 text-2xl font-bold tabular-nums text-foreground ${valueClass ?? ""}`}
-        >
-          {value}
-        </p>
-      </CardContent>
-    </Card>
+    <span
+      className={`inline-flex items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium ${CHIP[tone]}`}
+    >
+      {children}
+    </span>
+  )
+}
+
+const DOTS = [
+  "bg-sky-500",
+  "bg-violet-500",
+  "bg-lime-500",
+  "bg-amber-500",
+  "bg-rose-500",
+  "bg-teal-500",
+]
+
+/** Small colour dot so the same account is easy to spot down the list. */
+function AccountDot({ name }: { name: string }) {
+  let h = 0
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return (
+    <span className={`size-2 shrink-0 rounded-full ${DOTS[h % DOTS.length]}`} />
   )
 }
 
