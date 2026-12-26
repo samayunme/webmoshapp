@@ -1,27 +1,18 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
 import { authClient } from "@/lib/auth-client"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
-import {
-  Change,
-  Inner,
-  KpiTile,
-  Panel,
-  type Period,
-  PeriodToggle,
-  SolidChip,
-  TrackBars,
-  WidgetHead,
-} from "@/components/board/widgets"
+import { Inner, KpiTile, Panel, SolidChip } from "@/components/board/widgets"
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
   CalendarClockIcon,
   ConciergeBellIcon,
   CreditCardIcon,
+  FileTextIcon,
+  LifeBuoyIcon,
   MailIcon,
   PlusIcon,
   ReceiptIcon,
@@ -51,42 +42,15 @@ function daysUntil(d: Date) {
   return Math.ceil((d.getTime() - Date.now()) / DAY)
 }
 
-/** Spending buckets for the chart: weeks, months or years, oldest first. */
-function buckets(period: Period) {
-  const now = new Date()
-  if (period === "weekly") {
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    start.setDate(start.getDate() - start.getDay() - 7 * 7)
-    return Array.from({ length: 8 }, (_, i) => {
-      const s = new Date(start.getTime() + i * 7 * DAY)
-      return {
-        label: s.toLocaleDateString(undefined, {
-          day: "numeric",
-          month: "short",
-        }),
-        start: s,
-        end: new Date(s.getTime() + 7 * DAY),
-      }
-    })
-  }
-  if (period === "yearly") {
-    return Array.from({ length: 5 }, (_, i) => {
-      const y = now.getFullYear() - 4 + i
-      return {
-        label: String(y),
-        start: new Date(y, 0, 1),
-        end: new Date(y + 1, 0, 1),
-      }
-    })
-  }
-  return Array.from({ length: 12 }, (_, i) => {
-    const s = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1)
-    return {
-      label: s.toLocaleDateString("en-US", { month: "short" }),
-      start: s,
-      end: new Date(s.getFullYear(), s.getMonth() + 1, 1),
-    }
-  })
+function timeAgo(d: Date) {
+  const mins = Math.round((Date.now() - d.getTime()) / 60_000)
+  if (mins < 1) return "just now"
+  if (mins < 60) return `${mins}m ago`
+  const hrs = Math.round(mins / 60)
+  if (hrs < 24) return `${hrs}h ago`
+  const days = Math.round(hrs / 24)
+  if (days < 30) return `${days}d ago`
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" })
 }
 
 const ORDER_SEGMENTS = [
@@ -118,7 +82,6 @@ function Empty({ children }: { children: React.ReactNode }) {
 }
 
 export default function DashboardPage() {
-  const [period, setPeriod] = useState<Period>("monthly")
   const { data: session } = authClient.useSession()
   const { data: allCompanies } = trpc.companies.myCompanies.useQuery()
   const companies = allCompanies?.filter((c) => c.type !== "personal")
@@ -145,26 +108,6 @@ export default function DashboardPage() {
   const amountDue = unpaid.reduce(
     (s, i) => s + Math.max(0, (i.amount ?? 0) - (i.amountPaid ?? 0)),
     0,
-  )
-  const spentBetween = (a: Date, b: Date) =>
-    inv
-      .filter((i) => {
-        const d = new Date(i.createdAt)
-        return d >= a && d < b
-      })
-      .reduce((s, i) => s + paidOf(i), 0)
-  const series = buckets(period).map((b) => ({
-    label: b.label,
-    spent: spentBetween(b.start, b.end),
-    start: b.start,
-    end: b.end,
-  }))
-  const periodTotal = series.reduce((s, b) => s + b.spent, 0)
-  const span =
-    series[series.length - 1].end.getTime() - series[0].start.getTime()
-  const prevTotal = spentBetween(
-    new Date(series[0].start.getTime() - span),
-    series[0].start,
   )
 
   // ---- orders ----
@@ -196,6 +139,44 @@ export default function DashboardPage() {
   const dueSoon = new Set(
     deadlines.filter((d) => daysUntil(d.date) <= 30).map((d) => d.companyId),
   ).size
+
+  // ---- recent activity (orders, invoices, mail merged by date) ----
+  const activity = [
+    ...ord.map((o) => ({
+      id: `o-${o.id}`,
+      icon: ShoppingCartIcon,
+      tint: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+      title: `Order placed: ${o.service?.title ?? "Service"}`,
+      sub: o.organization?.name ?? "",
+      date: new Date(o.createdAt),
+      href: `/account/orders/${o.id}`,
+      status: o.status as string,
+    })),
+    ...inv.map((i) => ({
+      id: `i-${i.id}`,
+      icon: ReceiptIcon,
+      tint: "bg-lime-500/10 text-lime-700 dark:text-lime-400",
+      title: `Invoice ${money(i.amount ?? 0)}`,
+      sub: i.organization?.name ?? "",
+      date: new Date(i.createdAt),
+      href: `/account/invoices/${i.id}`,
+      status: i.status as string,
+    })),
+    ...(mails ?? []).map((m) => ({
+      id: `m-${m.id}`,
+      icon: MailIcon,
+      tint: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+      title: `Mail received: ${m.subject}`,
+      sub: m.organization?.name ?? "",
+      date: new Date(m.createdAt),
+      href: "/account/mail",
+      status: m.read ? null : "new",
+    })),
+  ]
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .slice(0, 5)
+  const loaded =
+    invoices !== undefined && orders !== undefined && mails !== undefined
 
   const recentMails = (mails ?? []).slice(0, 4)
   const unreadMail = (mails ?? []).filter((m) => !m.read).length
@@ -302,17 +283,76 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {/* Spending + deadlines */}
+      {/* Recent activity + deadlines */}
       <div className="grid gap-5 lg:grid-cols-3">
-        <Panel className="lg:col-span-2">
-          <WidgetHead
-            label="Spending"
-            value={money(periodTotal)}
-            change={<Change now={periodTotal} prev={prevTotal} />}
-            right={<PeriodToggle value={period} onChange={setPeriod} />}
-          />
-          <div className="mt-4">
-            <TrackBars data={series} dataKey="spent" isMoney height={200} />
+        <Panel className="flex flex-col lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-muted-foreground">Recent activity</p>
+            <ViewAll href="/account/orders" />
+          </div>
+          <div className="mt-3 overflow-hidden rounded-xl bg-[var(--board-inner)] shadow-[0_1px_2px_rgb(0_0_0/0.05)]">
+            {!loaded ? null : activity.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                Nothing yet. Your orders, invoices and mail will show up here.
+              </p>
+            ) : (
+              activity.map((a) => (
+                <Link
+                  key={a.id}
+                  href={a.href}
+                  className="flex items-center gap-3 border-b border-[var(--board-line)] px-3 py-3 last:border-0 hover:bg-[var(--board-panel)]/60"
+                >
+                  <span
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${a.tint}`}
+                  >
+                    <a.icon className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{a.title}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {a.sub ? `${a.sub} · ` : ""}
+                      {timeAgo(a.date)}
+                    </p>
+                  </div>
+                  {a.status === "new" ? (
+                    <span className="rounded-md bg-sky-200 px-1.5 py-0.5 text-xs font-medium text-sky-900 dark:bg-sky-400/20 dark:text-sky-300">
+                      New
+                    </span>
+                  ) : a.status ? (
+                    <SolidChip status={a.status} />
+                  ) : null}
+                </Link>
+              ))
+            )}
+          </div>
+          <div className="mt-auto grid grid-cols-2 gap-2 pt-4 sm:grid-cols-4">
+            {[
+              { href: "/account/wallet", icon: WalletIcon, label: "Add money" },
+              {
+                href: "/account/services",
+                icon: ConciergeBellIcon,
+                label: "Order a service",
+              },
+              {
+                href: "/account/documents",
+                icon: FileTextIcon,
+                label: "Documents",
+              },
+              {
+                href: "/account/tickets",
+                icon: LifeBuoyIcon,
+                label: "Get support",
+              },
+            ].map((q) => (
+              <Link key={q.href} href={q.href} className="block">
+                <Inner className="flex items-center gap-2.5 transition-shadow hover:shadow-md">
+                  <q.icon className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate text-sm font-medium">
+                    {q.label}
+                  </span>
+                </Inner>
+              </Link>
+            ))}
           </div>
         </Panel>
 
