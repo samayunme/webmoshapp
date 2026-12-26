@@ -90,10 +90,6 @@ const groups: { label: string; links: NavLink[] }[] = [
         href: "/admin/formations",
         icon: Building2Icon,
         badge: "formations",
-        items: [
-          { title: "Packages", href: "/admin/packages", icon: PackageIcon },
-          { title: "US States", href: "/admin/states", icon: MapPinIcon },
-        ],
       },
       {
         title: "Orders",
@@ -177,6 +173,8 @@ const groups: { label: string; links: NavLink[] }[] = [
             href: "/admin/wordpress-demo",
             icon: PaletteIcon,
           },
+          { title: "Packages", href: "/admin/packages", icon: PackageIcon },
+          { title: "US States", href: "/admin/states", icon: MapPinIcon },
         ],
       },
     ],
