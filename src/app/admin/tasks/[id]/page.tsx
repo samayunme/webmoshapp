@@ -9,6 +9,7 @@ import { TaskPriority, type TaskStatus } from "@/generated/prisma/enums"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Field, FieldContent, FieldLabel } from "@/components/ui/field"
 import {
@@ -418,8 +419,7 @@ export default function AdminTaskDetailPage({
               <Field>
                 <FieldLabel>Deadline</FieldLabel>
                 <FieldContent>
-                  <Input
-                    type="date"
+                  <DateInput
                     value={form.deadline}
                     onChange={(e) =>
                       setForm({ ...form, deadline: e.target.value })

@@ -8,6 +8,7 @@ import { TaskPriority, type TaskStatus } from "@/generated/prisma/enums"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent } from "@/components/ui/card"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
@@ -560,8 +561,7 @@ export default function FreelancerDetailPage({
               <Field>
                 <FieldLabel>Deadline (optional)</FieldLabel>
                 <FieldContent>
-                  <Input
-                    type="date"
+                  <DateInput
                     value={form.deadline}
                     onChange={(e) =>
                       setForm({ ...form, deadline: e.target.value })

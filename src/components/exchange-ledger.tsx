@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Inner, KpiTile, Panel } from "@/components/board/widgets"
 import {
   Select,
@@ -24,6 +25,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -36,6 +38,7 @@ import {
   PencilIcon,
   CheckIcon,
   BanknoteIcon,
+  ArrowRightIcon,
   ClockIcon,
   DollarSignIcon,
   ListIcon,
@@ -87,6 +90,8 @@ type Tx = {
   remark: string | null
   feePercent: number
   isFee: boolean
+  createdAt?: string | Date
+  updatedAt?: string | Date
 }
 
 export function ExchangeLedger({
@@ -160,6 +165,7 @@ export function ExchangeLedger({
 
   const [form, setForm] = useState<TxForm>(emptyTx)
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [viewId, setViewId] = useState<string | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
   const [editForm, setEditForm] = useState<TxForm>(emptyTx)
 
@@ -350,6 +356,11 @@ export function ExchangeLedger({
   // Current fee settings used to show the per-row fee (gated by start date).
   const feePct = fee?.feePercent ?? 0
   const feeStart = fee?.feeStartDate ? new Date(fee.feeStartDate) : null
+  const feeFor = (tx: Tx) =>
+    !tx.isFee && feePct > 0 && (!feeStart || new Date(tx.date) >= feeStart)
+      ? (tx.amount * feePct) / 100
+      : 0
+  const viewTx = viewId ? items.find((t) => t.id === viewId) : undefined
 
   return (
     <div className="space-y-5">
@@ -410,8 +421,8 @@ export function ExchangeLedger({
           <Inner className="mt-3 p-4">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <Labeled label="Date">
-                <Input
-                  type="date"
+                <DateInput
+                  required
                   value={form.date}
                   onChange={(e) => setField({ date: e.target.value })}
                 />
@@ -516,24 +527,11 @@ export function ExchangeLedger({
                   />
                 </Labeled>
                 <Labeled label="Charge from">
-                  <div className="relative">
-                    <Input
-                      type="date"
-                      className={feeStartInput ? "pr-8" : ""}
-                      value={feeStartInput}
-                      onChange={(e) => setFeeStartInput(e.target.value)}
-                    />
-                    {feeStartInput && (
-                      <button
-                        type="button"
-                        className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                        title="Clear start date"
-                        onClick={() => setFeeStartInput("")}
-                      >
-                        <XIcon className="size-3.5" />
-                      </button>
-                    )}
-                  </div>
+                  <DateInput
+                    placeholder="Every transaction"
+                    value={feeStartInput}
+                    onChange={(e) => setFeeStartInput(e.target.value)}
+                  />
                 </Labeled>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
@@ -580,16 +578,14 @@ export function ExchangeLedger({
 
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <Labeled label="From date">
-            <Input
-              type="date"
+            <DateInput
               className="w-40"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
             />
           </Labeled>
           <Labeled label="To date">
-            <Input
-              type="date"
+            <DateInput
               className="w-40"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
@@ -663,15 +659,23 @@ export function ExchangeLedger({
               ) : (
                 shown.map((tx) => {
                   const pending = tx.status === "pending"
-                  const feeApplies =
-                    !tx.isFee &&
-                    feePct > 0 &&
-                    (!feeStart || new Date(tx.date) >= feeStart)
-                  const rowFee = feeApplies ? (tx.amount * feePct) / 100 : 0
+                  const rowFee = feeFor(tx)
                   return (
                     <TableRow
                       key={tx.id}
-                      className={`border-[var(--board-line)] ${
+                      tabIndex={0}
+                      aria-label={`View transaction of $${money(tx.amount)} to ${tx.toAccount}`}
+                      onClick={() => setViewId(tx.id)}
+                      onKeyDown={(e) => {
+                        if (
+                          e.target === e.currentTarget &&
+                          (e.key === "Enter" || e.key === " ")
+                        ) {
+                          e.preventDefault()
+                          setViewId(tx.id)
+                        }
+                      }}
+                      className={`cursor-pointer border-[var(--board-line)] outline-none hover:bg-[var(--board-panel)]/70 focus-visible:bg-[var(--board-panel)] ${
                         tx.isFee
                           ? "bg-red-500/[0.05]"
                           : pending
@@ -733,7 +737,10 @@ export function ExchangeLedger({
                         )}
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center justify-end gap-0.5">
+                        <div
+                          className="flex items-center justify-end gap-0.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           {isAdmin && pending && (
                             <Button
                               variant="ghost"
@@ -781,6 +788,36 @@ export function ExchangeLedger({
         </div>
       </Panel>
 
+      {/* Transaction details */}
+      <Dialog open={!!viewTx} onOpenChange={(o) => !o && setViewId(null)}>
+        <DialogContent className="max-w-md">
+          {viewTx && (
+            <TxDetails
+              tx={viewTx}
+              fee={feeFor(viewTx)}
+              feePct={feePct}
+              isAdmin={isAdmin}
+              approving={approve.isPending}
+              onApprove={() =>
+                approve.mutate(
+                  { id: viewTx.id },
+                  { onSuccess: () => setViewId(null) },
+                )
+              }
+              onEdit={() => {
+                setViewId(null)
+                openEdit(viewTx)
+              }}
+              onDelete={() => {
+                setViewId(null)
+                setDeleteId(viewTx.id)
+              }}
+              onClose={() => setViewId(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
       {/* Edit dialog (admin) */}
       <Dialog open={!!editId} onOpenChange={(o) => !o && setEditId(null)}>
         <DialogContent className="max-w-lg">
@@ -789,8 +826,8 @@ export function ExchangeLedger({
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             <Labeled label="Date">
-              <Input
-                type="date"
+              <DateInput
+                required
                 value={editForm.date}
                 onChange={(e) =>
                   setEditForm((f) => ({ ...f, date: e.target.value }))
@@ -865,8 +902,8 @@ export function ExchangeLedger({
           </p>
           <div className="grid grid-cols-2 gap-3">
             <Labeled label="Date">
-              <Input
-                type="date"
+              <DateInput
+                required
                 value={withdrawForm.date}
                 onChange={(e) =>
                   setWithdrawForm((f) => ({ ...f, date: e.target.value }))
@@ -946,6 +983,160 @@ export function ExchangeLedger({
 }
 
 /* ------------------------------- helpers -------------------------------- */
+
+function fmtDate(d: string | Date, time = false) {
+  return new Date(d).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...(time ? { hour: "numeric", minute: "2-digit" } : {}),
+  })
+}
+
+function TxDetails({
+  tx,
+  fee,
+  feePct,
+  isAdmin,
+  approving,
+  onApprove,
+  onEdit,
+  onDelete,
+  onClose,
+}: {
+  tx: Tx
+  fee: number
+  feePct: number
+  isAdmin: boolean
+  approving: boolean
+  onApprove: () => void
+  onEdit: () => void
+  onDelete: () => void
+  onClose: () => void
+}) {
+  const pending = tx.status === "pending"
+  const bdt = tx.amount * tx.rate
+  const rows: [string, React.ReactNode][] = [
+    ["Date", fmtDate(tx.date)],
+    ["Rate", `৳${money(tx.rate)} per $1`],
+    [
+      `Fee${fee ? ` (${money(feePct)}%)` : ""}`,
+      fee ? `$${money(fee)}` : tx.isFee ? "This is a fee withdrawal" : "None",
+    ],
+    ...(fee
+      ? ([["After fee", `$${money(tx.amount - fee)}`]] as [string, string][])
+      : []),
+    ["Remark", tx.remark || "—"],
+    ...(tx.createdAt
+      ? ([["Recorded", fmtDate(tx.createdAt, true)]] as [string, string][])
+      : []),
+    ...(tx.updatedAt &&
+    tx.createdAt &&
+    new Date(tx.updatedAt).getTime() - new Date(tx.createdAt).getTime() > 1000
+      ? ([["Last edited", fmtDate(tx.updatedAt, true)]] as [string, string][])
+      : []),
+  ]
+
+  return (
+    <>
+      <DialogHeader>
+        <div className="flex items-center gap-2">
+          <DialogTitle>Transaction details</DialogTitle>
+          {tx.isFee ? (
+            <Chip tone="red">Fee</Chip>
+          ) : pending ? (
+            <Chip tone="yellow">Pending</Chip>
+          ) : (
+            <Chip tone="lime">Approved</Chip>
+          )}
+        </div>
+        <DialogDescription className="font-mono text-xs">
+          Ref {tx.id.slice(-8).toUpperCase()}
+        </DialogDescription>
+      </DialogHeader>
+
+      {/* Amount */}
+      <div className="rounded-xl bg-[var(--board-panel)] p-4 text-center">
+        <p
+          className={`text-3xl font-semibold tracking-tight tabular-nums ${
+            tx.isFee ? "text-red-600 dark:text-red-400" : "text-foreground"
+          }`}
+        >
+          ${money(tx.amount)}
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+          ৳{money(bdt)}
+        </p>
+      </div>
+
+      {/* From → To */}
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 rounded-xl border border-[var(--board-line)] p-3">
+          <p className="text-xs text-muted-foreground">From</p>
+          <p className="mt-0.5 flex items-center gap-2 text-sm font-medium">
+            <AccountDot name={tx.fromAccount} />
+            <span className="truncate" title={tx.fromAccount}>
+              {tx.fromAccount}
+            </span>
+          </p>
+        </div>
+        <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 flex-1 rounded-xl border border-[var(--board-line)] p-3">
+          <p className="text-xs text-muted-foreground">To</p>
+          <p className="mt-0.5 flex items-center gap-2 text-sm font-medium">
+            <AccountDot name={tx.toAccount} />
+            <span className="truncate" title={tx.toAccount}>
+              {tx.toAccount}
+            </span>
+          </p>
+        </div>
+      </div>
+
+      {/* Facts */}
+      <dl className="divide-y divide-[var(--board-line)] text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex items-start justify-between gap-4 py-2">
+            <dt className="shrink-0 text-muted-foreground">{k}</dt>
+            <dd className="text-right font-medium break-words">{v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <DialogFooter className="gap-2 sm:justify-between">
+        <div className="flex gap-2">
+          {(isAdmin || pending) && (
+            <Button
+              variant="outline"
+              className="text-red-600 hover:text-red-600 dark:text-red-400"
+              onClick={onDelete}
+            >
+              <Trash2Icon className="size-4" />
+              {isAdmin ? "Delete" : "Remove"}
+            </Button>
+          )}
+          {isAdmin && (
+            <Button variant="outline" onClick={onEdit}>
+              <PencilIcon className="size-4" />
+              Edit
+            </Button>
+          )}
+        </div>
+        <div className="flex gap-2">
+          {isAdmin && pending ? (
+            <Button disabled={approving} onClick={onApprove}>
+              <CheckIcon className="size-4" />
+              {approving ? "Approving…" : "Approve"}
+            </Button>
+          ) : (
+            <Button variant="outline" onClick={onClose}>
+              Close
+            </Button>
+          )}
+        </div>
+      </DialogFooter>
+    </>
+  )
+}
 
 function Labeled({
   label,

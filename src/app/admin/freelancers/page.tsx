@@ -9,6 +9,7 @@ import { trpc } from "@/lib/trpc/client"
 import { OrderDetailsEditor } from "@/components/order-details-editor"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Card, CardContent } from "@/components/ui/card"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import {
@@ -668,8 +669,7 @@ export default function AdminFreelancersPage() {
                 <Field>
                   <FieldLabel>Deadline (optional)</FieldLabel>
                   <FieldContent>
-                    <Input
-                      type="date"
+                    <DateInput
                       value={assignForm.deadline}
                       onChange={(e) =>
                         setAssignForm({

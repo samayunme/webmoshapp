@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -140,11 +141,7 @@ export function DirectorEditDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Date of birth</Label>
-            <Input
-              type="date"
-              value={dob}
-              onChange={(e) => setDob(e.target.value)}
-            />
+            <DateInput value={dob} onChange={(e) => setDob(e.target.value)} />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label>Address</Label>

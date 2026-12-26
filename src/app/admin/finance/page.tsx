@@ -7,6 +7,7 @@ import type { AppRouter } from "@/lib/trpc/routers"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Label } from "@/components/ui/label"
 import {
   Dialog,
@@ -1542,8 +1543,7 @@ function TransactionDialog({
               />
             </Field>
             <Field label="Date">
-              <Input
-                type="date"
+              <DateInput
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
               />

@@ -6,6 +6,7 @@ import { trpc } from "@/lib/trpc/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -276,8 +277,7 @@ export function AdminTaskManager() {
               </div>
               <div className="space-y-1.5">
                 <Label>Due date</Label>
-                <Input
-                  type="date"
+                <DateInput
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
                 />

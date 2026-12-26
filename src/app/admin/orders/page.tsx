@@ -11,6 +11,7 @@ import { ServiceOrderStatus } from "@/generated/prisma/enums"
 import { Button } from "@/components/ui/button"
 import { AdminOrderDetails } from "@/components/admin-order-details"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import {
   Dialog,
@@ -332,8 +333,7 @@ export default function AdminOrdersPage() {
                 <Label className="text-xs text-muted-foreground">
                   From date
                 </Label>
-                <Input
-                  type="date"
+                <DateInput
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
                 />
@@ -341,8 +341,7 @@ export default function AdminOrdersPage() {
 
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">To date</Label>
-                <Input
-                  type="date"
+                <DateInput
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
                 />

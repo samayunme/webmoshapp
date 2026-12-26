@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import {
@@ -319,8 +320,7 @@ export function UsCompanyImport({
           </div>
           <div className="space-y-1.5">
             <Label>Date of birth *</Label>
-            <Input
-              type="date"
+            <DateInput
               value={directorDob}
               onChange={(e) => setDirectorDob(e.target.value)}
             />

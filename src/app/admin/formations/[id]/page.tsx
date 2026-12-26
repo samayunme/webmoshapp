@@ -11,6 +11,7 @@ import { trpc } from "@/lib/trpc/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { DateInput } from "@/components/ui/date-input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -83,7 +84,7 @@ function DateField({
           control={control}
           name={name}
           render={({ field }) => (
-            <Input type="date" className="mt-1 h-8 text-sm" {...field} />
+            <DateInput className="mt-1 h-8 text-sm" {...field} />
           )}
         />
       </div>
