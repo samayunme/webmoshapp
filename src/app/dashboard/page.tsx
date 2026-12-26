@@ -6,10 +6,8 @@ import { authClient } from "@/lib/auth-client"
 import { trpc } from "@/lib/trpc/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { OrdersBarChart } from "@/components/dashboard-charts"
-import { Panel, TrackBars, WidgetHead } from "@/components/board/widgets"
 import {
-  UserIcon,
+  AlertTriangleIcon,
   CalendarIcon,
   Building2Icon,
   ReceiptIcon,
@@ -18,11 +16,8 @@ import {
   ConciergeBellIcon,
   LifeBuoyIcon,
   ArrowRightIcon,
-  CheckIcon,
   PlusIcon,
   FileTextIcon,
-  StarIcon,
-  DollarSignIcon,
   WalletIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -41,32 +36,9 @@ function StatusPill({ status }: { status: string }) {
     <span
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ring-1 ring-inset ${cls}`}
     >
-      {status}
+      {status.replace(/_/g, " ")}
     </span>
   )
-}
-
-const COMPANY_COLORS = [
-  { bg: "bg-rose-500/15", text: "text-rose-500" },
-  { bg: "bg-orange-500/15", text: "text-orange-500" },
-  { bg: "bg-amber-500/15", text: "text-amber-500" },
-  { bg: "bg-emerald-500/15", text: "text-emerald-500" },
-  { bg: "bg-teal-500/15", text: "text-teal-500" },
-  { bg: "bg-cyan-500/15", text: "text-cyan-500" },
-  { bg: "bg-blue-500/15", text: "text-blue-500" },
-  { bg: "bg-indigo-500/15", text: "text-indigo-500" },
-  { bg: "bg-violet-500/15", text: "text-violet-500" },
-  { bg: "bg-purple-500/15", text: "text-purple-500" },
-  { bg: "bg-pink-500/15", text: "text-pink-500" },
-  { bg: "bg-sky-500/15", text: "text-sky-500" },
-]
-
-function companyColor(name: string) {
-  let hash = 0
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash + name.charCodeAt(i)) & 0xffff
-  }
-  return COMPANY_COLORS[hash % COMPANY_COLORS.length]
 }
 
 function initials(name: string) {
@@ -129,84 +101,54 @@ export default function DashboardPage() {
   const router = useRouter()
   const { data: session } = authClient.useSession()
   const { data: allCompanies } = trpc.companies.myCompanies.useQuery()
-  // "Companies" section shows real companies only — personal accounts are
-  // represented by the Account overview card.
+  // Real companies only — a personal account isn't a company.
   const companies = allCompanies?.filter((c) => c.type !== "personal")
   const { data: invoices } = trpc.invoices.listForUser.useQuery()
   const { data: orders } = trpc.serviceOrders.listForUser.useQuery()
   const { data: mails } = trpc.mails.listForUser.useQuery()
-  const { data: services } = trpc.services.list.useQuery()
   const { data: openTicketsCount } = trpc.tickets.openCount.useQuery()
   const { data: walletBalance } = trpc.wallet.myBalance.useQuery()
 
-  const user = session?.user
-  const firstName = user?.name?.split(" ")[0] ?? "there"
+  const firstName = session?.user?.name?.split(" ")[0] ?? "there"
   const today = new Date().toLocaleDateString(undefined, {
     weekday: "long",
     day: "numeric",
     month: "long",
-    year: "numeric",
   })
 
   const openOrders = (orders ?? []).filter((o) => o.status !== "completed")
-
-  // Chart data, computed client-side from the already-fetched invoices + orders.
-  const now = new Date()
-  const spendTrend = Array.from({ length: 6 }, (_, idx) => {
-    const i = 5 - idx
-    const start = new Date(now.getFullYear(), now.getMonth() - i, 1)
-    const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1)
-    const revenue = (invoices ?? [])
-      .filter((inv) => {
-        if (inv.status !== "paid") return false
-        const d = new Date(inv.createdAt)
-        return d >= start && d < end
-      })
-      .reduce((sum, inv) => sum + (inv.amount ?? 0), 0)
-    return {
-      month: start.toLocaleDateString("en-US", { month: "short" }),
-      revenue,
-    }
-  })
-  const ordersByStatus = Object.entries(
-    (orders ?? []).reduce<Record<string, number>>((acc, o) => {
-      acc[o.status] = (acc[o.status] ?? 0) + 1
-      return acc
-    }, {}),
-  ).map(([status, count]) => ({ status, count }))
+  const unpaid = (invoices ?? []).filter(
+    (i) => i.status === "unpaid" || i.status === "partially_paid",
+  )
+  const amountDue = unpaid.reduce(
+    (sum, i) => sum + Math.max(0, (i.amount ?? 0) - (i.amountPaid ?? 0)),
+    0,
+  )
+  const dueSoon = (companies ?? []).filter(
+    (c) =>
+      getDueUrgency(
+        c.confirmationStatementDue
+          ? new Date(c.confirmationStatementDue)
+          : null,
+      ) === "urgent" ||
+      getDueUrgency(
+        c.accountsFilingDue ? new Date(c.accountsFilingDue) : null,
+      ) === "urgent",
+  ).length
 
   const recentOrders = (orders ?? []).slice(0, 4)
-  const recentInvoices = (invoices ?? []).slice(0, 4)
+  const recentInvoices = (invoices ?? []).slice(0, 5)
   const recentMails = (mails ?? []).slice(0, 4)
+  const bottomCount = [recentOrders.length > 0, recentMails.length > 0].filter(
+    Boolean,
+  ).length
 
-  // Recent-activity widgets (orders, invoices, mail) share one responsive grid
-  // so present ones pack side by side; a lonely/odd-out card spans full width.
-  const hasOrders = recentOrders.length > 0
-  const hasInvoices = recentInvoices.length > 0
-  const hasMails = recentMails.length > 0
-  const recentCount = [hasOrders, hasInvoices, hasMails].filter(Boolean).length
-  const oddFull = recentCount % 2 === 1
-  // Order in the grid: orders → mail → invoices. The last present card spans
-  // full width when the count is odd so nothing sits alone at half width.
-  const ordersSpan =
-    hasOrders && !hasMails && !hasInvoices && oddFull ? "lg:col-span-2" : ""
-  const mailSpan = hasMails && !hasInvoices && oddFull ? "lg:col-span-2" : ""
-  const invoicesSpan = hasInvoices && oddFull ? "lg:col-span-2" : ""
-
-  const userCountries = new Set(
-    (companies ?? [])
-      .filter((c) => c.type !== "personal" && c.country)
-      .map((c) => c.country as string),
-  )
-  const recommended = (services ?? [])
-    .filter(
-      (s) =>
-        s.type === "wordpress" ||
-        (userCountries.size > 0
-          ? s.country && userCountries.has(s.country)
-          : true),
-    )
-    .slice(0, 3)
+  const fmtDate = (d: Date) =>
+    d.toLocaleDateString(undefined, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    })
 
   return (
     <div className="w-full space-y-5">
@@ -217,17 +159,8 @@ export default function DashboardPage() {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
             Welcome back, {firstName}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Here&apos;s what&apos;s happening with your business today.
-          </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <Link href="/account/wallet">
-              <WalletIcon className="size-4" />
-              Add money
-            </Link>
-          </Button>
           <Button variant="outline" asChild>
             <Link href="/account/services">
               <ConciergeBellIcon className="size-4" />
@@ -243,8 +176,38 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Stat tiles */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Action needed — only when there is something to do */}
+      {(unpaid.length > 0 || dueSoon > 0) && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-3">
+          <AlertTriangleIcon className="size-5 shrink-0 text-amber-500" />
+          <p className="min-w-0 flex-1 text-sm">
+            <span className="font-semibold">Action needed: </span>
+            {[
+              unpaid.length > 0 &&
+                `${unpaid.length} unpaid invoice${unpaid.length === 1 ? "" : "s"} ($${amountDue.toFixed(2)} due)`,
+              dueSoon > 0 &&
+                `${dueSoon} compan${dueSoon === 1 ? "y has a filing" : "ies have filings"} due within 30 days`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <div className="flex w-full gap-2 pl-8 sm:w-auto sm:pl-0">
+            {unpaid.length > 0 && (
+              <Button size="sm" asChild>
+                <Link href="/account/invoices">Pay invoices</Link>
+              </Button>
+            )}
+            {dueSoon > 0 && (
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/companies">View companies</Link>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Key numbers */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatTile
           icon={WalletIcon}
           tone="violet"
@@ -253,9 +216,7 @@ export default function DashboardPage() {
           hint={
             (walletBalance?.pendingTopup ?? 0) > 0
               ? `$${(walletBalance?.pendingTopup ?? 0).toFixed(2)} awaiting verification`
-              : (walletBalance?.spent ?? 0) > 0
-                ? `$${(walletBalance?.spent ?? 0).toFixed(2)} spent on invoices`
-                : "Top up to pay instantly"
+              : "Add money"
           }
           href="/account/wallet"
         />
@@ -264,7 +225,7 @@ export default function DashboardPage() {
           tone="sky"
           label="Companies"
           value={companies?.length ?? 0}
-          hint="View all companies"
+          hint="View all"
           href="/companies"
         />
         <StatTile
@@ -272,7 +233,7 @@ export default function DashboardPage() {
           tone="amber"
           label="Open orders"
           value={openOrders.length}
-          hint="In progress"
+          hint="Track progress"
           href="/account/orders"
         />
         <StatTile
@@ -280,233 +241,146 @@ export default function DashboardPage() {
           tone="emerald"
           label="Open tickets"
           value={openTicketsCount ?? 0}
-          hint="Go to support"
+          hint="Get support"
           href="/account/tickets"
         />
       </div>
 
-      {/* Charts */}
+      {/* Companies + invoices */}
       <div className="grid gap-5 lg:grid-cols-3">
-        <Panel className="lg:col-span-2">
-          <WidgetHead
-            label="Spent · last 6 months"
-            value={`$${spendTrend
-              .reduce((a, m) => a + m.revenue, 0)
-              .toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
-          />
-          <div className="mt-4">
-            <TrackBars
-              data={spendTrend.map((m) => ({
-                label: m.month,
-                revenue: m.revenue,
-              }))}
-              dataKey="revenue"
-              isMoney
-              height={210}
-            />
-          </div>
-        </Panel>
-        <Card>
-          <CardHeader>
-            <SectionTitle icon={ShoppingCartIcon} tone="sky">
-              Orders by status
-            </SectionTitle>
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <SectionTitle icon={Building2Icon}>Your companies</SectionTitle>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/companies">
+                View all
+                <ArrowRightIcon className="size-3" />
+              </Link>
+            </Button>
           </CardHeader>
           <CardContent>
-            {ordersByStatus.length ? (
-              <OrdersBarChart data={ordersByStatus} />
+            {companies === undefined ? null : !companies.length ? (
+              <EmptyRow
+                icon={Building2Icon}
+                message="No companies yet."
+                actionLabel="Create company"
+                actionHref="/onboard"
+              />
             ) : (
-              <p className="py-16 text-center text-sm text-muted-foreground">
-                No orders yet.
-              </p>
+              <div className="divide-y divide-border">
+                {companies.slice(0, 5).map((c) => {
+                  const csDate = c.confirmationStatementDue
+                    ? new Date(c.confirmationStatementDue)
+                    : null
+                  const accDate = c.accountsFilingDue
+                    ? new Date(c.accountsFilingDue)
+                    : null
+                  const csUrgency = getDueUrgency(csDate)
+                  const accUrgency = getDueUrgency(accDate)
+                  const needsAction =
+                    csUrgency === "urgent" || accUrgency === "urgent"
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => router.push(`/companies/${c.id}/overview`)}
+                      className="group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3.5 rounded-xl px-2 py-3 text-left transition-colors hover:bg-[var(--board-panel)]"
+                    >
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--board-panel)] text-xs font-semibold text-foreground group-hover:bg-[var(--board-inner)]">
+                        {initials(c.name)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-sm font-medium">
+                            {c.name}
+                          </p>
+                          {needsAction && (
+                            <span className="shrink-0 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-400">
+                              Due soon
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {c.country === "uk"
+                            ? "United Kingdom"
+                            : "United States"}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-5">
+                        {csDate && (
+                          <DateColumn
+                            label="Confirmation"
+                            value={fmtDate(csDate)}
+                            icon={CalendarIcon}
+                            urgency={csUrgency}
+                          />
+                        )}
+                        {accDate && (
+                          <DateColumn
+                            label="Accounts"
+                            value={fmtDate(accDate)}
+                            icon={FileTextIcon}
+                            urgency={accUrgency}
+                          />
+                        )}
+                        <ArrowRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
             )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Account + companies */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <Card>
-          <CardHeader>
-            <SectionTitle icon={UserIcon} tone="violet">
-              Account overview
-            </SectionTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="flex items-center gap-3.5">
-              <div className="flex size-12 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-sky-500 text-lg font-semibold text-white ring-2 ring-sky-500/20 ring-offset-2 ring-offset-background">
-                {initials(user?.name ?? "?")}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-base font-semibold">
-                  {user?.name ?? "—"}
-                </p>
-                <p className="truncate text-sm text-muted-foreground">
-                  {user?.email}
-                </p>
-              </div>
-            </div>
-            <div className="space-y-3 border-t border-border pt-4">
-              {user?.createdAt && (
-                <div className="flex items-center justify-between text-sm">
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <CalendarIcon className="size-3.5" />
-                    Member since
-                  </span>
-                  <span className="font-medium">
-                    {new Date(user.createdAt).toLocaleDateString(undefined, {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-2 text-muted-foreground">
-                  <WalletIcon className="size-3.5" />
-                  Wallet
-                </span>
-                <Link
-                  href="/account/wallet"
-                  className="font-semibold text-sky-600 hover:underline dark:text-sky-400"
-                >
-                  ${(walletBalance?.available ?? 0).toFixed(2)}
-                </Link>
-              </div>
-            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <SectionTitle icon={Building2Icon} tone="sky">
-              Your companies
-            </SectionTitle>
-            <div className="flex items-center gap-1">
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/onboard">
-                  <PlusIcon className="size-3" />
-                  Add company
-                </Link>
-              </Button>
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/companies">
-                  View all
-                  <ArrowRightIcon className="size-3" />
-                </Link>
-              </Button>
-            </div>
+            <SectionTitle icon={ReceiptIcon}>Invoices</SectionTitle>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/account/invoices">
+                View all
+                <ArrowRightIcon className="size-3" />
+              </Link>
+            </Button>
           </CardHeader>
-          <CardContent className="space-y-2">
-            {!companies?.length ? (
-              <EmptyRow
-                icon={Building2Icon}
-                message="No companies yet."
-                actionLabel="Create Company"
-                actionHref="/onboard"
-              />
+          <CardContent>
+            {invoices === undefined ? null : !recentInvoices.length ? (
+              <EmptyRow icon={ReceiptIcon} message="No invoices yet." />
             ) : (
-              companies.slice(0, 4).map((c) => {
-                const csDate = c.confirmationStatementDue
-                  ? new Date(c.confirmationStatementDue)
-                  : null
-                const accDate = c.accountsFilingDue
-                  ? new Date(c.accountsFilingDue)
-                  : null
-                const csDue = csDate
-                  ? csDate.toLocaleDateString(undefined, {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })
-                  : null
-                const accDue = accDate
-                  ? accDate.toLocaleDateString(undefined, {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })
-                  : null
-                const csUrgency = getDueUrgency(csDate)
-                const accUrgency = getDueUrgency(accDate)
-                const needsAction =
-                  csUrgency === "urgent" || accUrgency === "urgent"
-                const color = companyColor(c.name)
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => router.push(`/companies/${c.id}/overview`)}
-                    className={`group flex w-full items-center gap-4 rounded-xl border p-3.5 text-left transition-all hover:border-sky-500/40 hover:bg-muted/30 ${
-                      needsAction
-                        ? "border-red-500/40 bg-red-500/5"
-                        : "border-border"
-                    }`}
+              <div className="divide-y divide-border">
+                {recentInvoices.map((inv) => (
+                  <Link
+                    key={inv.id}
+                    href={`/account/invoices/${inv.id}`}
+                    className="group flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                   >
-                    <div
-                      className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${color.bg}`}
-                    >
-                      <span className={`text-sm font-bold ${color.text}`}>
-                        {initials(c.name)}
-                      </span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-semibold uppercase tracking-wide">
-                          {c.name}
-                        </p>
-                        {needsAction && (
-                          <span className="inline-flex shrink-0 items-center rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-500 ring-1 ring-inset ring-red-500/20">
-                            Take action
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                        {c.type === "personal"
-                          ? "Personal Account"
-                          : c.country === "uk"
-                            ? "United Kingdom"
-                            : "United States"}
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold tabular-nums">
+                        ${inv.amount}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {inv.organization?.name ?? "—"} ·{" "}
+                        {new Date(inv.createdAt).toLocaleDateString()}
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-5">
-                      {csDue && (
-                        <DateColumn
-                          label="Confirmation"
-                          value={csDue}
-                          icon={CalendarIcon}
-                          urgency={csUrgency}
-                        />
-                      )}
-                      {accDue && (
-                        <DateColumn
-                          label="Accounts"
-                          value={accDue}
-                          icon={FileTextIcon}
-                          urgency={accUrgency}
-                        />
-                      )}
-                      <ArrowRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-sky-500" />
-                    </div>
-                  </button>
-                )
-              })
+                    <StatusPill status={inv.status} />
+                  </Link>
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Recent activity — each widget shows only when it has something, and
-          present ones pack side by side. */}
-      {recentCount > 0 && (
+      {/* Orders + mail — each only when there is something to show */}
+      {bottomCount > 0 && (
         <div
-          className={`grid gap-5 ${recentCount >= 2 ? "lg:grid-cols-2" : ""}`}
+          className={`grid gap-5 ${bottomCount === 2 ? "lg:grid-cols-2" : ""}`}
         >
-          {hasOrders && (
-            <Card className={`rounded-2xl shadow-sm ${ordersSpan}`}>
+          {recentOrders.length > 0 && (
+            <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <SectionTitle icon={ShoppingCartIcon} tone="amber">
+                <SectionTitle icon={ShoppingCartIcon}>
                   Recent orders
                 </SectionTitle>
                 <Button variant="ghost" size="sm" asChild>
@@ -517,52 +391,35 @@ export default function DashboardPage() {
                 </Button>
               </CardHeader>
               <CardContent>
-                {!recentOrders.length ? (
-                  <EmptyRow
-                    icon={ShoppingCartIcon}
-                    message="No orders yet."
-                    actionLabel="Browse Services"
-                    actionHref="/account/services"
-                  />
-                ) : (
-                  <div className="divide-y divide-border">
-                    {recentOrders.map((o) => {
-                      const inv = o.invoice
-                      return (
-                        <Link
-                          key={o.id}
-                          href={`/account/orders/${o.id}`}
-                          className="group flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold transition-colors group-hover:text-sky-600 dark:group-hover:text-sky-400">
-                              {o.service?.title ?? "Service"}
-                            </p>
-                            <p className="mt-0.5 text-xs uppercase tracking-wide text-muted-foreground">
-                              {o.organization?.name ?? "—"}
-                            </p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-3">
-                            {inv && <StatusPill status={inv.status} />}
-                            <span className="w-14 text-right text-sm font-bold tabular-nums">
-                              ${inv?.amount ?? "—"}
-                            </span>
-                          </div>
-                        </Link>
-                      )
-                    })}
-                  </div>
-                )}
+                <div className="divide-y divide-border">
+                  {recentOrders.map((o) => (
+                    <Link
+                      key={o.id}
+                      href={`/account/orders/${o.id}`}
+                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {o.service?.title ?? "Service"}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {o.organization?.name ?? "—"}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-[var(--board-panel)] px-2.5 py-0.5 text-xs font-medium capitalize text-muted-foreground">
+                        {o.status.replace(/_/g, " ")}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
               </CardContent>
             </Card>
           )}
 
-          {hasMails && (
-            <Card className={`rounded-2xl shadow-sm ${mailSpan}`}>
+          {recentMails.length > 0 && (
+            <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <SectionTitle icon={MailIcon} tone="sky">
-                  Recent mail
-                </SectionTitle>
+                <SectionTitle icon={MailIcon}>Recent mail</SectionTitle>
                 <Button variant="ghost" size="sm" asChild>
                   <Link href="/account/mail">
                     View all
@@ -571,161 +428,37 @@ export default function DashboardPage() {
                 </Button>
               </CardHeader>
               <CardContent>
-                {!recentMails.length ? (
-                  <EmptyRow
-                    icon={MailIcon}
-                    message="No mail yet."
-                    description="We'll notify you when you receive new messages."
-                  />
-                ) : (
-                  <div className="divide-y divide-border">
-                    {recentMails.map((m) => (
-                      <Link
-                        key={m.id}
-                        href="/account/mail"
-                        className="group flex items-start justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            {!m.read && (
-                              <span className="size-2 shrink-0 rounded-full bg-sky-500" />
-                            )}
-                            <p
-                              className={`truncate text-sm transition-colors group-hover:text-sky-600 dark:group-hover:text-sky-400 ${
-                                m.read ? "" : "font-semibold"
-                              }`}
-                            >
-                              {m.subject}
-                            </p>
-                          </div>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            <span className="uppercase tracking-wide">
-                              {m.organization?.name ?? "—"}
-                            </span>{" "}
-                            · {m.from}
-                          </p>
-                        </div>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {new Date(m.createdAt).toLocaleDateString()}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {hasInvoices && (
-            <Card className={`rounded-2xl shadow-sm ${invoicesSpan}`}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <SectionTitle icon={DollarSignIcon} tone="emerald">
-                  Recent invoices
-                </SectionTitle>
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="/account/invoices">
-                    View all
-                    <ArrowRightIcon className="size-3" />
-                  </Link>
-                </Button>
-              </CardHeader>
-              <CardContent>
                 <div className="divide-y divide-border">
-                  {recentInvoices.map((inv) => (
+                  {recentMails.map((m) => (
                     <Link
-                      key={inv.id}
-                      href={`/account/invoices/${inv.id}`}
-                      className="group flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+                      key={m.id}
+                      href="/account/mail"
+                      className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
                     >
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40">
-                          <ReceiptIcon className="size-4 text-muted-foreground" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold tabular-nums transition-colors group-hover:text-sky-600 dark:group-hover:text-sky-400">
-                            ${inv.amount}
-                          </p>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            <span className="uppercase tracking-wide">
-                              {inv.organization?.name ?? "—"}
-                            </span>{" "}
-                            · {new Date(inv.createdAt).toLocaleDateString()}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          {!m.read && (
+                            <span className="size-2 shrink-0 rounded-full bg-sky-500" />
+                          )}
+                          <p
+                            className={`truncate text-sm ${m.read ? "" : "font-semibold"}`}
+                          >
+                            {m.subject}
                           </p>
                         </div>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {m.organization?.name ?? "—"} · {m.from}
+                        </p>
                       </div>
-                      <StatusPill status={inv.status} />
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {new Date(m.createdAt).toLocaleDateString()}
+                      </span>
                     </Link>
                   ))}
                 </div>
               </CardContent>
             </Card>
           )}
-        </div>
-      )}
-
-      {/* Recommended */}
-      {recommended.length > 0 && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/10">
-                <StarIcon className="size-4 fill-amber-500 text-amber-500" />
-              </div>
-              <h2 className="text-base font-semibold">Recommended for you</h2>
-            </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/account/services">
-                Browse all
-                <ArrowRightIcon className="size-3" />
-              </Link>
-            </Button>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {recommended.map((svc) => (
-              <Link
-                key={svc.id}
-                href="/account/services"
-                className="group flex flex-col rounded-2xl border border-border bg-card p-5 transition-all hover:border-sky-500/40 hover:shadow-sm"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-sky-500/10">
-                    <ConciergeBellIcon className="size-5 text-sky-500" />
-                  </div>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {svc.country ?? "Global"}
-                  </span>
-                </div>
-                <p className="mt-3.5 text-sm font-semibold transition-colors group-hover:text-sky-600 dark:group-hover:text-sky-400">
-                  {svc.title}
-                </p>
-                {svc.description && (
-                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                    {svc.description}
-                  </p>
-                )}
-                {svc.features?.length > 0 && (
-                  <ul className="mt-3 space-y-1.5">
-                    {svc.features.slice(0, 2).map((f, i) => (
-                      <li
-                        key={i}
-                        className="flex items-center gap-1.5 text-xs text-muted-foreground"
-                      >
-                        <CheckIcon className="size-3 shrink-0 text-emerald-500" />
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="mt-4 flex items-center justify-between border-t border-border pt-3.5">
-                  <span className="text-base font-bold">${svc.price}</span>
-                  <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-sky-500">
-                    Order now
-                    <ArrowRightIcon className="size-3 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
         </div>
       )}
     </div>
